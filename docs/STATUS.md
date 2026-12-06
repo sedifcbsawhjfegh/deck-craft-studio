@@ -63,7 +63,7 @@ node scripts/smoke-isolated.mjs
 ## 已知限制
 
 1. **渲染临时根**：本机子进程只被放行工作区写入，LibreOffice 在 `D:\Personal\Temp` 写 PDF 报 `0x507 / Access`。0.2 起自动按「TEMP → 会话工作区 → 工程 → 用户状态目录」回退，并写 warning；`DECK_CRAFT_TEMP_DIR` 可固定。回退证据见本次 smoke。
-2. **安装与 UI**：当前已安装的 bundle 仍是 0.1.0；0.2.0 需要用户在 **Plugins → Add plugin** 重新选择本目录并重启 DSH。重启后应看到 14 个工具与右侧栏「动效」按钮。真实 GUI 截图/点击仍由用户本机复核。
+2. **安装与 UI**：0.2.0 已安装并启用（profile bundle `deck-craft-studio@0.2.0`，source `link:D:\Projects\deck-craft-studio`）；旧 `dsh-ppt-maker@2.1.0` 已禁用。重启后的会话工具表已注册 14 个工具；右侧栏 `sidebar.right.pane.tab` 的 `deck-craft-studio` occupant 为 `active: true`。真实 GUI 点击/截图与 PowerPoint 放映仍由用户本机复核。
 3. **Morph 放映**：结构审计只证明 OOXML；实际运动仍需 PowerPoint 导出 MP4 并抽帧。当前未提交 MP4。
 4. **SVG 页**：`skills/ppt-maker/vendor/.venv-ready.json` 不存在，SVG/Python 用例 skip；不影响非 SVG 链路。
 5. **公式限制**：`\left(…\right)` 的定界符不随分式拉伸（按普通字符）；`\sin` 等函数名是直立文本 run；含 `<br>` 的元素不做公式转换；不认 `a14` 扩展的阅读器（含 LibreOffice 预览）显示线性兜底文本。
@@ -75,8 +75,8 @@ node scripts/smoke-isolated.mjs
 
 | 项 | 证据 |
 | --- | --- |
-| 已安装版本 | bundle `deck-craft-studio@0.1.0`（0.2.0 尚未安装） |
-| Host | `Config.listConfigs` 可见 row `deck-craft-studio`；无 Config 字段（插件没有 Config schema） |
+| 已安装版本 | profile bundle `deck-craft-studio@0.2.0`（`source: link:D:\Projects\deck-craft-studio`，`enabled: true` / `installed: true`）；旧 `dsh-ppt-maker@2.1.0` 为 `enabled: false` |
+| Host | `Tool.listTools` 实际注册 14 个：12 个 `ppt_*` + `deck_motion_audit` + `deck_font_contract`；`Config.listConfigs` 可见 row `deck-craft-studio`（无 Config schema） |
 | Client | Inspect 的 `sidebar.right.pane.tab` occupants 出现 `registrant: deck-craft-studio`, `key: deck-craft-studio`, `active: true` |
 | 图标 | SVG 独立渲染为可解码的 36×36 图；插件行内最终视觉待 GUI 复核 |
-| 待办 | 用户本机重启后：确认 14 工具进场、「动效」按钮与面板、导出产物在 PowerPoint 打开 |
+| 待办 | 用户本机 GUI：打开工程、翻页/点选/改字、点「动效」跑一次审计、导出产物在 PowerPoint 打开并按需放映 |
