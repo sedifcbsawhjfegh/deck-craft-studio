@@ -1,5 +1,5 @@
 /**
- * Per-session 工程 store：`/ppt-maker/api/*` 与模型工具共用的内存状态。
+ * Per-session 工程 store：`/deck-craft-studio/api/*` 与模型工具共用的内存状态。
  *
  * 状态形态：
  *   Map<sessionId, {

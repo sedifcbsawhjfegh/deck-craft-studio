@@ -3,11 +3,12 @@
  * 的 lazyTools 机制落地，只用宿主公开 seam，不碰私有 API：
  *
  * 常驻成本只有技能目录里的一行 name+description；当模型调 `skill` 工具
- * invoke 了 "ppt-maker"（工具结果 isError===false），才把 12 个 ppt_* 工具
- * 经 ctx.tools.register 注册进场——此后新组装的轮次/会话的工具表即包含它们。
+ * invoke 了 "deck-craft-studio"（工具结果 isError===false），才把 12 个 ppt_* 工具
+ * 和 deck_motion_audit 经 ctx.tools.register 注册进场——此后新组装的轮次/会话
+ * 的工具表即包含它们。
  *
  * 三个进场通道（任一命中即展开，幂等）：
- *  1. `tools/result` 事件：本会话刚刚成功 invoke 了 ppt-maker 技能；
+ *  1. `tools/result` 事件：本会话刚刚成功 invoke 了 deck-craft-studio 技能；
  *  2. `session/event` 流：逐事件折叠（SkillInvocationState），识别历史里的
  *     skill-invocation 用户消息与 tool/call→tool/result 成对（断线重放场景）；
  *  3. `session/created` + 启动时全量扫描：老会话恢复（resume）时已 invoke 过
@@ -18,7 +19,7 @@
  */
 
 /** 触发展开的技能名（与 skills/ppt-maker/SKILL.md frontmatter 一致）。 */
-export const LAZY_SKILL_NAME = 'ppt-maker'
+export const LAZY_SKILL_NAME = 'deck-craft-studio'
 
 interface LazyCtx {
   on?: (event: string, handler: (...args: never[]) => void) => (() => void) | unknown
@@ -118,7 +119,7 @@ class SkillInvocationState {
 
 /**
  * 挂起懒展开。返回 disposer：拆监听器，并在已展开时连工具组一起注销。
- * @param registerSuite 注册全部 ppt_* 工具，返回合并注销函数。
+ * @param registerSuite 注册全部 ppt_* 工具与 deck_motion_audit，返回合并注销函数。
  */
 export function armLazyTools(ctx: LazyCtx, registerSuite: () => () => void): () => void {
   let disposed = false
@@ -137,7 +138,7 @@ export function armLazyTools(ctx: LazyCtx, registerSuite: () => () => void): () 
     } catch (error) {
       suiteDisposer = undefined
       revealPending = true
-      log(`[dsh-ppt-maker] 懒展开注册失败：${(error as Error).message}（下个轮次重试）`)
+      log(`[deck-craft-studio] 懒展开注册失败：${(error as Error).message}（下个轮次重试）`)
     }
   }
 

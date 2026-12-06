@@ -1,6 +1,7 @@
 {
   "meta": {
-    "title": "PPT 创客",
-    "description": "创建、编辑、导出 PPT：新建 / 逆向导入既有 .pptx / 外科手术轻改，右侧栏工作台可视化编辑，本地导出 .pptx（原生字体嵌入与淡入淡出转场，全程离线）。"
+    "title": "DeckCraft Studio（精演工坊）",
+    "description": "独立的设计与演示工作台：自带 PPTD 引擎、12 个 ppt_* 工具与 deck_motion_audit，支持创建、逆向导入、外科手术轻改、右侧栏可视化编辑、字体嵌入、规则质检、Morph 连续动效审计，以及本地导出可编辑 .pptx / PDF。基于 dsh-ppt-maker 2.1.0 修改，不是官方版。",
+    "detail": "docs/DETAIL.md"
   }
 }

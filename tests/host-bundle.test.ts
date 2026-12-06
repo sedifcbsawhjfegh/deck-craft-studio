@@ -92,8 +92,8 @@ describe('lib/index.js 随包宿主 bundle 的接线行为', () => {
       },
       effect: (fn: () => void) => fn(),
     })
-    for (const fn of handlers.get('tools/result') ?? []) fn({ name: 'skill', arguments: { name: 'ppt-maker' } }, { isError: false })
-    expect(tools.size).toBe(12)
+    for (const fn of handlers.get('tools/result') ?? []) fn({ name: 'skill', arguments: { name: 'deck-craft-studio' } }, { isError: false })
+    expect(tools.size).toBe(13)
     await vi.waitFor(() => expect(routeHandler).toBeTypeOf('function'))
 
     const exec = { agent: { session: { id: 's-bundle' } } }
@@ -106,17 +106,17 @@ describe('lib/index.js 随包宿主 bundle 的接线行为', () => {
     expect(opened.ok).toBe(true)
     expect(opened.requested, 'ppt_open 应经宿主桥发出打开请求').toBe(true)
 
-    const state = await request(routeHandler!, 'GET', '/ppt-maker/api/state?sessionId=s-bundle')
+    const state = await request(routeHandler!, 'GET', '/deck-craft-studio/api/state?sessionId=s-bundle')
     expect(state.status).toBe(200)
     const projects = state.json.projects as Array<{ key: string; dir: string }>
     const key = projects.find((p) => p.dir === 'deck')?.key
     expect(key, '路由的 listProjects 接线看得见 ppt_create 建的工程').toBeTruthy()
 
-    const project = await request(routeHandler!, 'GET', `/ppt-maker/api/project?sessionId=s-bundle&key=${key}`)
+    const project = await request(routeHandler!, 'GET', `/deck-craft-studio/api/project?sessionId=s-bundle&key=${key}`)
     expect(project.status, JSON.stringify(project.json)).toBe(200)
     expect(project.json.revision).toBe(1)
 
-    const undone = await request(routeHandler!, 'POST', '/ppt-maker/api/undo', { sessionId: 's-bundle', key, baseRevision: 1 })
+    const undone = await request(routeHandler!, 'POST', '/deck-craft-studio/api/undo', { sessionId: 's-bundle', key, baseRevision: 1 })
     expect(undone.status, JSON.stringify(undone.json)).toBe(200)
     expect(undone.json).toMatchObject({ ok: true, revision: 2 })
   }, 60_000)

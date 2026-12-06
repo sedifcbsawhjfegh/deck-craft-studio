@@ -1,17 +1,17 @@
 /**
- * Cordis host plugin for dsh-ppt-maker.
+ * Cordis host plugin for DeckCraft Studio (forked from dsh-ppt-maker 2.1.0).
  *
  * Two jobs:
  *  1. Register the bundled `skills/ppt-maker` directory as a DSH skill so the
  *     model can load it (DSH never discovers skill files shipped inside a
  *     package on its own).
- *  2. Register the twelve project tools（ppt_create / ppt_themes /
- *     ppt_edit / ppt_undo / ppt_redo / ppt_render / ppt_export / ppt_check /
- *     ppt_svg / ppt_import / ppt_open / ppt_patch；raw JSON-Schema via
- *     ctx.tools.register）——经 src/lazy-tools.ts 懒展开：技能被 invoke 前工具不进会话工具表。
+ *  2. Register the twelve inherited project tools plus DeckCraft's
+ *     `deck_motion_audit` (thirteen total) via raw JSON-Schema and
+ *     `ctx.tools.register`, revealed lazily by src/lazy-tools.ts after the
+ *     bundled DeckCraft skill is invoked.
  *
  * `inject = ['tools', 'sessions', 'skills', 'webServer', 'connection']`——只声明插件装载
- * 上下文里**保证存在**的服务。`connection` 必须保留：每个 `/ppt-maker/api/*` 请求先经
+ * 上下文里**保证存在**的服务。`connection` 必须保留：每个 `/deck-craft-studio/api/*` 请求先经
  * `ctx.connection.requestRejection` 做宿主统一访问检查，删掉它会让全部路由失去认证。
  * `llm` / `attachments`（ppt_check 的 opt-in AI 视觉质检用）**不得进 inject**：
  * Cordis 对注入但缺席的服务会把 apply() 无限期挂起且全程静默——实测症状是
@@ -44,6 +44,7 @@ import {
 import { armLazyTools } from './lazy-tools.js'
 import { registerCheckTool } from './tools/check.js'
 import { registerCreateTool } from './tools/create.js'
+import { registerMotionAuditTool } from './tools/deck-motion-audit.js'
 import { registerEditTool } from './tools/edit.js'
 import { registerExportTool } from './tools/export.js'
 import { registerImportTool } from './tools/import.js'
@@ -55,7 +56,7 @@ import { registerSvgTool } from './tools/svg.js'
 import { registerThemesTool } from './tools/themes.js'
 import { registerUndoTool } from './tools/undo.js'
 
-export const name = 'dsh-ppt-maker'
+export const name = 'deck-craft-studio'
 export const inject = ['tools', 'sessions', 'skills', 'webServer', 'connection']
 export { PACKAGE_ROOT }
 
@@ -176,7 +177,7 @@ function registerRoutes(ctx: ApplyCtx): () => void {
   const disposer = ctx.effect(() => {
     const webServer = ctx.webServer
     if (!webServer || typeof webServer.register !== 'function') {
-      ctx.logger?.warn?.('[dsh-ppt-maker] webServer 不可用，右侧栏面板将无法读写工程')
+      ctx.logger?.warn?.('[deck-craft-studio] webServer 不可用，右侧栏面板将无法读写工程')
       return undefined
     }
     const sessions = ctx.sessions
@@ -198,7 +199,7 @@ function registerRoutes(ctx: ApplyCtx): () => void {
             typeof ctx.connection?.requestRejection === 'function'
               ? (req) => ctx.connection!.requestRejection!(req)
               : undefined,
-          log: (message) => ctx.logger?.warn?.(`[dsh-ppt-maker] ${message}`),
+          log: (message) => ctx.logger?.warn?.(`[deck-craft-studio] ${message}`),
           core: {
             loadProject,
             editProject,
@@ -218,7 +219,7 @@ function registerRoutes(ctx: ApplyCtx): () => void {
         dispose = webServer.register({ kind: 'prefix', path: routes.API_PREFIX, handler })
       })
       .catch((err: unknown) => {
-        ctx.logger?.warn?.(`[dsh-ppt-maker] webServer 路由注册失败: ${(err as Error).message}`)
+        ctx.logger?.warn?.(`[deck-craft-studio] webServer 路由注册失败: ${(err as Error).message}`)
       })
     return () => {
       cancelled = true
@@ -248,7 +249,7 @@ function registerSkill(ctx: ApplyCtx): () => void {
     })
     return typeof off === 'function' ? (off as () => void) : () => {}
   } catch (err) {
-    ctx.logger?.warn?.(`[dsh-ppt-maker] could not register the skill: ${(err as Error).message}`)
+    ctx.logger?.warn?.(`[deck-craft-studio] could not register the skill: ${(err as Error).message}`)
     return () => {}
   }
 }
@@ -264,7 +265,7 @@ export function apply(ctx: ApplyCtx): void {
 
   if (ctx.tools) {
     const tools = ctx.tools
-    /** 注册全部 12 个 ppt_* 工具，返回合并注销函数。懒展开触发时整组进场。
+    /** 注册全部 12 个 ppt_* 工具和 deck_motion_audit，返回合并注销函数。懒展开触发时整组进场。
      *  任一工具注册失败：先注销本组已注册的工具，再把失败整体抛出——`armLazyTools`
      *  据此置 revealPending 并在下个轮次重试，而不是留下一张残缺的工具表。 */
     const registerToolSuite = (): (() => void) => {
@@ -289,6 +290,8 @@ export function apply(ctx: ApplyCtx): void {
         registerExportTool,
         registerCheckTool,
         registerSvgTool,
+        // DeckCraft continuity audit (read-only PPTD / PPTX).
+        registerMotionAuditTool,
         // Reverse / open / patch tools (raw JSON-Schema; ppt_open and the
         // open=true path of ppt_import rely on the optional bridge).
         registerImportTool,
@@ -317,7 +320,7 @@ export function apply(ctx: ApplyCtx): void {
           if (typeof off === 'function') suiteOffs.push(off)
         } catch (err) {
           const label = register.name || 'tool'
-          ctx.logger?.warn?.(`[dsh-ppt-maker] ${label} 注册失败: ${(err as Error).message}`)
+          ctx.logger?.warn?.(`[deck-craft-studio] ${label} 注册失败: ${(err as Error).message}`)
           failures.push(`${label}: ${(err as Error).message}`)
         }
       }
@@ -327,7 +330,7 @@ export function apply(ctx: ApplyCtx): void {
       }
       return disposeSuite
     }
-    // 懒展开（browser-skill 同款）：常驻的只有技能目录行；模型 invoke "ppt-maker"
+    // 懒展开：常驻的只有技能目录行；模型 invoke "deck-craft-studio"
     // 技能成功后整组工具才进场。webServer 路由不进懒展开——工作台面板随时要用。
     offs.push(armLazyTools(ctx, registerToolSuite))
   }
@@ -343,7 +346,7 @@ export function apply(ctx: ApplyCtx): void {
       cachedBridge = buildPptMakerBridge(store)
     })
     .catch((err: unknown) => {
-      ctx.logger?.warn?.(`[dsh-ppt-maker] host store 装载失败: ${(err as Error).message}`)
+      ctx.logger?.warn?.(`[deck-craft-studio] host store 装载失败: ${(err as Error).message}`)
     })
 
   ctx.effect?.(() => () => {

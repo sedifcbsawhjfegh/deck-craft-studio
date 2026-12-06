@@ -60,7 +60,7 @@ beforeEach(async () => {
   cwd = await mkdtemp(path.join(tmpdir(), 'ppt-svg-'))
   const bundle = makeCtx(cwd)
   apply(bundle.ctx)
-  bundle.fire('tools/result', { name: 'skill', arguments: { name: 'ppt-maker' } } as never, { isError: false } as never)
+  bundle.fire('tools/result', { name: 'skill', arguments: { name: 'deck-craft-studio' } } as never, { isError: false } as never)
 })
 
 afterEach(async () => {

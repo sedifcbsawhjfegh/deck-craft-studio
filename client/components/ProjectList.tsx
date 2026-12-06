@@ -10,8 +10,19 @@ import * as React from 'react'
 import type { PptStore } from '../store'
 import { PptMark, ImportGlyph } from '../icons'
 
+const START_PROMPT = '请用 DeckCraft Studio 做一份演示：先确认受众与目标，再设计视觉系统和连续场景，创建 PPTD 工程，渲染、质检并导出可编辑 PPTX。'
+
 export function ProjectList({ store }: { store: PptStore }) {
   const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
+
+  const copyPrompt = async () => {
+    try {
+      await navigator.clipboard.writeText(START_PROMPT)
+      store.actions.toast('提示词已复制，粘贴到对话即可开始', 'info')
+    } catch {
+      store.actions.toast('复制失败：请直接输入「用 DeckCraft 做一份演示」', 'error', { lingerMs: 30000 })
+    }
+  }
 
   if (!state.projects.length) {
     return (
@@ -19,9 +30,13 @@ export function ProjectList({ store }: { store: PptStore }) {
         <div className="ppt-blank-card">
           <div className="ppt-brand">
             <PptMark size={20} />
-            <span>PPT 创客</span>
+            <span>DeckCraft</span>
           </div>
           <p>本会话还没有登记过任何演示文稿工程。</p>
+          <p>在对话里说「用 DeckCraft 做一份演示」；已有 PPTX 让模型先 <strong>ppt_import</strong>，已有工程用 <strong>ppt_open</strong>。</p>
+          <div className="ppt-empty-actions">
+            <button type="button" className="ppt-btn ppt-btn-primary" onClick={() => void copyPrompt()}>复制开始提示词</button>
+          </div>
         </div>
       </div>
     )
@@ -32,7 +47,7 @@ export function ProjectList({ store }: { store: PptStore }) {
       <div className="ppt-blank-card">
         <div className="ppt-brand">
           <PptMark size={20} />
-          <span>PPT 创客</span>
+          <span>DeckCraft</span>
         </div>
         <p>点一份继续编辑；或者让模型 <strong>ppt_open</strong>。</p>
         <div className="ppt-projlist" role="list">

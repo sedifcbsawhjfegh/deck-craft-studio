@@ -1,5 +1,5 @@
 /**
- * check:mounts — 静态核对 dsh-ppt-maker 的挂载面声明与产物一致性。
+ * check:mounts — 静态核对 deck-craft-studio 的挂载面声明与产物一致性。
  *
  * 三条口径：
  *  1. `cordis.patch.yml` 里声明的 bundle 名必须等于 package.json 的 `name`

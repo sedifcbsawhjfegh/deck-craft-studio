@@ -212,7 +212,7 @@ function loadBundle(options: LoadOptions = {}) {
 describe('客户端 bundle 形态', () => {
   it('以 __ModuleLoader__.load 注册，且 id 与包名一致', () => {
     const { registration } = loadBundle()
-    expect(registration!.id).toBe('dsh-ppt-maker')
+    expect(registration!.id).toBe('deck-craft-studio')
     expect(typeof registration!.factory).toBe('function')
   })
 
@@ -239,7 +239,7 @@ describe('客户端 bundle 形态', () => {
 
   it('导出 name / inject / apply', () => {
     const { exports } = loadBundle()
-    expect(exports.name).toBe('dsh-ppt-maker')
+    expect(exports.name).toBe('deck-craft-studio')
     expect([...(exports.inject as string[])]).toEqual(['slots', 'sessions'])
     expect(typeof exports.apply).toBe('function')
   })
@@ -287,6 +287,13 @@ describe('客户端 bundle 形态', () => {
       expect(source.includes(legacy), `旧名 token ${legacy} 在当前 DSH 里不存在，会出现白块`).toBe(false)
     }
     expect(source.includes('--dsw-font-family'), '字体只走 --dsw-alias-*，别用宿主字体族变量').toBe(false)
+    expect(source.match(/box-shadow:[^;}]*rgba\(/), '面板阴影必须走 --dsw-shadow-*，不得硬编码 rgba').toBeNull()
+  })
+
+  it('历史预览必须携带快照 deck theme，避免 $ 引用在恢复决策前失真', () => {
+    const source = fs.readFileSync(path.join(ROOT, 'client', 'components', 'HistoryDrawer.tsx'), 'utf8')
+    expect(source).toContain('theme: deckTheme(snap.deck)')
+    expect(source).toContain('theme={preview.theme}')
   })
 
   it('apply() 在右侧栏服务不存在时也安全，注册的东西可收回', async () => {
@@ -312,7 +319,7 @@ describe('客户端 bundle 形态', () => {
   it('官方席位：注册 tab 类型与两个槽位，openRequest 到达时自动打开面板', async () => {
     const harness = loadBundle({
       fetchImpl: (url) => {
-        if (String(url).startsWith('/ppt-maker/api/state')) {
+        if (String(url).startsWith('/deck-craft-studio/api/state')) {
           return {
             ok: true,
             cwd: 'C:/ws',
@@ -334,22 +341,22 @@ describe('客户端 bundle 形态', () => {
 
     expect(harness.registeredTabs.length).toBe(1)
     const tab = harness.registeredTabs[0]
-    expect(tab.id).toBe('dsh-ppt-maker')
-    expect(tab.kind).toBe('ppt')
+    expect(tab.id).toBe('deck-craft-studio')
+    expect(tab.kind).toBe('deck')
     expect(tab.priority).toBe('extension')
-    expect((tab.title as () => string)()).toBe('PPT 工作台')
+    expect((tab.title as () => string)()).toBe('DeckCraft 工作台')
     expect(Array.isArray(tab.guide)).toBe(true)
-    expect(((tab.guide as Array<{ title: () => string }>)[0].title)()).toMatch(/PPT|工作台/)
+    expect(((tab.guide as Array<{ title: () => string }>)[0].title)()).toMatch(/DeckCraft|工作台/)
 
     const keys = harness.registeredSlots.map((s) => `${s.descriptor.name}#${s.descriptor.key}`)
-    expect(keys).toEqual(['sidebar.right.pane.tab#dsh-ppt-maker', 'sidebar.right.pane.tab.title#dsh-ppt-maker'])
+    expect(keys).toEqual(['sidebar.right.pane.tab#deck-craft-studio', 'sidebar.right.pane.tab.title#deck-craft-studio'])
     for (const slot of harness.registeredSlots) expect(typeof slot.component).toBe('function')
 
     // 主动再驱动一次轮询，免得测试依赖「微任务与 fetch 的先后」。
     harness.timers[0]()
     await flush()
     expect(harness.opened.length, '收到 openRequest 应自动打开面板').toBeGreaterThanOrEqual(1)
-    expect(harness.opened.every((k) => k === 'ppt'), `打开的面板类型应始终是 ppt：${JSON.stringify(harness.opened)}`).toBe(true)
+    expect(harness.opened.every((k) => k === 'deck'), `打开的面板类型应始终是 deck：${JSON.stringify(harness.opened)}`).toBe(true)
     const tabOpened = harness.fetchCalls.find((c) => String(c.url).includes('/tab-opened'))
     expect(tabOpened, '应回调 /tab-opened 清掉打开请求').toBeTruthy()
     expect(String((tabOpened?.init as { body?: string } | undefined)?.body || '')).toMatch(/"key":"k1"/)
@@ -380,7 +387,7 @@ describe('客户端 bundle 形态', () => {
     await flush()
     multi.timers[0]()
     await flush()
-    const polled = multi.fetchCalls.filter((c) => String(c.url).startsWith('/ppt-maker/api/state'))
+    const polled = multi.fetchCalls.filter((c) => String(c.url).startsWith('/deck-craft-studio/api/state'))
     expect(polled.length, '猜错会话会把别的会话的打开请求算到当前头上：多会话时读不出当前会话就该空转').toBe(0)
   })
 })

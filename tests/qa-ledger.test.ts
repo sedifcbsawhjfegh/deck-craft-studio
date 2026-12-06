@@ -50,7 +50,7 @@ function makeCtx(cwdDir: string) {
 }
 
 function revealTools(fire: (event: string, ...args: never[]) => void): void {
-  fire('tools/result', { name: 'skill', arguments: { name: 'ppt-maker' } } as never, { isError: false } as never)
+  fire('tools/result', { name: 'skill', arguments: { name: 'deck-craft-studio' } } as never, { isError: false } as never)
 }
 
 const exec = { agent: { session: { id: 's-qa' } } }

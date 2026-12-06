@@ -1,28 +1,21 @@
 {
-  "name": "dsh-ppt-maker",
-  "version": "2.1.0",
+  "name": "deck-craft-studio",
+  "version": "0.1.0",
   "type": "module",
-  "description": "DSH PPT Maker: AI PowerPoint deck maker for DeepSeek Harness. Create, redesign and edit PPT/PPTX slides and presentations with twelve ppt_* tools, 30 built-in design systems, a right-sidebar visual editor, native charts and tables, import of existing .pptx files, and export to editable PPTX and PDF.",
-  "author": "OMSociety (https://github.com/OMSociety)",
-  "homepage": "https://github.com/OMSociety/dsh-ppt-maker#readme",
-  "bugs": "https://github.com/OMSociety/dsh-ppt-maker/issues",
+  "description": "DeckCraft Studio (精演工坊): an independent DSH design and presentation workbench forked from dsh-ppt-maker 2.1.0. Ships its own PPTD engine, twelve ppt_* tools, DeckCraft typography and continuity audit, right-sidebar editor, font embedding, QA and PPTX/PDF export.",
+  "author": "DeckCraft Studio contributors; upstream dsh-ppt-maker by OMSociety (https://github.com/OMSociety)",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/OMSociety/dsh-ppt-maker.git"
-  },
   "keywords": [
     "dsh",
     "dsh-plugin",
     "deepseek-harness",
+    "deckcraft",
     "ppt",
     "pptx",
     "powerpoint",
     "slides",
     "presentation",
     "slide-deck",
-    "ai-ppt",
-    "ppt-generator",
     "pptd",
     "skill"
   ],
@@ -38,12 +31,19 @@
   },
   "files": [
     "CHANGELOG.md",
+    "ROADMAP.md",
+    "NOTICE.md",
     "icon.svg",
     "lib",
     "docs/pptd-spec.md",
+    "docs/DETAIL.md",
+    "docs/STATUS.md",
     "locale/*.json",
     "plugin",
     "scripts/prepare-vendor-env.mjs",
+    "scripts/Install-DeckCraftStudio.ps1",
+    "scripts/smoke-isolated.mjs",
+    "INSTALL.md",
     "skills",
     "!skills/ppt-maker/tests",
     "!skills/ppt-maker/vendor/.venv-ready.json",
@@ -53,6 +53,14 @@
     "LICENSE",
     "THIRD_PARTY_NOTICES.md"
   ],
+  "deckCraft": {
+    "upstream": {
+      "name": "dsh-ppt-maker",
+      "version": "2.1.0",
+      "commit": "d2472187919bb3e3e51410cd9f6456be6390b5e6",
+      "repository": "https://github.com/OMSociety/dsh-ppt-maker"
+    }
+  },
   "peerDependencies": {
     "@deepseek-ai/dsh-native-command": "*"
   },
@@ -101,7 +109,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json",
     "prepack": "node scripts/clean-pycache.mjs",
-    "check:pack": "node scripts/check-pack.mjs"
+    "check:pack": "node scripts/check-pack.mjs",
+    "test:deckcraft": "vitest run tests/deck-motion-audit.test.ts tests/deckcraft-package-boundary.test.ts"
   },
   "engines": {
     "node": ">=22.19.0",

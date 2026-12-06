@@ -12,6 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 新增
+
+- 新建独立包 **DeckCraft Studio 0.1.0**，fork 自 dsh-ppt-maker 2.1.0（提交 `d247218`），自带完整引擎、12 个 `ppt_*` 工具、PPTD、字体嵌入、预览/导出和右侧栏工作台；运行时不依赖 dsh-ppt-maker。
+- 内置 `deck-craft-studio` 技能与字体契约、连续场景手册、三重验收规则。
+- 新增 `deck_motion_audit`：对 PPTD 或 PPTX 检查同名对象、Morph byObject、目标页重复入场与 timing；按 presentation relationships 读取真实页序。
+- Host/Client 标识、HTTP 前缀 `/deck-craft-studio/api`、右侧栏 tab 与状态目录均从上游隔离。
+
+### Fixed during initial verification
+
+- 修正关系目标归一化：`ppt/_rels/*.rels` 的目标相对于 owning part 目录，而不是 `_rels` 自身。
+
 ## [2.1.0] - 2026-11-25
 
 ### 变更

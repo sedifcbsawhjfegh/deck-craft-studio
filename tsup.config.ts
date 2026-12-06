@@ -25,7 +25,7 @@ export default defineConfig({
     js: [
       "import { createRequire as __pptCreateRequire } from 'node:module';",
       'const require = __pptCreateRequire(import.meta.url);',
-      '// dsh-ppt-maker — built artifact (tsup). Do not edit; edit src/ and run `npm run build`.'
+      '// DeckCraft Studio — built artifact (tsup). Forked from dsh-ppt-maker 2.1.0; edit src/ and run `npm run build`.'
     ].join('\n')
   },
   noExternal: ['yaml', 'fflate', '@xmldom/xmldom']

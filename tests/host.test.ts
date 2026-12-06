@@ -90,7 +90,7 @@ async function startServer(deps: Partial<ApiDeps> = {}) {
     ...deps,
   })
   server = createServer((req, res) => {
-    // 只让 /ppt-maker/api/* 才进 handler，其余 404
+    // 只让 /deck-craft-studio/api/* 才进 handler，其余 404
     if (!String(req.url || '').startsWith(API_PREFIX)) {
       res.writeHead(404); res.end('nope'); return
     }

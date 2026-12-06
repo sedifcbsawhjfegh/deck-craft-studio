@@ -1,5 +1,5 @@
 /**
- * 客户端入口：把 PPT 创客挂到 **官方右侧栏**（`sidebarRightTabs` + `sidebar.right.pane.tab`）。
+ * 客户端入口：把 DeckCraft Studio 挂到 **官方右侧栏**（`sidebarRightTabs` + `sidebar.right.pane.tab`）。
  *
  * 轮询（3s）承担「宿主 → 浏览器」的唯一推送：
  *   - `openRequest` 出现 → 自动打开/展开面板（模型调 ppt_import / ppt_open 后用户立刻看到）
@@ -19,7 +19,7 @@ import { ensureStyles } from './styles'
 import { PptMark } from './icons'
 import { api } from './api'
 
-export const name = 'dsh-ppt-maker'
+export const name = 'deck-craft-studio'
 
 /**
  * 客户端硬依赖：槽位系统（注册面板）与会话服务（拿当前会话）。
@@ -27,8 +27,8 @@ export const name = 'dsh-ppt-maker'
  */
 export const inject = ['slots', 'sessions']
 
-const TAB_ID = 'dsh-ppt-maker'
-const TAB_KIND = 'ppt'
+const TAB_ID = 'deck-craft-studio'
+const TAB_KIND = 'deck'
 const POLL_MS = 3000
 
 function pick(injected: any, key: string): any {
@@ -77,7 +77,7 @@ function currentSessionId(ctx: any, readMounted?: () => string | null): string |
 export function apply(ctx: any): void {
   const stores = new Map<string, PptStore>()
   const disposeStyles = ensureStyles()
-  ctx.effect(() => () => disposeStyles(), 'ppt-maker: 面板样式')
+  ctx.effect(() => () => disposeStyles(), 'deck-craft-studio: 面板样式')
 
   // 右侧栏座位的挂载会话读取函数，由通道一的注入回调捕获。
   let getMountedSession: (() => string | null) | null = null
@@ -108,7 +108,7 @@ export function apply(ctx: any): void {
     const sessionId = props?.sessionId || currentSessionId(ctx, readMounted)
     const store = React.useMemo(() => (sessionId ? storeFor(sessionId) : null), [sessionId])
     if (!sessionId || !store) {
-      return React.createElement('div', { className: 'ppt-root' }, 'PPT 创客：拿不到当前会话，请在一个会话里打开。')
+      return React.createElement('div', { className: 'ppt-root' }, 'DeckCraft：拿不到当前会话，请在一个会话里打开。')
     }
     return React.createElement(SkeletonPanel, { store })
   }
@@ -128,14 +128,14 @@ export function apply(ctx: any): void {
     try {
       openPanel?.()
     } catch (error) {
-      console.warn('[dsh-ppt-maker] 打开面板失败，下一次轮询会重试：', error)
+      console.warn('[deck-craft-studio] 打开面板失败，下一次轮询会重试：', error)
       return false
     }
     storeFor(sessionId)
     void api.tabOpened(sessionId, key).catch((error) => {
       if (tabOpenedWarned) return
       tabOpenedWarned = true
-      console.warn('[dsh-ppt-maker] 通知宿主 tab-opened 失败（只报这一次）：', error)
+      console.warn('[deck-craft-studio] 通知宿主 tab-opened 失败（只报这一次）：', error)
     })
     return true
   }
@@ -166,14 +166,14 @@ export function apply(ctx: any): void {
           id: TAB_ID,
           kind: TAB_KIND,
           priority: 'extension',
-          title: () => 'PPT 工作台',
+          title: () => 'DeckCraft 工作台',
           guide: [
             {
               // guide 条目契约要求稳定 id：注册时的唯一性检查与渲染 key 都按它走。
               id: 'workbench',
               order: 40,
-              title: () => 'PPT 工作台',
-              description: () => '逆向导入 / 编辑 / 导出 .pptx；所见即所得',
+              title: () => 'DeckCraft 工作台',
+              description: () => '创建 / 逆向导入 / 编辑 / 动效审计 / 导出 .pptx；所见即所得',
               // 不给 icon 的话，新标签页的引导列表画一个默认的立方体占位。
               icon: PptMark,
             },
@@ -213,7 +213,7 @@ export function apply(ctx: any): void {
       return dispose
     })
   } catch (error) {
-    console.warn('[dsh-ppt-maker] 官方右侧栏席位注入失败：', error)
+    console.warn('[deck-craft-studio] 官方右侧栏席位注入失败：', error)
   }
 
   // ── 轮询：唯一的「宿主 → 页面」推送 ───────────────────────────
@@ -251,7 +251,7 @@ export function apply(ctx: any): void {
         // 宿主刚起来时路由可能还没注册：每个「未就绪期」只报一次，别每 3 秒刷屏
         if (!warned) {
           warned = true
-          console.warn('[dsh-ppt-maker] 轮询失败（宿主路由可能尚未就绪）：', error)
+          console.warn('[deck-craft-studio] 轮询失败（宿主路由可能尚未就绪）：', error)
         }
       }
     }
@@ -271,5 +271,5 @@ export function apply(ctx: any): void {
       for (const store of stores.values()) store.dispose()
       stores.clear()
     }
-  }, 'ppt-maker: 轮询与生命周期')
+  }, 'deck-craft-studio: 轮询与生命周期')
 }

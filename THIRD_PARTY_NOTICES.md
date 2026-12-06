@@ -1,5 +1,13 @@
 # 第三方声明
 
+## DeckCraft Studio 与上游
+
+DeckCraft Studio（精演工坊）**基于 dsh-ppt-maker 2.1.0 修改**，对应上游提交 `d2472187919bb3e3e51410cd9f6456be6390b5e6`，不是 OMSociety 的官方版本。上游 MIT 版权声明与许可全文保留在 `LICENSE`；上游地址：https://github.com/OMSociety/dsh-ppt-maker 。
+
+本包同时收录 DeckCraft skill 的文本规则与 PowerShell 验证脚本，原项目位于 https://github.com/sedifcbsawhjfegh/deck-craft （v0.1.0，MIT），原版权声明已并入 `LICENSE`。未复制其中的原始 PPT、样版册二进制或任何字体文件。
+
+## 内联依赖
+
 `lib/index.js` 是把 `src/` 与部分运行时依赖一起打包成的单文件，随包分发（`dsh plugin add` 只安装不构建）。
 下面列出被**内联进该产物**的第三方代码及其许可；其余依赖作为普通 npm 依赖安装，各自带许可文件，不在本文件重复。
 

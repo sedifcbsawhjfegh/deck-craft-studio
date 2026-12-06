@@ -1,5 +1,5 @@
 /**
- * 图标：本插件的品牌标（与包根 `icon.svg` 同源的两片叠放幻灯片）+ 工作台用的几支控件图。
+ * 图标：DeckCraft Studio 的品牌标（与包根 `icon.svg` 同源的「幻灯片 + 连续动效轨迹」）+ 工作台用的几支控件图。
  *
  * **绝不 require 宿主的 `@deepseek-ai/dsh-client-ui-primitives`**：rc2 官方在
  * `cordis-plugin-development/references/practices.md:35` 明文禁止客户端 bundle 把
@@ -21,34 +21,32 @@ export interface GlyphProps {
 }
 
 /**
- * 品牌标：两片叠放的幻灯片（蓝主片压橙副片）+ 两条白色横线——与 `icon.svg` 逐字相同的
- * 矩形与渐变。磁贴那份是 36×36 的 `<img>`（宿主读成 data URI，走不了 `currentColor`），
- * 所以界面里的三处落点（右侧栏标签页、引导列表、空面板品牌行）都由这里内联渲染；
- * 同 `icon.svg` 一样在 36 画板上放大 1.3 倍取景，贴合侧边栏的视觉重量。
+ * 品牌标：青绿色幻灯片 + 橙色连续运动轨迹与箭头，表达“演示 + 连续场景动效”。
+ * 与 `icon.svg` 的几何同源；磁贴那份是 36×36 的 `<img>`（宿主读成 data URI，
+ * 走不了 `currentColor`），界面里的落点都由这里内联渲染。
  */
 export function PptMark({ size = 16, className, style }: GlyphProps) {
   // 每个实例用独立渐变 id：同屏多份图标时，卸载其中一份不会让其余引用落空。
   const uid = React.useId().replace(/:/g, '')
-  const back = `ppt-mark-back-${uid}`
-  const front = `ppt-mark-front-${uid}`
+  const slide = `deckcraft-slide-${uid}`
+  const motion = `deckcraft-motion-${uid}`
   return (
     <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true" className={className} style={style}>
       <defs>
-        <linearGradient id={back} x1="13" y1="8" x2="28" y2="20" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#FF9E66" />
-          <stop offset="1" stopColor="#FA541C" />
+        <linearGradient id={slide} x1="7" y1="9" x2="28" y2="24" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#15B8A6" />
+          <stop offset="1" stopColor="#0B6B78" />
         </linearGradient>
-        <linearGradient id={front} x1="7" y1="13" x2="25" y2="27" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#69B9FF" />
-          <stop offset="1" stopColor="#324DE2" />
+        <linearGradient id={motion} x1="11" y1="26" x2="26" y2="15" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FFB15C" />
+          <stop offset="1" stopColor="#FF6B4A" />
         </linearGradient>
       </defs>
-      <g transform="translate(18 18) scale(1.3) translate(-18 -18)">
-        <rect x="13.5" y="8" width="14" height="11" rx="2.5" fill={`url(#${back})`} />
-        <rect x="8" y="13.5" width="17" height="13" rx="2.5" fill={`url(#${front})`} />
-        <rect x="11.5" y="17" width="10" height="2" rx="1" fill="#FFFFFF" />
-        <rect x="11.5" y="21" width="6.5" height="2" rx="1" fill="#FFFFFF" fillOpacity="0.85" />
-      </g>
+      <rect x="6.5" y="8.5" width="23" height="16" rx="3" fill={`url(#${slide})`} />
+      <path d="M10.5 19.5C13.5 19.5 14.5 12.5 18 12.5C21.5 12.5 21.5 18.5 25.5 18.5" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="10.5" cy="19.5" r="1.6" fill="#FFFFFF" />
+      <path d="M23.2 14.3L25.7 18.3L21.7 19.1" stroke={`url(#${motion})`} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="10" y="9.7" width="7.5" height="1.6" rx="0.8" fill="#FFFFFF" fillOpacity="0.9" />
     </svg>
   )
 }

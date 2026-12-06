@@ -30,12 +30,12 @@ function makeHost(sessions: unknown[] = []) {
   return { ctx, fire, registered }
 }
 
-const skillOk = { name: 'skill', arguments: { name: 'ppt-maker' } }
+const skillOk = { name: 'skill', arguments: { name: 'deck-craft-studio' } }
 
 describe('skillNameOf', () => {
   it('对象与 JSON 串两种参数形态都解析', () => {
-    expect(skillNameOf({ name: 'ppt-maker' })).toBe('ppt-maker')
-    expect(skillNameOf('{"name":"ppt-maker"}')).toBe('ppt-maker')
+    expect(skillNameOf({ name: 'deck-craft-studio' })).toBe('deck-craft-studio')
+    expect(skillNameOf('{"name":"deck-craft-studio"}')).toBe('deck-craft-studio')
     expect(skillNameOf('not json')).toBeUndefined()
     expect(skillNameOf({})).toBeUndefined()
   })
@@ -60,7 +60,7 @@ describe('armLazyTools', () => {
     const session = { events: [] }
     fire('session/created', session as never)
     expect(registered).toEqual([])
-    fire('session/event', session as never, { type: 'tool/call', data: { name: 'skill', arguments: '{"name":"ppt-maker"}', callId: 'c1' } } as never)
+    fire('session/event', session as never, { type: 'tool/call', data: { name: 'skill', arguments: '{"name":"deck-craft-studio"}', callId: 'c1' } } as never)
     expect(registered).toEqual([])
     fire(
       'session/event',
@@ -76,7 +76,7 @@ describe('armLazyTools', () => {
     fire(
       'session/event',
       null as never,
-      { type: 'user/message', data: { source: { kind: 'skill-invocation', name: 'ppt-maker' } } } as never
+      { type: 'user/message', data: { source: { kind: 'skill-invocation', name: 'deck-craft-studio' } } } as never
     )
     expect(registered).toEqual(['suite'])
   })
@@ -84,7 +84,7 @@ describe('armLazyTools', () => {
   it('启动全量扫描：历史里已成功 invoke 的老会话 → 立即展开', () => {
     const session = {
       snapshotEvents: () => [
-        { type: 'user/message', data: { source: { kind: 'skill-invocation', name: 'ppt-maker' } } }
+        { type: 'user/message', data: { source: { kind: 'skill-invocation', name: 'deck-craft-studio' } } }
       ]
     }
     const { ctx, registered } = makeHost([session])

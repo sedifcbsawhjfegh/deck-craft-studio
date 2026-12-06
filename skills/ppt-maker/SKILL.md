@@ -1,17 +1,33 @@
 ---
-name: ppt-maker
-description: 设计、生成、重做与导出 PPT 演示文稿：从内容出发设计整套页面，成品逐元素可编辑。工具优先：用插件注册的十二个 ppt_* 工具完成创建/编辑/撤销/重做/渲染/质检/导出，以及把既有 .pptx 逆向成 PPTD 工程或外科手术式轻改（引擎 @office-kit/pptx，本地纯 TS 构建最终 pptx，成品逐元素可编辑）；Python 脚本是逃生舱，只在库拒收的破损文件上启用。内置学术/咨询/金融/促销/工作五族共 30 套设计系统。当用户要求 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩/汇报/路演/讲义/课件、信息图、海报，或要求套用设计风格、美化或改写已有 PPT、转换 .pptd/.pptx 时使用。只需查看、转换格式或提取一份现成 Office 文件内容、不涉及设计与改稿时，用会话里的通用 Office 能力。
+name: deck-craft-studio
+description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、13 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
 ---
 
-# ppt-maker：把内容做成好用、好看、好改的 PPT
+# DeckCraft · 精演工坊
 
-你交付的不是「一组填了字的页面」，而是一份**完成度足以直接交付、打开就能接着改**的演示文稿：每页只承载一件事，一眼看出重点，全套视觉像同一个人设计的，导出的 .pptx 里每个字、每个形状都能在 PowerPoint 里直接选中修改。
+把 PPT 当作“有叙事、有视觉主角、能实际播放”的演示作品，而不是把文本填进卡片。最终成品必须兼顾：精美、清楚、可编辑、能打开、动画可验证。
 
-工作方式只有一条主线：**用 PPTD 写页面 → 用工具渲染出真实成品图 → 亲眼看 → 改 → 质检 → 导出**。PPTD 是 YAML 写的中间格式（`deck.pptd` + 每页一个 `pages/*.page`），完整规格在插件包根目录的 `docs/pptd-spec.md`（相对本技能目录为 `../../docs/pptd-spec.md`）；写不确定的字段先查规格，别凭印象猜。
+## 〇、DeckCraft 设计与连续性契约
+
+这一节优先于后文的通用工具说明。完整细节按需读取：
+
+- [reference/deckcraft/typography.md](reference/deckcraft/typography.md)：按用途选择中英文字体，一套最多 2 个主要中文字族 + 1 个 Latin 主字族。
+- [reference/deckcraft/continuity-playbook.md](reference/deckcraft/continuity-playbook.md)：Morph / Shared Element Transition 分镜表与时间参数。
+- [reference/deckcraft/quality-gate.md](reference/deckcraft/quality-gate.md)：静态、PPTX 结构、实际放映三重验收。
+
+**版式硬约束**：每页一个视觉主角；禁止三列等宽圆角卡片海；主标题、正文、注释有明显层级；版式服务内容（比较用对照、流程用路径、数据用真实比例图表）；可编辑优先，不整页贴图；不堆无意义渐变、玻璃拟态、英文装饰词。
+
+**连续动效硬规则**：
+- 相邻页连续对象使用相同 `elementId`，目标页连续对象禁止再设入场动画。
+- 新增内容才做 build，优先 `fadeIn / riseUpIn / wipeIn / zoomIn`；每页 build 总计 ≤3 秒，单项 250–500ms，错峰 60–150ms。
+- Morph 默认 1200–1800ms（引擎缺省 2000ms，可用 `export.transitionMs` 调整）。
+- 每次导出后必须跑 `deck_motion_audit pptx="<成品路径>"`；`pass:false` 时先改再交付。静态 PNG 不能证明动画完成。
+
+**字体选择**：商务科技 Noto Sans SC + Bahnschrift；编辑/咨询/法律/学术 Noto Serif SC 标题 + Noto Sans SC 正文；人文宋体标题 + 黑体正文，KaiTi 只做短引语；国风 LiSu 只做 4–8 字题字；消费 MiSans + Noto Sans SC；粗犷力量型方正粗黑宋简体 + Impact/Arial Black 仅短标题。英文/数字按 display、editorial、body、data、mono 五层。不上传字体二进制，公开分发前核对授权与嵌入权限。
 
 ## 一、工具
 
-十二个工具全部由插件注册，参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库。
+十三个工具全部由本插件注册，参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库。
 
 | 工具 | 用途 | 关键返回 |
 |---|---|---|
@@ -25,7 +41,8 @@ description: 设计、生成、重做与导出 PPT 演示文稿：从内容出�
 | `ppt_export` | 导出 .pptx，可同时出 PDF（质检门禁 + 字体嵌入 + 回读校验） | `path`、`pdf`、`sha256` |
 | `ppt_import` | 把既有 .pptx 全量逆向成 PPTD 工程 | `dir`、`report` |
 | `ppt_patch` | 对 .pptx 做外科手术式轻改（改字 / 换图 / 调页序） | `path`、`lostParts` |
-| `ppt_open` | 在右侧栏「PPT 工作台」打开工程，用户可在里面直接看、点、改 | `requested` |
+| `ppt_open` | 在右侧栏「DeckCraft 工作台」打开工程，用户可在里面直接看、点、改 | `requested` |
+| `deck_motion_audit` | 只读审计同名对象、Morph byObject、目标页重复入场、p:timing；`dir` 查 PPTD，`pptx` 查成品 | `pass`、`pairs[]`、`issues[]` |
 
 **乐观锁**：`ppt_edit`、`ppt_undo`、`ppt_redo`、每次 `ppt_svg action: put` 都必须带 `baseRevision`，值取**上一次写操作返回的 `revision`**（`ppt_create` 之后是 0）。成功变更后 `manifest.revision` 递增；用返回值，不要从历史组推算。`historyCursor` 单独标识当前撤销组，同组编辑可以一起撤销。打开 2.0.4 工程时只读，首次成功变更时记录游标。返回 409 说明工程在你之后被改过（多半是用户在工作台里动了手），409 的 `error.detail.expected` 就是当前修订号；先弄清对方改了什么再改，不要盲目重试。
 
@@ -50,7 +67,7 @@ description: 设计、生成、重做与导出 PPT 演示文稿：从内容出�
 - 选了 `executable` 主题时，`deck.theme` 里已有 colors / textStyles / tableStyles，页内用 `$key` 引用（如 `style: "$title"`、`color: "$primary"`），全篇改色只需改主题表。
 - 共享装饰（品牌色条、页脚、角标）写进 `deck.masters` 母版与版式（规格 §3.4），页用 `layoutRef` 挂接，不要每页复制一遍。
 
-页数多时，先做出能代表整体风格的几页，`ppt_render` 出图自查；方向拿不准就给用户看一眼再铺开。
+页数多时，先做 3 页动态样张（封面、总览、关键内容），`ppt_render` 出图自查并检查连续性；方向拿不准就给用户看一眼再铺开。用户明确要求直接做全稿时可跳过确认，但仍须完成静态与结构验收。
 
 ### 4. 看图，改到满意
 
@@ -76,6 +93,8 @@ description: 设计、生成、重做与导出 PPT 演示文稿：从内容出�
 ### 6. 导出与交付
 
 `ppt_export` 先比对质检指纹：质检之后工程有任何改动都会判过期并拒绝，重新跑一遍 `ppt_check` 即可。随后构建、嵌入字体、回读校验（成品 ZIP 重新解析，有错误就拒绝落盘），成功后返回 SHA-256 并写入 `manifest.exportReport`。`skipCheck: true` 只跳过质检门禁，回读校验照跑。用户要 PDF 时传 `pdf: "<路径>.pdf"`，同一次导出会把成品转成 PDF。
+
+导出后必须调用 `deck_motion_audit pptx="<成品路径>"`：`pass:false` 时按 `issues[]` 修复并重新导出；`pass:true` 也要看 `limitations`，Morph 的真实运动仍需 PowerPoint 播片抽帧确认，不能用静态 PNG 冒充放映验收。
 
 用户在工作台里点「导出 .pptx」时，插件会就地补跑全页规则质检，有 blocker 才拦下并列出问题。
 
@@ -156,7 +175,7 @@ SVG 画布用 deck 尺寸（同比例的 `viewBox`），字体用 deck 里声明
 
 ## 八、动画与备注
 
-默认不加，用户要求或用于现场演示时再加；动画用来安排信息出现的顺序。页面转场由 `export.transition` 控制（默认 `morph` 平滑，2 秒：相邻页保留同名元素时做位移缩放，名字不同则整体淡入；可选 `fade`、`auto`、`none`）。转场时长用 `export.transitionMs`（毫秒）调，默认平滑 2 秒、其余 0.7 秒：快节奏的风格取 300–500，沉稳的风格取 800–1500，平滑想看清位移取 1500–2500；想让平滑出效果，相邻两页给要移动的元素起同一个 `elementId`。动画词表 95 个、转场 42 个见 `reference/animation-tokens.md`，完整规则见规格附录 A/B。演讲备注写在页的 `notes` 字段，同样按需添加。
+默认不加，用户要求或用于现场演示时再加；动画用来安排信息出现的顺序。页面转场由 `export.transition` 控制（默认 `morph` 平滑：相邻页保留同名元素时做位移缩放，名字不同则整体淡入；可选 `fade`、`auto`、`none`）。Morph 优先用 1200–1800ms；`export.transitionMs` 可调，平滑想看清位移取 1500–2500。想让 Morph 生效，相邻两页必须复用同一 `elementId`，且目标页该元素不得再设入场动画。动画词表 95 个、转场 42 个见 `reference/animation-tokens.md`，完整规则见规格附录 A/B。演讲备注写在页的 `notes` 字段，同样按需添加。
 
 ## 九、Python 逃生舱
 

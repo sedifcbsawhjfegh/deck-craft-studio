@@ -17,8 +17,9 @@ const mockApi = vi.hoisted(() => ({
   redo: vi.fn(),
   restoreHistory: vi.fn(),
   uploadMedia: vi.fn(),
+  check: vi.fn(),
   exportPptxToProject: vi.fn(),
-  mediaUrl: vi.fn(() => '/ppt-maker/api/media'),
+  mediaUrl: vi.fn(() => '/deck-craft-studio/api/media'),
 }))
 vi.mock('../client/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../client/api')>()
@@ -171,6 +172,51 @@ describe('PptStore 状态纪律', () => {
     expect(store.getSnapshot().toast?.text).toContain('已导出')
     await vi.advanceTimersByTimeAsync(6000)
     expect(store.getSnapshot().toast).toBeNull()
+    store.dispose()
+  })
+
+  it('exportDeck 先 flush 防抖草稿，再导出磁盘上的最新稿', async () => {
+    const store = seedStore()
+    await store.actions.init()
+    await store.actions.stage({ op: 'update_element', page: 'pages/01.page', elementId: 'el-1', patch: { content: { text: '最后一笔' } } })
+    mockApi.exportPptxToProject.mockResolvedValue({ relativePath: 'a/export/x-r1.pptx', absolutePath: 'C:/ws/a/export/x-r1.pptx', filename: 'x-r1.pptx', revision: 2, bytes: 2048 })
+    const res = await store.actions.exportDeck()
+    expect(res).not.toBeNull()
+    expect(mockApi.edit).toHaveBeenCalledTimes(1)
+    expect(mockApi.exportPptxToProject).toHaveBeenCalledTimes(1)
+    expect(store.getSnapshot().draft).toBeNull()
+    store.dispose()
+  })
+
+  it('runCheck 先 flush 草稿，质检结果常驻到 clearQa，不被 toast 超时清掉', async () => {
+    const store = seedStore()
+    await store.actions.init()
+    await store.actions.stage({ op: 'update_page', page: 'pages/01.page', patch: {} })
+    mockApi.check.mockResolvedValue({ ok: true, pass: false, issues: [{ page: 1, severity: 'blocker', category: 'text-overflow', description: '文字溢出' }], fingerprint: 'fp' })
+    const pass = await store.actions.runCheck()
+    expect(pass).toBe(false)
+    expect(mockApi.edit).toHaveBeenCalledTimes(1)
+    expect(store.getSnapshot().qa?.issues).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(31000)
+    expect(store.getSnapshot().toast).toBeNull()
+    expect(store.getSnapshot().qa?.pass).toBe(false)
+    store.actions.clearQa()
+    expect(store.getSnapshot().qa).toBeNull()
+    store.dispose()
+  })
+
+  it('冲突时 draftJson 提供非破坏性复制出口；外部关闭与外部修改可区分', async () => {
+    const store = seedStore()
+    await store.actions.init()
+    await store.actions.stage({ op: 'update_page', page: 'pages/01.page', patch: { x: 1 } })
+    mockApi.edit.mockRejectedValueOnce(new ConflictError(5))
+    await vi.runAllTimersAsync()
+    expect(store.actions.draftJson()).toContain('"ops"')
+    await store.actions.applyPoll({ ...STATE_R1, activeKey: null, manifest: null })
+    expect(store.getSnapshot().externalChange).toMatchObject({ closed: true })
+    store.actions.closeLocal()
+    expect(store.getSnapshot().activeKey).toBeNull()
+    expect(store.getSnapshot().draft).toBeNull()
     store.dispose()
   })
 

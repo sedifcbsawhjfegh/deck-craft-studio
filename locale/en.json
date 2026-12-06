@@ -1,6 +1,7 @@
 {
   "meta": {
-    "title": "PPT Maker",
-    "description": "Create, edit and export presentations; reverse-engineer existing .pptx into a PPTD project or patch them surgically, and use the right-hand workbench for visual editing. Local .pptx export with native font embedding and fade transitions, fully offline."
+    "title": "DeckCraft Studio",
+    "description": "An independent design and presentation workbench with its own PPTD engine, twelve ppt_* tools and deck_motion_audit: create or import decks, patch existing files surgically, edit in the right sidebar, embed fonts, run rule-based QA, audit Morph continuity, and export editable PPTX or PDF locally. Modified from dsh-ppt-maker 2.1.0; not an official upstream release.",
+    "detail": "docs/DETAIL.md"
   }
 }

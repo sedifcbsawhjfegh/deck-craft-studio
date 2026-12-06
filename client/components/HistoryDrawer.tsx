@@ -10,10 +10,12 @@ import { api, type HistoryEntry } from '../api'
 import type { PptStore } from '../store'
 import { opsSummaryOf } from '../render/op-label'
 import { PptdView, type PptdPage } from './PptdView'
+import { deckTheme } from '../render/resolve'
 
 interface PreviewState {
   revision: number
   size: [number, number]
+  theme: ReturnType<typeof deckTheme>
   pages: PptdPage[]
   warnings: string[]
 }
@@ -84,6 +86,7 @@ export function HistoryDrawer({ store, onClose }: { store: PptStore; onClose: ()
         setPreview({
           revision,
           size: snap.deck?.size ?? [960, 540],
+          theme: deckTheme(snap.deck),
           pages: snap.pages.map((p) => (p.page ?? {}) as PptdPage),
           warnings: snap.warnings,
         })
@@ -146,6 +149,7 @@ export function HistoryDrawer({ store, onClose }: { store: PptStore; onClose: ()
               <PptdView
                 page={preview.pages[previewPage] ?? null}
                 size={preview.size}
+                theme={preview.theme}
                 resolveMedia={(src) => store.actions.mediaUrl(src)}
                 className="ppt-history-pptd"
               />

@@ -1,7 +1,7 @@
 /**
  * 工作台「记住上次打开的工程」的磁盘状态。
  *
- * 形态：`~/.dsh/dsh-ppt-maker/state.json`
+ * 形态：`~/.dsh/deck-craft-studio/state.json`
  *   { "sessions": { "<sessionId>": { "activeKey": "…", "projects": { "<key>": "<dir>" } } } }
  *
  * 设计要点：
@@ -18,7 +18,7 @@ import { homedir } from 'node:os'
 
 function stateDir() {
   const base = process.env.DSH_HOME || path.join(homedir(), '.dsh')
-  return path.join(base, 'dsh-ppt-maker')
+  return path.join(base, 'deck-craft-studio')
 }
 
 export function stateFile() {

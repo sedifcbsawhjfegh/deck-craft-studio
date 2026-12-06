@@ -29,12 +29,12 @@ import { Inspector } from './components/Inspector'
 import { HistoryDrawer } from './components/HistoryDrawer'
 import { Toolbar } from './components/Toolbar'
 
-/** 右侧栏标签页（tab chip）里那个小标题：品牌图 + 「PPT 工作台」。 */
+/** 右侧栏标签页（tab chip）里那个小标题：品牌图 + 「DeckCraft 工作台」。 */
 export function Title() {
   return (
     <span className="ppt-title-label">
       <PptMark size={14} className="ppt-title-glyph" />
-      PPT 工作台
+      DeckCraft 工作台
     </span>
   )
 }
@@ -46,7 +46,7 @@ function BlankLoading({ hint }: { hint?: string | null }) {
       <div className="ppt-blank-card">
         <div className="ppt-brand">
           <PptMark size={20} />
-          <span>PPT 创客</span>
+          <span>DeckCraft</span>
         </div>
         <div className="ppt-sweep" aria-hidden="true" />
         <p>{hint || '正在打开工作台…'}</p>
@@ -62,7 +62,7 @@ function BlankError({ error, onRetry }: { error: string; onRetry: () => void }) 
       <div className="ppt-blank-card">
         <div className="ppt-brand">
           <PptMark size={20} />
-          <span>PPT 创客</span>
+          <span>DeckCraft</span>
         </div>
         <p>{error}</p>
         <div className="ppt-actions-row">
@@ -70,21 +70,6 @@ function BlankError({ error, onRetry }: { error: string; onRetry: () => void }) 
             重试
           </button>
         </div>
-      </div>
-    </div>
-  )
-}
-
-/** 「还没工程」：三条提示语都围着「让模型 / 你自己问它来一份」转。 */
-function BlankEmpty() {
-  return (
-    <div className="ppt-blank">
-      <div className="ppt-blank-card">
-        <div className="ppt-brand">
-          <PptMark size={20} />
-          <span>PPT 创客</span>
-        </div>
-        <p>还没有打开的演示文稿。</p>
       </div>
     </div>
   )
@@ -178,6 +163,7 @@ function ExportOpenMenu({
       setOpen(false)
     } catch (err) {
       setError((err as Error).message)
+      setOpen(true)
     } finally {
       setBusy(false)
     }
@@ -288,7 +274,7 @@ export function SkeletonPanel({ store }: { store: PptStore }) {
       />
       {state.status === 'loading' && <BlankLoading hint={state.loadingHint} />}
       {state.status === 'error' && <BlankError error={state.error || '面板载入失败'} onRetry={() => void store.actions.init()} />}
-      {state.status === 'empty' && <BlankEmpty />}
+      {state.status === 'empty' && <ProjectList store={store} />}
       {state.status === 'ready' && !state.activeKey && <ProjectList store={store} />}
       {state.status === 'ready' && state.activeKey && (
         <div className="ppt-workbench">

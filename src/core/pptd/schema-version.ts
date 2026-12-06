@@ -13,7 +13,7 @@ export function validateDeckSchemaVersion(deck: Record<string, unknown>, path = 
     return [
       blocker(
         ERROR_CODES.UnsupportedSchemaError,
-        '此工程缺少 `schema` 字段：工具链只打开 `schema: 2` 的 PPTD 工程；v1 工程请用 dsh-ppt-maker 1.x，或按 docs/pptd-spec.md §2.0 手动迁移',
+        '此工程缺少 `schema` 字段：工具链只打开 `schema: 2` 的 PPTD 工程；v1 工程请用旧版迁移工具，或按 docs/pptd-spec.md §2.0 手动迁移',
         `${path}#schema`
       )
     ]

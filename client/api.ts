@@ -1,5 +1,5 @@
 /**
- * 客户端与宿主的接口层：全部走 `/ppt-maker/api/*`（同源 fetch）。
+ * 客户端与宿主的接口层：全部走 `/deck-craft-studio/api/*`（同源 fetch）。
  *
  * 对齐 task-2 的宿主路由（plugin/host/routes.mjs）实回包形状：
  *   GET  /state       → {projects[{key,dir}], activeKey, openRequests[], manifest?{…, canUndo, canRedo}, manifestError?, cwd}
@@ -16,6 +16,21 @@
  *
  * 409 冲突是**正常返回值**而不是异常（修订号竞争）。
  */
+
+export interface QaIssue {
+  page: number
+  severity: string
+  category: string
+  elementId?: string
+  description: string
+  suggestion?: string
+}
+
+export interface QaResult {
+  pass: boolean
+  issues: QaIssue[]
+  fingerprint?: string
+}
 
 export interface ConflictInfo {
   revision?: number
@@ -142,7 +157,7 @@ export interface OpenApplication {
   icon: string | null
 }
 
-const PREFIX = '/ppt-maker/api'
+const PREFIX = '/deck-craft-studio/api'
 
 /** 普通请求的等待上限：宿主卡住时让面板退出「正在保存」，草稿留在本地可重试。 */
 export const REQUEST_TIMEOUT_MS = 30_000
@@ -213,8 +228,12 @@ async function failExport(res: Response): Promise<never> {
   }
   let message = `导出失败（HTTP ${res.status}）`
   try {
-    const payload = (await res.json()) as { error?: string }
+    const payload = (await res.json()) as { error?: string; detail?: { blockers?: Array<{ page?: number; description?: string; suggestion?: string }> } }
     if (payload?.error) message = payload.error
+    const blockers = payload?.detail?.blockers
+    if (Array.isArray(blockers) && blockers.length > 0) {
+      message += '\n' + blockers.map((issue) => `第 ${issue.page ?? '?'} 页：${issue.description ?? '质检阻断'}${issue.suggestion ? `（${issue.suggestion}）` : ''}`).join('\n')
+    }
   } catch {
     /* 无 JSON 用默认文案 */
   }
@@ -261,6 +280,13 @@ export const api = {
     }),
 
   mediaUrl: (sessionId: string, key: string, src: string) => `${PREFIX}/media?${q({ sessionId, key, src })}`,
+
+  /** 面板质检：与 ppt_check 同一条规则层，返回全量 issues 供常驻反馈区展示。 */
+  check: (sessionId: string, key: string) =>
+    call<{ ok: true } & QaResult>(`/check`, {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, key }),
+    }, EXPORT_TIMEOUT_MS),
 
   /**
    * 面板导出口径：宿主把 pptx 落到工程目录 `export/` 下，只回相对路径与字节数——

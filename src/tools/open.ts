@@ -3,7 +3,7 @@
  *
  * This tool does not read or write the project itself; it only writes a
  * per-session openRequest via the host plugin's backchannel. The panel's 3 s
- * poll on /ppt-maker/api/state picks the request up, focuses the right
+ * poll on /deck-craft-studio/api/state picks the request up, focuses the right
  * session, and opens the tab.
  *
  * Frozen contract:

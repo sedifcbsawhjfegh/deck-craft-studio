@@ -1,5 +1,5 @@
 /**
- * `/ppt-maker/api/*` HTTP 路由：浏览器侧唯一的读写入口。
+ * `/deck-craft-studio/api/*` HTTP 路由：浏览器侧唯一的读写入口。
  *
  * 安全边界（浏览器与文件系统之间唯一的一道门）：
  *   1. **统一访问检查**：宿主已完成 Host/Origin 与登录态认证。有 `ctx.connection.requestRejection`
@@ -25,7 +25,7 @@ import path from 'node:path'
 
 import * as sessionStore from './store.mjs'
 
-export const API_PREFIX = '/ppt-maker/api'
+export const API_PREFIX = '/deck-craft-studio/api'
 
 const MAX_BODY = 8 * 1024 * 1024
 
@@ -377,7 +377,7 @@ export function createApiHandler({ resolveCwd, requestRejection, log = () => {},
             } catch (error) {
               manifest = null
               manifestError = error && error.message ? error.message : String(error)
-              log(`[ppt-maker] /state 读取工程失败: ${manifestError}`)
+              log(`[deck-craft-studio] /state 读取工程失败: ${manifestError}`)
             }
           }
         }
@@ -496,7 +496,7 @@ export function createApiHandler({ resolveCwd, requestRejection, log = () => {},
           return json(res, 200, { ok: true, canOpen: true, applications })
         } catch (err) {
           // 与 DSH 文件菜单同口径：关联查询失败不阻塞「显示文件位置」。
-          log(`[ppt-maker] 打开方式查询失败：${err instanceof Error ? err.message : String(err)}`)
+          log(`[deck-craft-studio] 打开方式查询失败：${err instanceof Error ? err.message : String(err)}`)
           return json(res, 200, { ok: true, canOpen: true, applications: [] })
         }
       }
@@ -615,7 +615,7 @@ export function createApiHandler({ resolveCwd, requestRejection, log = () => {},
           else await native.openNativeAssociatedPath(absFile, signal)
           return json(res, 200, { ok: true })
         } catch (err) {
-          log(`[ppt-maker] 打开导出文件失败：${err instanceof Error ? err.message : String(err)}`)
+          log(`[deck-craft-studio] 打开导出文件失败：${err instanceof Error ? err.message : String(err)}`)
           return fail(res, 500, '打开失败：没有可用的桌面打开能力')
         }
       }
@@ -652,7 +652,7 @@ export function createApiHandler({ resolveCwd, requestRejection, log = () => {},
       return fail(res, 404, `未知接口：${route}`)
     } catch (error) {
       const message = error && error.message ? error.message : String(error)
-      log(`[ppt-maker] ${route} 失败: ${message}`)
+      log(`[deck-craft-studio] ${route} 失败: ${message}`)
       if (error instanceof OversizeError) return fail(res, 413, message)
       if (error instanceof ProjectError && typeof error.status === 'number') {
         const expected = error.detail && typeof error.detail.expected === 'number' ? error.detail.expected : undefined

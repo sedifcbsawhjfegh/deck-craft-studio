@@ -6,6 +6,7 @@ skills/ppt-maker/vendor/.venv/
 skills/ppt-maker/vendor/.venv-ready.json
 node_modules/
 .preview/
+.artifacts/
 *.pptx
 # 语料例外：tests/corpus/ 下的脱敏 pptx 入库，其余 pptx 仍视作产物
 !tests/corpus/*.pptx

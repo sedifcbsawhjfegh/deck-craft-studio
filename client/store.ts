@@ -12,7 +12,7 @@
  * `selection` / `pagesAst` / `draft` 是 store 的稳定字段；组件只填值，不改变 store 结构。
  */
 import { canvasMediaUrl } from './render/media'
-import { api, ConflictError, type StatePayload } from './api'
+import { api, ConflictError, type QaResult, type StatePayload } from './api'
 
 export interface Toast {
   id: number
@@ -70,7 +70,9 @@ export interface PptState {
   /** 409 冲突横幅：写编辑时 baseRevision 落后于服务端；宿主没给出可用 revision 时该字段为 undefined。 */
   conflict: { revision: number | undefined } | null
   /** 「外部已修改」横幅：轮询看见服务端 revision 变了，但本地 draft 没提交。 */
-  externalChange: { revision: number } | null
+  externalChange: { revision: number; closed?: boolean } | null
+  /** 最近一次面板质检；null = 还没跑或已关闭反馈。 */
+  qa: QaResult | null
   toast: Toast | null
 }
 
@@ -97,6 +99,7 @@ function initialState(sessionId: string): PptState {
     saving: false,
     conflict: null,
     externalChange: null,
+    qa: null,
     toast: null,
   }
 }
@@ -222,6 +225,7 @@ export function createPptStore(sessionId: string) {
         draft: null,
         conflict: null,
         externalChange: null,
+        qa: null,
         pagesAst: {},
       })
       return true
@@ -270,7 +274,7 @@ export function createPptStore(sessionId: string) {
       // host 说本会话没有活动工程：本地若**正好也没有**，就只是空面板；若有，是人正在编辑
       // 的工程（模型已改走/关掉那份了）——留着面板、亮「外部已修改」，不许把 draft 踹掉。
       if (state.activeKey) {
-        patch({ ...patchBase, externalChange: { revision: state.lastSeenRevision } })
+        patch({ ...patchBase, externalChange: { revision: state.lastSeenRevision, closed: true } })
         return
       }
       patch(patchBase)
@@ -748,6 +752,8 @@ export function createPptStore(sessionId: string) {
      */
     async exportDeck(): Promise<{ relativePath: string; filename: string } | null> {
       if (!state.activeKey) return null
+      // 导出读磁盘：防抖窗里最后一笔必须先落地，不能把未 flush 的草稿导出成旧稿。
+      if (!(await actions.applyDraft())) return null
       try {
         const saved = await api.exportPptxToProject(state.sessionId, state.activeKey)
         const kb = Math.max(1, Math.round(saved.bytes / 1024))
@@ -757,9 +763,42 @@ export function createPptStore(sessionId: string) {
         })
         return saved
       } catch (error) {
-        toast(`导出失败：${(error as Error).message}`, 'error')
+        toast(`导出失败：${(error as Error).message}`, 'error', { lingerMs: 30000 })
         return null
       }
+    },
+
+    /** 面板质检：先 flush 草稿，再跑与 ppt_check 同一条规则层；结果常驻到用户关闭。 */
+    async runCheck(): Promise<boolean> {
+      if (!state.activeKey) return false
+      if (!(await actions.applyDraft())) return false
+      try {
+        const result = await api.check(state.sessionId, state.activeKey)
+        patch({ qa: result })
+        const blockers = result.issues.filter((issue) => issue.severity === 'blocker').length
+        toast(result.pass ? '质检通过' : `质检发现 ${blockers} 个阻断`, result.pass ? 'info' : 'error', { lingerMs: 30000 })
+        return result.pass
+      } catch (error) {
+        toast(`质检失败：${(error as Error).message}`, 'error', { lingerMs: 30000 })
+        return false
+      }
+    },
+
+    clearQa() {
+      patch({ qa: null })
+    },
+
+    dismissToast() {
+      patch({ toast: null })
+    },
+
+    /** 冲突时给用户一条非破坏性出路：把未提交草稿复制走，再决定采用哪边。 */
+    draftJson(): string | null {
+      return state.draft ? JSON.stringify(state.draft, null, 2) : null
+    },
+
+    closeLocal() {
+      patch({ activeKey: null, draft: null, conflict: null, externalChange: null, qa: null, status: 'empty' })
     },
 
     /**

@@ -16,7 +16,7 @@
  * 进产物（require 表不变、体积只多几百字节，测试全绿），所以守卫测试另外用 esbuild 的
  * metafile 核对「进产物的只有本仓库 `client/` 下的源码」，见 `bundleClient({ metafile: true })`。
  *
- * 产物必须提交入库：`dsh plugin add dsh-ppt-maker` 只做安装，不跑构建。
+ * 产物必须提交入库：`dsh plugin add deck-craft-studio` 只做安装，不跑构建。
  */
 import { build } from 'esbuild'
 import fs from 'node:fs'
@@ -26,7 +26,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ENTRY = path.join(ROOT, 'client', 'index.tsx')
 const OUT = path.join(ROOT, 'lib', 'client.js')
-const PLUGIN_ID = 'dsh-ppt-maker'
+const PLUGIN_ID = 'deck-craft-studio'
 
 /** 打包选项。测试侧复用同一份，免得两处漂移。 */
 export const BUILD_OPTIONS = {
@@ -57,7 +57,7 @@ export function renderBundle(code) {
 
   return `/**
  * 自动生成，请勿手改 —— 源码在 client/，用 \`npm run build\` 重新生成。
- * 改完记得把本文件一起提交：\`dsh plugin add dsh-ppt-maker\` 只安装、不构建。
+ * 改完记得把本文件一起提交：\`dsh plugin add deck-craft-studio\` 只安装、不构建。
  */
 window.__ModuleLoader__.load({
   id: ${JSON.stringify(PLUGIN_ID)},

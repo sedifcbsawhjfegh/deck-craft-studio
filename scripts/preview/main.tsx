@@ -30,7 +30,7 @@ function json(payload: unknown, status = 200): Response {
 window.fetch = async (input: RequestInfo | URL): Promise<Response> => {
   const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   const url = new URL(raw, window.location.href)
-  const route = url.pathname.replace(/^.*\/ppt-maker\/api/, '')
+  const route = url.pathname.replace(/^.*\/deck-craft-studio\/api/, '')
   if (route === '/state') return json({ ok: true, ...data.state })
   if (route === '/project') return json({ ok: true, ...data.project })
   if (route === '/page') {

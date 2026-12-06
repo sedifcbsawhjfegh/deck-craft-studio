@@ -65,7 +65,7 @@ function makeCtx(cwdDir: string) {
 
 /** 模拟宿主广播：技能 invoke 成功的 tools/result → 触发懒展开。 */
 function revealTools(fire: (event: string, ...args: never[]) => void): void {
-  fire('tools/result', { name: 'skill', arguments: { name: 'ppt-maker' } } as never, { isError: false } as never)
+  fire('tools/result', { name: 'skill', arguments: { name: 'deck-craft-studio' } } as never, { isError: false } as never)
 }
 
 const exec = { agent: { session: { id: 's-e2e' } } }
@@ -104,7 +104,7 @@ describe('宿主入口', () => {
     expect(inject).toEqual(['tools', 'sessions', 'skills', 'webServer', 'connection'])
     expect(inject).not.toContain('llm')
     expect(inject).not.toContain('attachments')
-    expect(pluginName).toBe('dsh-ppt-maker')
+    expect(pluginName).toBe('deck-craft-studio')
   })
 
   it('webServer 路由使用 connection.requestRejection 做统一访问检查', async () => {
@@ -125,7 +125,7 @@ describe('宿主入口', () => {
 
     const req = {
       method: 'GET',
-      url: '/ppt-maker/api/state?sessionId=s-e2e',
+      url: '/deck-craft-studio/api/state?sessionId=s-e2e',
       headers: { host: '127.0.0.1:17507' },
       on: vi.fn(),
     }
@@ -155,7 +155,7 @@ describe('宿主入口', () => {
     const mk = () => ({
       req: {
         method: 'GET',
-        url: '/ppt-maker/api/state?sessionId=s-e2e',
+        url: '/deck-craft-studio/api/state?sessionId=s-e2e',
         headers: { host: '127.0.0.1:17507' },
         on: vi.fn(),
       },
@@ -184,32 +184,33 @@ describe('宿主入口', () => {
     apply(ctxWithGet)
     expect(defs.size).toBe(0)
     revealTools(withGet.fire)
-    expect(defs.size).toBe(12)
+    expect(defs.size).toBe(13)
     expect(getNames.filter((n) => n === 'llm' || n === 'attachments')).toEqual([])
     // 无 get 的宿主（默认 makeCtx）：同样必须全量注册，不抛。
     const plain = makeCtx(cwd)
     apply(plain.ctx)
     revealTools(plain.fire)
-    expect(defs.size).toBe(12)
+    expect(defs.size).toBe(13)
   })
 
-  it('apply 常驻只注册 1 个技能；invoke ppt-maker 技能成功后懒展开 12 个工具', () => {
+  it('apply 常驻只注册 1 个技能；invoke deck-craft-studio 技能成功后懒展开 13 个工具', () => {
     const { ctx, skillDefs, fire } = makeCtx(cwd)
     apply(ctx)
     expect(skillDefs).toHaveLength(1)
-    expect((skillDefs[0] as { name?: string }).name).toBe('ppt-maker')
+    expect((skillDefs[0] as { name?: string }).name).toBe('deck-craft-studio')
     // 懒展开：技能未 invoke 时工具不进表
     expect(defs.size).toBe(0)
     // 别的技能被 invoke 不触发
     fire('tools/result', { name: 'skill', arguments: { name: 'fishpai' } } as never, { isError: false } as never)
     expect(defs.size).toBe(0)
     // 技能 invoke 失败不触发
-    fire('tools/result', { name: 'skill', arguments: { name: 'ppt-maker' } } as never, { isError: true } as never)
+    fire('tools/result', { name: 'skill', arguments: { name: 'deck-craft-studio' } } as never, { isError: true } as never)
     expect(defs.size).toBe(0)
     // 成功 invoke → 整组进场（幂等：再触发不重复注册）
     revealTools(fire)
     revealTools(fire)
     expect([...defs.keys()].sort()).toEqual([
+      'deck_motion_audit',
       'ppt_check',
       'ppt_create',
       'ppt_edit',

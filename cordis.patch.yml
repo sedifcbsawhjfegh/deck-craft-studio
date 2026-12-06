@@ -1,7 +1,7 @@
-# DSH bundle layer: mount the host plugin that registers the bundled ppt-maker skill
-# and its twelve ppt_* tools (create / themes / edit / undo / redo / svg /
-# render / check / export / import / open / patch; registry in src/index.ts).
+# DeckCraft Studio bundle layer: mounts the self-contained host plugin that
+# registers the bundled DeckCraft skill, twelve inherited ppt_* tools and
+# deck_motion_audit. This package deliberately does not require dsh-ppt-maker.
 
 - insert:
-    - id: ppt-maker
-      name: dsh-ppt-maker
+    - id: deck-craft-studio
+      name: deck-craft-studio

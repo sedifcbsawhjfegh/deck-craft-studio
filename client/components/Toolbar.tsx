@@ -26,6 +26,21 @@ export function Toolbar({
     await store.actions.exportDeck()
   }
 
+  const copyDraft = async () => {
+    const json = store.actions.draftJson()
+    if (!json) return
+    try {
+      await navigator.clipboard.writeText(json)
+      store.actions.toast('草稿 JSON 已复制，可先留存再处理冲突', 'info')
+    } catch {
+      store.actions.toast('复制失败：浏览器未授权剪贴板；草稿仍保留在本地', 'error', { lingerMs: 30000 })
+    }
+  }
+
+  const discardWithConfirm = (message: string, action: () => Promise<unknown>) => {
+    if (window.confirm(`${message}\n\n建议先点「复制草稿」留存。确定继续？`)) void action()
+  }
+
   return (
     <>
       <div className="ppt-toolbar">
@@ -38,6 +53,15 @@ export function Toolbar({
           </span>
         ) : null}
         <span className="ppt-spacer" />
+        <button
+          type="button"
+          className="ppt-btn"
+          disabled={disabled || inConflict}
+          onClick={() => void store.actions.runCheck()}
+          title="先保存草稿，再跑全页规则质检；结果显示在下方，不会自动消失"
+        >
+          质检
+        </button>
         <button
           type="button"
           className={`ppt-btn${historyOpen ? ' ppt-btn-on' : ''}`}
@@ -78,23 +102,60 @@ export function Toolbar({
         <div className="ppt-banner" data-kind="error">
           和服务端冲突了
           {typeof state.conflict.revision === 'number' ? `（服务端已改到 rev ${state.conflict.revision}）` : ''}。
-          采用服务端版本会丢弃本地草稿。
-          <button type="button" className="ppt-btn ppt-btn-primary" onClick={() => void store.actions.resolveConflictTheirs()}>
+          可先复制草稿留存；采用服务端版本会丢弃本地草稿。
+          <button type="button" className="ppt-btn" onClick={() => void copyDraft()}>复制草稿</button>
+          <button type="button" className="ppt-btn ppt-btn-primary" onClick={() => discardWithConfirm('采用服务端版本并丢弃本地草稿？', () => store.actions.resolveConflictTheirs())}>
             采用服务端版本
           </button>
         </div>
       ) : null}
       {state.externalChange ? (
         <div className="ppt-banner">
-          外部已修改（rev {state.externalChange.revision}）。
-          <button type="button" className="ppt-btn" onClick={() => void store.actions.acceptExternal()}>
-            拉取服务端版本（丢弃本地草稿）
-          </button>
+          {state.externalChange.closed
+            ? '工程已在外部关闭。本地草稿仍保留，可先复制。'
+            : `外部已修改（rev ${state.externalChange.revision}）。可先复制草稿留存。`}
+          <button type="button" className="ppt-btn" onClick={() => void copyDraft()}>复制草稿</button>
+          {state.externalChange.closed ? (
+            <button type="button" className="ppt-btn" onClick={() => discardWithConfirm('关闭本地视图并丢弃草稿？', async () => store.actions.closeLocal())}>
+              关闭本地视图
+            </button>
+          ) : (
+            <button type="button" className="ppt-btn" onClick={() => discardWithConfirm('拉取服务端版本并丢弃本地草稿？', () => store.actions.acceptExternal())}>
+              拉取服务端版本
+            </button>
+          )}
+        </div>
+      ) : null}
+      {state.qa ? (
+        <div className="ppt-qa" data-pass={state.qa.pass ? 'true' : 'false'}>
+          <div className="ppt-qa-head">
+            <strong>{state.qa.pass ? '质检通过' : '质检未通过'}</strong>
+            <span>{state.qa.issues.length} 条提示</span>
+            <span className="ppt-spacer" />
+            <button type="button" className="ppt-btn" onClick={() => store.actions.clearQa()}>关闭</button>
+          </div>
+          {state.qa.issues.length ? (
+            <ul className="ppt-qa-list">
+              {state.qa.issues.map((issue, index) => (
+                <li key={`${issue.page}-${issue.category}-${index}`} data-severity={issue.severity}>
+                  <strong>第 {issue.page} 页 · {issue.category}</strong>
+                  <span>{issue.description}</span>
+                  {issue.suggestion ? <em>{issue.suggestion}</em> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ) : null}
       {state.error && state.status === 'ready' ? (
         <div className="ppt-banner" data-kind="error">
           {state.error}
+        </div>
+      ) : null}
+      {state.toast?.kind === 'error' && !state.qa ? (
+        <div className="ppt-banner ppt-banner-detail" data-kind="error">
+          <span>{state.toast.text}</span>
+          <button type="button" className="ppt-btn" onClick={() => store.actions.dismissToast()}>关闭</button>
         </div>
       ) : null}
     </>

@@ -9,7 +9,7 @@
  * 注释里**别出现反引号字符**——它会把模板字符串提前闭合，`tsc` 报 TS1005。
  */
 
-export const STYLE_TAG_ID = 'dsh-ppt-maker/panel.css'
+export const STYLE_TAG_ID = 'deck-craft-studio/panel.css'
 
 export const CSS = `
 .ppt-root{
@@ -163,6 +163,18 @@ export const CSS = `
 }
 .ppt-banner[data-kind="error"]{color:var(--dsw-alias-label-status-error, var(--dsw-alias-label-primary))}
 .ppt-banner .ppt-btn{padding:1px 6px;font-size:11.5px}
+.ppt-banner-detail{align-items:flex-start;white-space:pre-wrap;max-height:160px;overflow-y:auto}
+.ppt-banner-detail span{flex:1 1 auto;min-width:0}
+
+/* 质检结果常驻在工具栏下方，直到用户关闭；长清单可滚动，不再被 5s toast 截断。 */
+.ppt-qa{flex:none;max-height:180px;overflow-y:auto;border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);font-size:11px}
+.ppt-qa-head{display:flex;align-items:center;gap:8px;padding:5px 10px;border-bottom:1px solid var(--dsw-alias-border-l2)}
+.ppt-qa[data-pass="false"] .ppt-qa-head strong{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
+.ppt-qa-list{margin:0;padding:4px 10px 8px 26px;display:flex;flex-direction:column;gap:6px}
+.ppt-qa-list li{display:flex;flex-direction:column;gap:2px;color:var(--dsw-alias-label-primary)}
+.ppt-qa-list li[data-severity="blocker"] strong{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
+.ppt-qa-list em{font-style:normal;color:var(--dsw-alias-label-secondary)}
+.ppt-empty-actions{display:flex;justify-content:center;margin-top:10px}
 
 /* ── 页脚状态条（保存态 / toast 文本）──────────────────────── */
 /* 常驻固定高度：只换文字，不参与「有则出现」的高度变化——
@@ -193,7 +205,7 @@ export const CSS = `
   min-width:220px;max-height:320px;overflow-y:auto;
   display:flex;flex-direction:column;
   background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;
-  box-shadow:0 -4px 16px rgba(0,0,0,0.18);padding:4px;
+  box-shadow:var(--dsw-shadow-lv2);padding:4px;
 }
 .ppt-openwith-item{
   display:flex;align-items:center;gap:8px;padding:5px 8px;
@@ -398,7 +410,7 @@ export const CSS = `
   display:flex;flex-direction:column;min-height:0;
   background:var(--dsw-alias-bg-base);
   border-left:1px solid var(--dsw-alias-border-l2);
-  box-shadow:-6px 0 16px rgba(0,0,0,0.12);
+  box-shadow:var(--dsw-shadow-lv2);
 }
 .ppt-history-head{
   display:flex;align-items:center;gap:8px;padding:8px 10px;flex:none;
@@ -470,7 +482,7 @@ export function ensureStyles(doc: Document = document): () => void {
   const selector = `style[data-plugin-css=${JSON.stringify(STYLE_TAG_ID)}]`
   if (doc.querySelector(selector)) return () => {}
   const tag = doc.createElement('style')
-  tag.dataset.plugin = 'dsh-ppt-maker'
+  tag.dataset.plugin = 'deck-craft-studio'
   tag.dataset.pluginCss = STYLE_TAG_ID
   tag.textContent = CSS
   doc.head.appendChild(tag)
