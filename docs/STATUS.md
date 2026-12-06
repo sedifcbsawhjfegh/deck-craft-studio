@@ -8,6 +8,7 @@
 | --- | --- |
 | 包名 | `deck-craft-studio`，`package.json` v0.1.0 |
 | Fork 基线 | dsh-ppt-maker 2.1.0，提交 `d2472187919bb3e3e51410cd9f6456be6390b5e6` |
+| 本地交付提交 | `9f485f7`（本地 main，未 push、未公开发布） |
 | 独立工作区 | `D:\Projects\deck-craft-studio`；未修改已安装的 PPT Maker 目录 |
 | 运行依赖 | 未声明/未导入 `dsh-ppt-maker`；自带 office-kit、libreoffice-kit、PPTD、工具与工作台 |
 | 许可 | MIT；上游 OMSociety 与 DeckCraft 原作者版权均保留 |
