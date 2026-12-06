@@ -16,8 +16,8 @@ DeckCraft Studio（精演工坊）是一个独立维护的 DeepSeek Harness 插�
 
 - 包名：`deck-craft-studio`；Host/Client id、右侧栏 tab、HTTP 前缀和状态目录均与上游隔离。
 - 自带 `@office-kit/pptx`、PPTD、12 个 `ppt_*` 工具、预览/导出、字体嵌入、规则质检和右侧栏工作台；没有 `dsh-ppt-maker` 运行时依赖。
-- 新增 `deck_motion_audit`，只读检查 PPTD 或 PPTX 中的共享对象、Morph byObject、目标页重复入场和 timing。
-- 加入 DeckCraft 的字体契约、连续性分镜与三重验收文档。
+- 新增两个只读工具：`deck_motion_audit`（共享对象、Morph byObject、目标页重复入场和 timing）与 `deck_font_contract`（字体用量、来源、fsType 许可、CFF 与缺字重、替代建议）。
+- 加入 DeckCraft 的字体契约、连续性分镜与三重验收文档；0.2 起支持 LaTeX → 原生可编辑公式、离线 Font Awesome 图标包、折线/贝塞尔/样条、图片自定义轮廓与径向渐变。
 
 ## 不包含的内容与字体许可
 

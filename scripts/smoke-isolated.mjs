@@ -73,12 +73,12 @@ for (const handler of listeners.get('tools/result') ?? []) {
 const expectedTools = [
   'ppt_create', 'ppt_themes', 'ppt_edit', 'ppt_undo', 'ppt_redo', 'ppt_render',
   'ppt_export', 'ppt_check', 'ppt_svg', 'ppt_import', 'ppt_open', 'ppt_patch',
-  'deck_motion_audit'
+  'deck_motion_audit', 'deck_font_contract'
 ]
 for (const name of expectedTools) {
   if (!tools.has(name)) throw new Error(`Tool was not registered: ${name}`)
 }
-if (tools.size !== expectedTools.length) throw new Error(`Expected 13 tools, got ${tools.size}`)
+if (tools.size !== expectedTools.length) throw new Error(`Expected ${expectedTools.length} tools, got ${tools.size}`)
 if (skills.length !== 1 || skills[0].name !== 'deck-craft-studio') throw new Error('Bundled deck-craft-studio skill was not registered')
 
 const exec = { agent: { session: { id: 'isolated-smoke' } } }
@@ -113,8 +113,32 @@ const edited = await call('ppt_edit', {
       op: 'add_page', page: 'pages/02.page',
       content: {
         elements: [title, rail(640), {
-          elementId: 'proof', elementType: 'text', bounds: [76, 214, 740, 110],
+          elementId: 'proof', elementType: 'text', bounds: [76, 214, 740, 100],
           content: { text: '创建 · 渲染 · 质检 · 导出 · 动效审计', fontSize: 24, color: '#12343B', fontFamily: 'Noto Sans SC' }
+        },
+        {
+          // 0.2 能力：径向渐变（a:path circle）
+          elementId: 'radial', elementType: 'shape', shapeName: 'ellipse', bounds: [812, 36, 84, 84],
+          fill: {
+            type: 'gradient', gradientType: 'radial',
+            stops: [{ position: 0, color: '#E8FFFB' }, { position: 1, color: '#15B8A6' }]
+          }
+        },
+        {
+          // 0.2 能力：多段平滑曲线（单条 custGeom，无填充）
+          elementId: 'wave', elementType: 'line', viewBox: [760, 60], bounds: [76, 440, 760, 60],
+          points: '0,30 190,4 380,56 570,4 760,30', curve: 'smooth',
+          border: { style: 'solid', width: 2, color: '#12343B' }
+        },
+        {
+          // 0.2 能力：LaTeX → 原生可编辑公式（a14:m + OMML）
+          elementId: 'formula', elementType: 'text', bounds: [76, 330, 400, 80],
+          content: { text: '\\(\\frac{a+b}{2}\\ge\\sqrt{ab}\\)', fontSize: 26, color: '#12343B' }
+        },
+        {
+          // 0.2 能力：离线图标包（Font Awesome 子集 → custGeom）
+          elementId: 'icon', elementType: 'icon', iconName: 'fas:chart-line',
+          bounds: [640, 330, 96, 96], fill: { type: 'solid', color: '#15B8A6' }
         }],
         animations: [{ elementId: 'proof', effect: 'riseUpIn', trigger: 'afterPrevious', durationMs: 350 }]
       }
@@ -130,6 +154,10 @@ if (rendered.images.length !== 2) throw new Error(`Expected 2 rendered pages, go
 for (const image of rendered.images) await stat(image.absolutePath)
 const checked = await call('ppt_check', { dir: 'deck' })
 if (!checked.pass) throw new Error(`QA failed: ${JSON.stringify(checked.issues)}`)
+const fontContract = await call('deck_font_contract', { dir: 'deck' })
+if (!fontContract.contract || fontContract.contract.summary.faces < 1) {
+  throw new Error(`Font contract did not report any face: ${JSON.stringify(fontContract)}`)
+}
 const exported = await call('ppt_export', {
   dir: 'deck', out: 'deck/DeckCraft-isolated-smoke.pptx', pdf: 'deck/DeckCraft-isolated-smoke.pdf'
 })
@@ -154,6 +182,7 @@ const report = {
   sourceAudit: sourceAudit.summary,
   render: rendered.images.map((image) => ({ page: image.page, absolutePath: image.absolutePath })),
   check: { pass: checked.pass, issues: checked.issues },
+  fontContract: { mode: fontContract.mode, summary: fontContract.contract.summary, decisions: fontContract.contract.decisions },
   export: { path: exported.path, pdf: exported.pdf.path, sha256: exported.sha256, postflight: exported.postflight },
   exportedAudit: { pass: exportedAudit.pass, summary: exportedAudit.summary, limitations: exportedAudit.limitations },
   warnings,

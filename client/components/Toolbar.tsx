@@ -64,6 +64,15 @@ export function Toolbar({
         </button>
         <button
           type="button"
+          className="ppt-btn"
+          disabled={disabled || inConflict}
+          onClick={() => void store.actions.runMotionAudit()}
+          title="只读检查相邻页共享元素、Morph byObject 与重复进场；不改工程、不渲染"
+        >
+          动效
+        </button>
+        <button
+          type="button"
           className={`ppt-btn${historyOpen ? ' ppt-btn-on' : ''}`}
           disabled={disabled}
           onClick={() => onShowHistory?.()}
@@ -144,6 +153,33 @@ export function Toolbar({
                 </li>
               ))}
             </ul>
+          ) : null}
+        </div>
+      ) : null}
+      {state.motion ? (
+        <div className="ppt-motion" data-pass={state.motion.pass ? 'true' : 'false'}>
+          <div className="ppt-motion-head">
+            <strong>{state.motion.pass ? '动效审计通过' : '动效审计未通过'}</strong>
+            <span>
+              {state.motion.summary.sharedElementPairs}/{state.motion.summary.adjacentPairs} 对相邻页有共享元素
+            </span>
+            <span>{state.motion.summary.duplicateEntrances} 处重复进场</span>
+            <span className="ppt-spacer" />
+            <button type="button" className="ppt-btn" onClick={() => store.actions.clearMotion()}>关闭</button>
+          </div>
+          {state.motion.issues.length ? (
+            <ul className="ppt-motion-list">
+              {state.motion.issues.map((issue, index) => (
+                <li key={`${issue.page}-${issue.category}-${index}`} data-severity={issue.severity}>
+                  <strong>{issue.page ? `第 ${issue.page} 页 · ` : ''}{issue.category}</strong>
+                  <span>{issue.description}</span>
+                  {issue.suggestion ? <em>{issue.suggestion}</em> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {state.motion.limitations.length ? (
+            <p className="ppt-motion-note">{state.motion.limitations[0]}</p>
           ) : null}
         </div>
       ) : null}

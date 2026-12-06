@@ -32,6 +32,34 @@ export interface QaResult {
   fingerprint?: string
 }
 
+/** 动效审计（deck_motion_audit 的只读结果）：相邻页共享元素 / Morph / 重复进场。 */
+export interface MotionIssue {
+  severity: string
+  category: string
+  page?: number
+  elementId?: string
+  description: string
+  suggestion: string
+}
+
+export interface MotionAuditResult {
+  pass: boolean
+  pageCount: number
+  input: { kind: 'pptd' | 'pptx'; path: string }
+  pages: Array<{ page: number; elementIds: string[]; morphDeclared?: boolean | null; morphByObject?: boolean | null; entranceElementIds?: string[] }>
+  pairs: Array<{ from: number; to: number; sharedElementIds: string[]; morphExpected: boolean; morphByObject?: boolean | null; status: string }>
+  issues: MotionIssue[]
+  summary: {
+    adjacentPairs: number
+    sharedElementPairs: number
+    morphByObjectPairs: number
+    duplicateEntrances: number
+    blockers: number
+    warnings: number
+  }
+  limitations: string[]
+}
+
 export interface ConflictInfo {
   revision?: number
   error?: string
@@ -287,6 +315,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ sessionId, key }),
     }, EXPORT_TIMEOUT_MS),
+
+  /** 面板动效审计：只读解析 PPTD 源（不渲染、不改工程），结果常驻到用户关闭。 */
+  motionAudit: (sessionId: string, key: string) =>
+    call<{ ok: true } & MotionAuditResult>(`/motion-audit`, {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, key }),
+    }),
 
   /**
    * 面板导出口径：宿主把 pptx 落到工程目录 `export/` 下，只回相对路径与字节数——

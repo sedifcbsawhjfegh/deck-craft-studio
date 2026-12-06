@@ -64,6 +64,8 @@ PPTD（PPT-DSL，PPT 领域专用描述语言）是 PowerPoint 演示文稿的 Y
 
 `lineHeight`（倍数）与 `lineHeightPx`（固定 px）互斥、同设时 `lineHeightPx` 优先。
 
+`marginTop`（段前距）导出为 OOXML `a:spcBef/a:spcPts`；按本仓既有口径 px 与 pt 按 1:1 落盘（与 `lineHeightPx` 相同），逆向按 `spcBefPts` 读回 `margin-top`，往返一致。段落级 `margin-top` 覆盖 content 级默认值。
+
 #### 1.3.2 表格单元格样式（九级链）
 
 | 优先级（高→低） | 来源 |
@@ -825,6 +827,8 @@ interface TextContent {
 
 **LaTeX 公式**：`\(...\)` 包裹的 LaTeX 可独立成段或与文字混排；公式内部禁止富文本标签；公式只继承 `color` 与 `font-size` 两个样式；可用 `<p>` 包裹控制对齐。
 
+TS 导出链路把公式转成**原生可编辑公式**（`a14:m` + OMML，线性文本作 `mc:Fallback`）：独立成段时按 display 公式落盘，与文字混排时成为行内 equation run。已知限制：`\left(…\right)` 的定界符按普通字符处理（不随分式拉伸）；`\sin` 一类函数名是直立文本 run 而非 `m:func`；含 `<br>` 换行的元素暂不做公式转换（保留 LaTeX 原文并告警）；不认 `a14` 扩展的阅读器显示线性兜底文本（如 `(a+b)/2≥√ab`），PowerPoint / WPS 显示排版后的分式与根式。
+
 ### 6.2 Shape
 
 ```ts
@@ -880,6 +884,14 @@ interface Line extends ElementBase {
 
 `viewBox` 同样是独立坐标系、绘制时拉伸到 `bounds`；等比要求同 §6.2（`viewBoxW : viewBoxH = bounds.w : bounds.h`）。
 
+**曲线语义（2026-12 起由 TS 导出链路实现）**：
+
+- `sharp`：折线，`points` 里每个点都是顶点，相邻点直线相连。
+- `round`（默认）：首末点是曲线端点、中间点是控制点——3 点二次贝塞尔、4 点三次贝塞尔；点数 ≥5 时单个贝塞尔表达不了，退回「经过所有点的平滑样条」。
+- `smooth`：平滑样条，曲线经过所有点（Catmull-Rom 转三次贝塞尔链），端点切线按首/末段钳制。
+
+两点仍是连接线（connector），三点及以上落成**一个**自由形状（`a:custGeom` + 无填充），保住单个 `elementId`——Morph 共享元素要求一个元素对应一个形状。没写 `border` 的 line 按默认 1px 实线黑边导出（否则不可见）；逆向目前把多段/曲线自由形状读回 `shape`（`shapeName: custom`）而不是 `line`。
+
 ### 6.4 Image
 
 ```ts
@@ -907,6 +919,8 @@ interface Image extends ElementBase {
 
 **渲染次序**：`crop` → `fit` → `cropShape`。三者互相独立，可同时设置：先把原图按 `crop` 裁剪，再按 `fit` 适配到 `bounds`，最后按 `cropShape` 裁出形状。
 
+`cropShape.shapeName: "custom"` 需要同时给 `viewBox` 与 `path`（语法同 §6.2 custom 形状）；导出时写成图片 `p:spPr` 的 `a:custGeom`（等价 PowerPoint「裁剪为形状」），`crop` 与 `fit` 仍先生效。缺 `viewBox`/`path` 时按矩形裁剪并告警。
+
 ### 6.5 Icon
 
 ```ts
@@ -918,6 +932,8 @@ interface Icon extends ElementBase {
 ```
 
 `style` 前缀：`fas`（solid，最常用）/ `far`（regular）/ `fab`（brands）。图标检索：<https://fontawesome.com/search?ic=free-collection>。
+
+**导出实现（2026-12 起）**：插件内置 Font Awesome Free 7.3.1 的离线子集（151 个常用图标，`fas` 92 / `far` 29 / `fab` 30），把图标写成 `a:custGeom` 矢量形状（填充取 `fill`，默认黑色实心），并按 `contain` 等比放进 `bounds` 居中——图标不会被 `bounds` 拉变形。子集之外的 `iconName` 落为占位并告警；扩充方式：改 `scripts/build-icon-pack.mjs` 的名单后重新生成 `src/core/engine/icon-data.ts`，用 `node scripts/build-icon-pack.mjs --check` 校验生成物与名单一致。图标许可与署名见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 
 ### 6.6 Table
 

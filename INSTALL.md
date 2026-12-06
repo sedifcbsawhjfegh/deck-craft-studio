@@ -42,7 +42,7 @@ npm run build
 ## 验证
 
 1. 重开 DSH 页面（Client bundle 在页面加载时读取）。
-2. 新会话确认技能目录有 **deck-craft-studio**；调用一次技能后应有 13 个工具：12 个 `ppt_*` + `deck_motion_audit`。
+2. 新会话确认技能目录有 **deck-craft-studio**；调用一次技能后应有 14 个工具：12 个 `ppt_*` + `deck_motion_audit` + `deck_font_contract`。
 3. 右侧栏出现 **DeckCraft 工作台**。
 4. 运行独立实测：
 

@@ -35,6 +35,7 @@ import {
   writeQaReport,
 } from '../src/core/project/store.js'
 import { checkProject } from '../src/core/export-pipeline.js'
+import { auditMotionProject } from '../src/core/deckcraft/motion-audit.js'
 import { computeProjectFingerprint } from '../src/core/release/fingerprint.js'
 import { releaseProject } from '../src/core/release/release.js'
 import { setHistoryPolicy, DEFAULT_HISTORY_LIMIT, DEFAULT_MERGE_WINDOW_MS } from '../src/core/project/history.js'
@@ -50,6 +51,7 @@ const core = {
   restoreProject,
   releaseProject,
   checkProject,
+  auditMotionProject,
   writeQaReport,
   computeProjectFingerprint,
   ProjectError,
@@ -467,6 +469,14 @@ describe('host 路由', () => {
     expect(check.status).toBe(200)
     expect(check.json!.pass).toBe(true)
     expect(typeof check.json!.fingerprint).toBe('string')
+
+    // 面板动效审计：只读，回相邻页摘要与 issues（单页工程没有相邻对）
+    const motion = await apiJson(`${API_PREFIX}/motion-audit`, { method: 'POST', body: { sessionId: SESSION, key } })
+    expect(motion.status).toBe(200)
+    expect(motion.json!.ok).toBe(true)
+    expect(motion.json!.pass).toBe(true)
+    expect(motion.json!.summary).toMatchObject({ adjacentPairs: 0, blockers: 0 })
+    expect(Array.isArray(motion.json!.issues)).toBe(true)
 
     // 默认口径：二进制流 + attachment（工作台导出后由 /export/open-menu 打开成品）
     const bin = await api(`${API_PREFIX}/export`, {

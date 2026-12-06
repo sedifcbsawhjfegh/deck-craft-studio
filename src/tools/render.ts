@@ -48,6 +48,7 @@ export function registerRenderTool(ctx: PluginToolCtx): (() => void) | undefined
           }
         },
         missingFonts: { type: 'array', items: { type: 'string' } },
+        tempRoot: { type: 'string' },
         warnings: { type: 'array', items: { type: 'string' } }
       }),
       render: renderSummary((r) => {
@@ -67,7 +68,9 @@ export function registerRenderTool(ctx: PluginToolCtx): (() => void) | undefined
 
         const rendered = await renderPptxImages(bytes, {
           pages: args.pages as number[] | undefined,
-          dpi: (args.dpi as number | undefined) ?? 96
+          dpi: (args.dpi as number | undefined) ?? 96,
+          projectDir: pipeline.dir,
+          workspaceDir: cwd
         })
         try {
           const previewDir = path.join(pipeline.dir, '.previews')
@@ -91,7 +94,8 @@ export function registerRenderTool(ctx: PluginToolCtx): (() => void) | undefined
             revision: pipeline.revision,
             images,
             missingFonts: rendered.result.missingFonts,
-            warnings: pipeline.buildWarnings
+            tempRoot: rendered.tempRoot,
+            warnings: [...pipeline.buildWarnings, ...rendered.warnings]
           }
         } finally {
           await rendered.cleanup()

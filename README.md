@@ -15,6 +15,11 @@
 - **连续场景**：相邻页复用 `elementId`，目标页连续对象不再入场；新增内容才做克制 build。
 - **三重验收**：真实静态渲染 + PPTX OOXML 结构 + 支持环境中的 PowerPoint 放映抽帧。
 - **`deck_motion_audit`**：只读检查同名对象、`morph option="byObject"`、目标页重复入场和 `p:timing`；支持 PPTD 源与导出后的 PPTX。
+- **`deck_font_contract`**：只读字体契约——逐字面（family × slot）报使用页码、来源（工程 `assets/fonts/` / 系统 / 缺失）、fsType 许可、CFF 与缺字重闸、缺失替代建议，导出前就能决定嵌字体还是换字体。
+- **原生公式**：正文里的 `\(...\)` LaTeX 导出为 PowerPoint 原生、可编辑的 OMML 公式（独立成段 display，混排行内；线性文本作旧阅读器兜底）。
+- **矢量图标**：`icon` 元素内置 151 个 Font Awesome Free 图标，写成 `a:custGeom` 并按 contain 等比居中，不拉变形。
+- **曲线与裁剪**：`line.curve` 支持折线 / 二次·三次贝塞尔 / 平滑样条（单形状保 `elementId`）；`cropShape custom` 导出为图片自定义轮廓；形状、边框与页面背景都支持径向渐变。
+- **工作台「动效」面板**：右侧栏一键跑只读连续性审计，结果显示在工具栏下方，和「质检」面板并列常驻。
 
 ## 安装
 
@@ -29,7 +34,7 @@ DSH Desktop 的 `desktop` profile 由 Electron 独占，请在 **Plugins → Add
 1. `ppt_create` 创建空工程，`ppt_themes` 选择设计系统。
 2. `ppt_edit` 写页面；共享对象使用稳定 `elementId`。
 3. `ppt_render` 渲染最终 PPTX 的逐页 PNG，并实际看图。
-4. `ppt_check` 跑全页规则质检；`deck_motion_audit` 审计连续性。
+4. `ppt_check` 跑全页规则质检；`deck_motion_audit` 审计连续性；`deck_font_contract` 核对字体契约。
 5. `ppt_export` 导出 PPTX，按需同时导出 PDF。
 6. 对成品再跑一次 `deck_motion_audit { pptx: "<成品路径>" }`。有 PowerPoint 时用内置 `Export-DeckVideo.ps1` 导出 MP4 并抽帧；不要把 PNG 当成动画验收。
 
@@ -46,7 +51,7 @@ DSH Desktop 的 `desktop` profile 由 Electron 独占，请在 **Plugins → Add
 | `ppt_import` / `ppt_patch` | 全量逆向 / 不破坏未建模部件的外科手术轻改 |
 | `ppt_open` | 在右侧栏工作台打开工程 |
 
-新增第 13 个工具为 `deck_motion_audit`。PPTD 完整格式见 [docs/pptd-spec.md](docs/pptd-spec.md)。
+新增两个只读工具：第 13 个 `deck_motion_audit`（连续动效审计）、第 14 个 `deck_font_contract`（字体契约预检）。PPTD 完整格式见 [docs/pptd-spec.md](docs/pptd-spec.md)。
 
 ## 开发与维护
 

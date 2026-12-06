@@ -52,6 +52,7 @@ export const MAX_ASSET_BYTES = 5 * 1024 * 1024
  * @property {(cwd: string, dir: string, targetRevision: number, options?: { baseRevision?: number }) => Promise<object>} restoreProject
  * @property {(cwd: string, dir: string, options?: object) => Promise<object>} releaseProject
  * @property {(cwd: string, dir: string, options?: object) => Promise<object>} checkProject
+ * @property {(cwd: string, options: { dir?: string }) => Promise<object>} auditMotionProject
  * @property {(cwd: string, dir: string, report: unknown) => Promise<void>} writeQaReport
  * @property {(cwd: string, dir: string) => Promise<string>} computeProjectFingerprint
  * @property {new (...args: unknown[]) => Error & { status?: number }} ProjectError
@@ -255,6 +256,7 @@ const REQUIRED_CORE = [
   'restoreProject',
   'releaseProject',
   'checkProject',
+  'auditMotionProject',
   'writeQaReport',
   'computeProjectFingerprint',
   'ProjectError',
@@ -272,7 +274,7 @@ export function createApiHandler({ resolveCwd, requestRejection, log = () => {},
     err.status = 500
     throw err
   }
-  const { editProject, loadProject, undoProject, redoProject, projectUndoState, listProjectHistory, readHistorySnapshot, restoreProject, releaseProject, checkProject, writeQaReport, computeProjectFingerprint, ProjectError } = core
+  const { editProject, loadProject, undoProject, redoProject, projectUndoState, listProjectHistory, readHistorySnapshot, restoreProject, releaseProject, checkProject, auditMotionProject, writeQaReport, computeProjectFingerprint, ProjectError } = core
 
   /** 面板质检：与 ppt_check 同一条规则链（不含 AI 视觉层），全页覆盖，fingerprint 绑定质检那一刻的工程内容。 */
   async function runPanelCheck(cwd, dir) {
@@ -552,6 +554,25 @@ export function createApiHandler({ resolveCwd, requestRejection, log = () => {},
         const { dir } = projectOf(ss, sessionId, cwd, key)
         const { result, fingerprint } = await runPanelCheck(cwd, dir)
         return json(res, 200, { ok: true, pass: result.pass, issues: result.issues, fingerprint })
+      }
+
+      if (route === 'POST /motion-audit') {
+        // 只读：解析工程源（PPTD）的相邻页共享元素 / 转场 / 进场，不渲染、不改工程、不动 QA 台账。
+        const { sessionId, cwd } = sessionOf(body, url)
+        const key = String(body.key || '')
+        const { dir } = projectOf(ss, sessionId, cwd, key)
+        const report = await auditMotionProject(cwd, { dir })
+        return json(res, 200, {
+          ok: true,
+          pass: report.pass,
+          pageCount: report.pageCount,
+          input: report.input,
+          pages: report.pages,
+          pairs: report.pairs,
+          issues: report.issues,
+          summary: report.summary,
+          limitations: report.limitations,
+        })
       }
 
       if (route === 'POST /export') {

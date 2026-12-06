@@ -118,7 +118,7 @@ export async function releaseProject(cwd: string, dir: string, options: ReleaseO
   let pdf: ReleaseResult['pdf'] = null
   if (absPdf) {
     try {
-      const bytes = await convertPptxToPdf(saved.bytes, absPdf)
+      const bytes = await convertPptxToPdf(saved.bytes, absPdf, { projectDir: pipeline.dir, workspaceDir: cwd })
       pdf = { path: path.relative(cwd, absPdf).replace(/\\/g, '/'), bytes }
     } catch (err) {
       throw new ProjectError('PdfExportFailed', `PDF 转换失败：${(err as Error).message}`, { status: 500 })

@@ -1,6 +1,6 @@
 ---
 name: deck-craft-studio
-description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、13 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
+description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、14 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
 ---
 
 # DeckCraft · 精演工坊
@@ -27,7 +27,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 
 ## 一、工具
 
-十三个工具全部由本插件注册，参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库。
+十四个工具全部由本插件注册，参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库。
 
 | 工具 | 用途 | 关键返回 |
 |---|---|---|
@@ -43,6 +43,17 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 | `ppt_patch` | 对 .pptx 做外科手术式轻改（改字 / 换图 / 调页序） | `path`、`lostParts` |
 | `ppt_open` | 在右侧栏「DeckCraft 工作台」打开工程，用户可在里面直接看、点、改 | `requested` |
 | `deck_motion_audit` | 只读审计同名对象、Morph byObject、目标页重复入场、p:timing；`dir` 查 PPTD，`pptx` 查成品 | `pass`、`pairs[]`、`issues[]` |
+| `deck_font_contract` | 只读字体契约：逐字面（family × slot）报用量页码、来源、fsType 许可、CFF 与字重闸、缺失替代 | `contract.faces[]`、`summary`、`decisions[]` |
+
+**0.2 起可直接用的表达手段**（不必绕 SVG 页）：
+
+- **公式**：正文里写 `\(...\)` 包住的 LaTeX（如 `\(\\frac{a}{b}\\ge\\sqrt{ab}\)`），导出是 PowerPoint 原生可编辑公式；独立成段自动 display，与文字混排是行内公式。含 `<br>` 的元素暂不转换公式。
+- **图标**：用 `icon` 元素 + `iconName`（如 `fas:chart-line`），内置 151 个 Font Awesome 图标，按 contain 等比居中；子集外落占位，需要时改 `scripts/build-icon-pack.mjs` 扩充。
+- **曲线/折线**：`line.points` 写 2 个以上点，`curve: "sharp" | "round" | "smooth"`；多点线导出成一个自由形状，仍保住单个 `elementId` 供 Morph 复用。
+- **裁剪形状**：`image.cropShape: { shapeName: "custom", viewBox, path }` 导出为图片自定义轮廓（等价「裁剪为形状」）。
+- **径向渐变**：`fill.gradientType: "radial"` 按同心圆落盘，形状、边框与页面背景都支持。
+
+视觉改动照旧用 `ppt_render` 出图自查；公式与图标要在导出后的 PPTX 里复核（LibreOffice 预览会把公式显示为线性兜底文本）。
 
 **乐观锁**：`ppt_edit`、`ppt_undo`、`ppt_redo`、每次 `ppt_svg action: put` 都必须带 `baseRevision`，值取**上一次写操作返回的 `revision`**（`ppt_create` 之后是 0）。成功变更后 `manifest.revision` 递增；用返回值，不要从历史组推算。`historyCursor` 单独标识当前撤销组，同组编辑可以一起撤销。打开 2.0.4 工程时只读，首次成功变更时记录游标。返回 409 说明工程在你之后被改过（多半是用户在工作台里动了手），409 的 `error.detail.expected` 就是当前修订号；先弄清对方改了什么再改，不要盲目重试。
 
@@ -93,6 +104,8 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 ### 6. 导出与交付
 
 `ppt_export` 先比对质检指纹：质检之后工程有任何改动都会判过期并拒绝，重新跑一遍 `ppt_check` 即可。随后构建、嵌入字体、回读校验（成品 ZIP 重新解析，有错误就拒绝落盘），成功后返回 SHA-256 并写入 `manifest.exportReport`。`skipCheck: true` 只跳过质检门禁，回读校验照跑。用户要 PDF 时传 `pdf: "<路径>.pdf"`，同一次导出会把成品转成 PDF。
+
+导出前可先跑 `deck_font_contract`：它逐字面给出解析来源、fsType 许可与可嵌入性。`missing`（本机缺失）或 `blocked`（许可/CFF/缺字重）不为 0 时，先换字体或把字体文件放进工程 `assets/fonts/`，不要让导出时静默跳过字重。
 
 导出后必须调用 `deck_motion_audit pptx="<成品路径>"`：`pass:false` 时按 `issues[]` 修复并重新导出；`pass:true` 也要看 `limitations`，Morph 的真实运动仍需 PowerPoint 播片抽帧确认，不能用静态 PNG 冒充放映验收。
 

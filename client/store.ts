@@ -12,7 +12,7 @@
  * `selection` / `pagesAst` / `draft` 是 store 的稳定字段；组件只填值，不改变 store 结构。
  */
 import { canvasMediaUrl } from './render/media'
-import { api, ConflictError, type QaResult, type StatePayload } from './api'
+import { api, ConflictError, type MotionAuditResult, type QaResult, type StatePayload } from './api'
 
 export interface Toast {
   id: number
@@ -73,6 +73,8 @@ export interface PptState {
   externalChange: { revision: number; closed?: boolean } | null
   /** 最近一次面板质检；null = 还没跑或已关闭反馈。 */
   qa: QaResult | null
+  /** 最近一次动效审计（只读）；null = 还没跑或已关闭。 */
+  motion: MotionAuditResult | null
   toast: Toast | null
 }
 
@@ -100,6 +102,7 @@ function initialState(sessionId: string): PptState {
     conflict: null,
     externalChange: null,
     qa: null,
+    motion: null,
     toast: null,
   }
 }
@@ -788,6 +791,29 @@ export function createPptStore(sessionId: string) {
       patch({ qa: null })
     },
 
+    /** 面板动效审计：先 flush 草稿，再只读解析工程的连续动效结构。 */
+    async runMotionAudit(): Promise<boolean> {
+      if (!state.activeKey) return false
+      if (!(await actions.applyDraft())) return false
+      try {
+        const result = await api.motionAudit(state.sessionId, state.activeKey)
+        patch({ motion: result })
+        toast(
+          result.pass ? '动效审计通过' : `动效审计发现 ${result.summary.blockers} 个阻断`,
+          result.pass ? 'info' : 'error',
+          { lingerMs: 30000 },
+        )
+        return result.pass
+      } catch (error) {
+        toast(`动效审计失败：${(error as Error).message}`, 'error', { lingerMs: 30000 })
+        return false
+      }
+    },
+
+    clearMotion() {
+      patch({ motion: null })
+    },
+
     dismissToast() {
       patch({ toast: null })
     },
@@ -798,7 +824,7 @@ export function createPptStore(sessionId: string) {
     },
 
     closeLocal() {
-      patch({ activeKey: null, draft: null, conflict: null, externalChange: null, qa: null, status: 'empty' })
+      patch({ activeKey: null, draft: null, conflict: null, externalChange: null, qa: null, motion: null, status: 'empty' })
     },
 
     /**

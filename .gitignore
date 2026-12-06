@@ -7,6 +7,9 @@ skills/ppt-maker/vendor/.venv-ready.json
 node_modules/
 .preview/
 .artifacts/
+# 渲染临时目录（LibreOffice 回退落点；正常跑完即删，进程被杀时可能留下）
+.deck-craft-studio-tmp/
+.deckcraft-tmp/
 *.pptx
 # 语料例外：tests/corpus/ 下的脱敏 pptx 入库，其余 pptx 仍视作产物
 !tests/corpus/*.pptx

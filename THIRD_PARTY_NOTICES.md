@@ -40,6 +40,15 @@ MIT 许可，Copyright (c) 2026 Arjun Barrett。
 MIT 许可，Copyright 2019 - present Christopher J. Brody and other contributors，
 Copyright 2012 - 2017 @jindw <jindw@xidea.org> and other contributors。
 
+### Font Awesome Free 图标数据
+
+`src/core/engine/icon-data.ts` 收录 [Font Awesome Free 7.3.1](https://fontawesome.com) 的 151 个
+图标 SVG 路径（`fas` 92 / `far` 29 / `fab` 30），由 `scripts/build-icon-pack.mjs` 生成。
+
+- Icons: **CC BY 4.0**，Copyright Fonticons, Inc.；许可全文：https://fontawesome.com/license/free
+- 本包只收录图标路径数据，不包含 Font Awesome 的字体文件（SIL OFL 1.1）与代码（MIT）。
+- 署名保留在生成文件头、本文与 README；再分发时不得移除。
+
 MIT 许可正文（上述两个 MIT 组件同文）：
 
 ```
@@ -65,7 +74,8 @@ SOFTWARE.
 ## 作为普通依赖安装（未内联）
 
 `@office-kit/pptx`（MIT）、`@office-kit/pptx-preview`、`@deepseek-ai/libreoffice-kit`（MPL-2.0）、
-`@deepseek-ai/dsh-native-command`、`fontkit`（MIT）、`subset-font`（BSD-3-Clause）。
+`@deepseek-ai/dsh-native-command`、`fontkit`（MIT）、`subset-font`（BSD-3-Clause）、
+`temml`（MIT，LaTeX → MathML）、`mathml2omml`（MIT，MathML → OMML）。
 
 ## Vendored：ppt-master SVG → DrawingML 转换器
 

@@ -4,7 +4,7 @@
  * review). One path, three entry points — render and check never approximate
  * the final artifact, they always go through the same engine build.
  */
-import { mkdir, mkdtemp, readFile, realpath, stat, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rmdir, stat, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { createConverter, type Converter, type RenderImagesResult } from '@deepseek-ai/libreoffice-kit'
@@ -118,9 +118,106 @@ async function loadMediaBytes(projectDir: string, src: string): Promise<Uint8Arr
  * LibreOffice rendering (ppt_render + missing-font diagnostics)
  * ------------------------------------------------------------------ */
 
-/** Converts final .pptx bytes to a PDF file at `outPath` with the same engine `ppt_render` uses. */
-export async function convertPptxToPdf(pptxBytes: Uint8Array, outPath: string): Promise<number> {
-  const tmp = await mkdtemp(path.join(os.tmpdir(), 'ppt-maker-pdf-'))
+/**
+ * 渲染临时根目录。libreoffice-kit 不暴露 scratch 目录参数：它按
+ * `os.tmpdir()`（Windows 上是 TEMP/TMP）建 `libreoffice-kit-*` 并把 PDF 写进
+ * 自己的 scratch。实测有机器 TEMP 指向受控目录时 LibreOffice 写不进去，报
+ * `SfxBaseModel::impl_store … 0x507 (Error Area:Io Class:Access)`；转换本身
+ * 没问题，是临时目录权限。
+ *
+ * 因此：显式配置（环境变量 DECK_CRAFT_TEMP_DIR）优先；没配置时先按系统临时
+ * 目录跑一次，遇到该签名自动回退到工程内 `.deckcraft-tmp` 重试一次。覆盖
+ * TEMP/TMP/TMPDIR 只发生在转换期间，结束即还原；计数器保证嵌套调用安全。
+ */
+const RENDER_TEMP_ENV = 'DECK_CRAFT_TEMP_DIR'
+const RENDER_FALLBACK_DIR = '.deckcraft-tmp'
+const RENDER_WORKSPACE_DIR = '.deck-craft-studio-tmp'
+
+/** 用户显式指定的渲染临时根；未配置返回 undefined。 */
+export function configuredRenderTempRoot(): string | undefined {
+  const value = process.env[RENDER_TEMP_ENV]?.trim()
+  return value ? path.resolve(value) : undefined
+}
+
+interface TempEnvSnapshot {
+  TEMP?: string
+  TMP?: string
+  TMPDIR?: string
+}
+
+let tempOverride: { root: string; depth: number; saved: TempEnvSnapshot } | null = null
+
+/** 在临时根覆盖下执行；root 为空表示直接用系统临时目录。 */
+async function withRenderTempRoot<T>(root: string | undefined, fn: () => Promise<T>): Promise<T> {
+  if (!root) return fn()
+  await mkdir(root, { recursive: true })
+  if (tempOverride) {
+    // 同根嵌套只加计数；不同根时保持外层——渲染流程不会跨根嵌套。
+    if (tempOverride.root === root) {
+      tempOverride.depth += 1
+      try {
+        return await fn()
+      } finally {
+        tempOverride.depth -= 1
+      }
+    }
+    return fn()
+  }
+  const saved: TempEnvSnapshot = { TEMP: process.env.TEMP, TMP: process.env.TMP, TMPDIR: process.env.TMPDIR }
+  tempOverride = { root, depth: 1, saved }
+  process.env.TEMP = root
+  process.env.TMP = root
+  process.env.TMPDIR = root
+  try {
+    return await fn()
+  } finally {
+    tempOverride = null
+    for (const key of ['TEMP', 'TMP', 'TMPDIR'] as const) {
+      const value = saved[key]
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  }
+}
+
+/** Flatten `message | cause | AggregateError` chains into one searchable string. */
+function errorChain(err: unknown): string {
+  const parts: string[] = []
+  let current: unknown = err
+  for (let depth = 0; depth < 8 && current !== undefined && current !== null; depth += 1) {
+    if (current instanceof Error) {
+      parts.push(current.message)
+      if (current instanceof AggregateError) {
+        for (const inner of current.errors) parts.push(inner instanceof Error ? inner.message : String(inner))
+      }
+      current = current.cause
+    } else {
+      parts.push(String(current))
+      break
+    }
+  }
+  return parts.join(' | ')
+}
+
+/** LibreOffice 的临时目录写入失败签名（0x507 / Io Class:Access）。 */
+export function isRenderTempFailure(err: unknown): boolean {
+  const text = errorChain(err)
+  return /0x507/.test(text) || /impl_store/i.test(text) || /Class:Access/.test(text)
+}
+
+function renderTempError(err: unknown, attempted: string[]): Error {
+  if (!isRenderTempFailure(err)) return err instanceof Error ? err : new Error(String(err))
+  return new ProjectError(
+    'RenderTempUnwritable',
+    `LibreOffice 无法在渲染临时目录写入（0x507 / Access）。已尝试：${attempted.join(' → ')}。` +
+      `把环境变量 ${RENDER_TEMP_ENV} 指向一个可写目录（例如 D:\\Temp\\deckcraft）后重试；` +
+      `这与工程内容无关。原始错误：${errorChain(err)}`,
+    { status: 500, detail: { env: RENDER_TEMP_ENV, attempted } }
+  )
+}
+
+async function convertPptxToPdfOnce(pptxBytes: Uint8Array, outPath: string, tempRoot: string | undefined): Promise<number> {
+  const tmp = await mkdtemp(path.join(tempRoot ?? os.tmpdir(), 'ppt-maker-pdf-'))
   const inputPath = path.join(tmp, 'deck.pptx')
   const pdfPath = path.join(tmp, 'deck.pdf')
   await writeFile(inputPath, pptxBytes)
@@ -138,18 +235,70 @@ export async function convertPptxToPdf(pptxBytes: Uint8Array, outPath: string): 
   }
 }
 
+/**
+ * 渲染临时根的候选顺序：显式配置 → 系统临时目录 → 会话工作区 → 工程内 →
+ * 用户状态目录。后三个是自动回退：
+ *  - 有些机器 TEMP 本身就在 LibreOffice 写不进的受控目录里（0x507 / Access）；
+ *  - Windows 沙箱下子进程往往只被放行「工作区」写入，TEMP / 用户目录都写不进，
+ *    而工程又可能恰好放在 TEMP 下（测试常见），所以要同时带工作区落点。
+ */
+function renderTempCandidates(options: { projectDir?: string; workspaceDir?: string }): string[] {
+  const candidates: string[] = []
+  const configured = configuredRenderTempRoot()
+  if (configured) candidates.push(configured)
+  candidates.push(os.tmpdir())
+  if (options.workspaceDir) candidates.push(path.join(options.workspaceDir, RENDER_WORKSPACE_DIR))
+  if (options.projectDir) candidates.push(path.join(options.projectDir, RENDER_FALLBACK_DIR))
+  candidates.push(path.join(os.homedir(), '.dsh', 'deck-craft-studio', 'tmp'))
+  return [...new Set(candidates.map((root) => path.resolve(root)))]
+}
+
+/** 回退用的临时根跑完即删（rmdir 只在空时成功，不碰正在被别的转换使用的目录）。 */
+async function dropFallbackRoot(root: string): Promise<void> {
+  if (root === os.tmpdir()) return
+  await rmdir(root).catch(() => {})
+}
+
+/** Converts final .pptx bytes to a PDF file at `outPath` with the same engine `ppt_render` uses. */
+export async function convertPptxToPdf(
+  pptxBytes: Uint8Array,
+  outPath: string,
+  options: { projectDir?: string; workspaceDir?: string } = {}
+): Promise<number> {
+  const candidates = renderTempCandidates(options)
+  let lastError: unknown
+  for (const root of candidates) {
+    try {
+      const bytes = await withRenderTempRoot(root, () => convertPptxToPdfOnce(pptxBytes, outPath, root))
+      if (root !== candidates[0]) await dropFallbackRoot(root)
+      return bytes
+    } catch (err) {
+      lastError = err
+      // 非临时目录问题就不要再换目录重试，原样抛给调用方。
+      if (!isRenderTempFailure(err)) throw err
+    }
+  }
+  throw renderTempError(lastError, candidates)
+}
+
 export interface RenderedImages {
   result: RenderImagesResult
   outputDir: string
+  /** 实际使用的渲染临时根（诊断用）。 */
+  tempRoot: string
+  /** 回退等非阻断提示，调用方应并入工具结果。 */
+  warnings: string[]
   /** Caller must dispose the converter + clean outputDir when done. */
   cleanup: () => Promise<void>
 }
 
-export async function renderPptxImages(
+async function renderPptxImagesOnce(
   pptxBytes: Uint8Array,
-  options: { pages?: number[]; dpi?: number } = {}
+  options: { pages?: number[]; dpi?: number },
+  tempRoot: string | undefined
 ): Promise<RenderedImages> {
-  const tmp = await mkdtemp(path.join(os.tmpdir(), 'ppt-maker-render-'))
+  const root = tempRoot ?? os.tmpdir()
+  const tmp = await mkdtemp(path.join(root, 'ppt-maker-render-'))
   const inputPath = path.join(tmp, 'deck.pptx')
   const pdfPath = path.join(tmp, 'deck.pdf')
   // libreoffice-kit owns outputDir: it creates the directory itself and
@@ -172,6 +321,8 @@ export async function renderPptxImages(
     return {
       result,
       outputDir,
+      tempRoot: root,
+      warnings: [],
       cleanup: async () => {
         try {
           await conv?.dispose()
@@ -186,6 +337,35 @@ export async function renderPptxImages(
     await rm(tmp, { recursive: true, force: true }).catch(() => {})
     throw err
   }
+}
+
+export async function renderPptxImages(
+  pptxBytes: Uint8Array,
+  options: { pages?: number[]; dpi?: number; projectDir?: string; workspaceDir?: string } = {}
+): Promise<RenderedImages> {
+  const candidates = renderTempCandidates(options)
+  let lastError: unknown
+  for (const root of candidates) {
+    try {
+      const rendered = await withRenderTempRoot(root, () => renderPptxImagesOnce(pptxBytes, options, root))
+      if (root !== candidates[0]) {
+        rendered.warnings.push(
+          `临时目录（${candidates[0]}）渲染失败（0x507 / Access），已回退到 ${root}；` +
+            `可用环境变量 ${RENDER_TEMP_ENV} 固定可写目录`
+        )
+        const cleanup = rendered.cleanup
+        rendered.cleanup = async () => {
+          await cleanup()
+          await dropFallbackRoot(root)
+        }
+      }
+      return rendered
+    } catch (err) {
+      lastError = err
+      if (!isRenderTempFailure(err)) throw err
+    }
+  }
+  throw renderTempError(lastError, candidates)
 }
 
 /* ------------------------------------------------------------------ *
@@ -224,6 +404,8 @@ export async function checkProject(cwd: string, dir: string, options: CheckOptio
 
   let missingFonts: string[] = []
   let ai: AiReviewResult | undefined
+  const renderWarnings: string[] = []
+  const diagnostics: string[] = []
 
   const needsRender = options.withMissingFonts !== false || options.ai !== undefined
   let pptxBytes: Uint8Array | null = null
@@ -239,13 +421,13 @@ export async function checkProject(cwd: string, dir: string, options: CheckOptio
 
   if (options.withMissingFonts !== false && pptxBytes !== null) {
     try {
-      const rendered = await renderPptxImages(pptxBytes, { pages: options.pages, dpi: 24 })
+      const rendered = await renderPptxImages(pptxBytes, { pages: options.pages, dpi: 24, projectDir: pipeline.dir, workspaceDir: cwd })
       missingFonts = rendered.result.missingFonts
+      renderWarnings.push(...rendered.warnings)
       await rendered.cleanup()
-    } catch {
-      // libreoffice-kit unavailable → missingFonts stays empty; the caller
-      // distinguishes "no missing fonts" from "diagnostic unavailable" by the
-      // absence of the fontsUsed list in the result payload.
+    } catch (err) {
+      // 渲染不可用不等于「没有缺字体」：把原因写进质检结果，别让诊断静默消失。
+      diagnostics.push(`缺字体预检渲染未执行：${(err as Error).message}`)
     }
   }
 
@@ -254,7 +436,7 @@ export async function checkProject(cwd: string, dir: string, options: CheckOptio
     const { deps } = options.ai
     const pageNumbers = resolvedPageNumbers(pres, options.pages)
     try {
-      const rendered = await renderPptxImages(pptxBytes, { pages: pageNumbers, dpi: 96 })
+      const rendered = await renderPptxImages(pptxBytes, { pages: pageNumbers, dpi: 96, projectDir: pipeline.dir, workspaceDir: cwd })
       try {
         const images = rendered.result.images.map((img) => ({
           page: img.page ?? img.index + 1,
@@ -291,6 +473,18 @@ export async function checkProject(cwd: string, dir: string, options: CheckOptio
       description: `目标环境缺少字体：${family}`,
       suggestion: '在导出时启用字体嵌入（export.fontEmbed），或在目标机安装该字体'
     })
+  }
+  for (const message of diagnostics) {
+    issues.push({
+      page: 0,
+      severity: 'warning',
+      category: 'structure',
+      description: message,
+      suggestion: `把环境变量 ${RENDER_TEMP_ENV} 指向可写目录，或确认本机 LibreOffice 临时目录权限后重跑质检`
+    })
+  }
+  for (const message of renderWarnings) {
+    issues.push({ page: 0, severity: 'warning', category: 'structure', description: message, suggestion: '' })
   }
   if (ai !== undefined) {
     issues.push(...aiIssuesAsReviewIssues(ai))

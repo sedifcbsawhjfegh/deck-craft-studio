@@ -56,6 +56,7 @@ import {
   setParagraphBullet,
   setParagraphIndent,
   setParagraphLineSpacing,
+  setParagraphSpacing,
   setPresentationFonts,
   setPresentationTheme,
   setShapeAnimation,
@@ -67,6 +68,7 @@ import {
   setShapeImageCrop,
   setShapeImageFill,
   setShapeImageOpacity,
+  setShapeNoFill,
   setShapeParagraphs,
   setShapePreset,
   setShapeRotation,
@@ -105,13 +107,16 @@ import {
   type ColorTransform,
   type CustomGeometryInput,
   type Emu,
+  type EquationSpec,
   type GeomCommand,
+  type GeomPoint,
   type GradientFillOptions,
   type PatternFillOptions,
   type LineEndType,
   type ParagraphSpec,
   type PresentationData,
   type PresentationFontsInput,
+  type RunSpec,
   type SlideData,
   type SlideLayoutData,
   type SlideShapeData,
@@ -123,6 +128,10 @@ import {
 } from '@office-kit/pptx'
 import { pruneUnreachableParts } from './package-prune.js'
 import { applyChartPatches, chartPatchesOf, recordChartPatch, type ChartPatch, type GradientPaint, type PatternPaint, type PointLabelPatch } from './chart-patch.js'
+import { applyPicGeometryPatches, picGeometryPatchesOf, recordPicGeometryPatch } from './pic-geometry-patch.js'
+import { fitIconIntoBounds, iconGeometry, lookupIcon } from './icons.js'
+import { latexToEquation } from './formula.js'
+import { PATH_SCALE, svgPathToCustomGeometry } from './svg-path.js'
 import { patternFallbackColor } from '../pptd/pattern-ink.js'
 import { PRESET_ADJUST_GUIDES } from './preset-adjust-guides.js'
 import type { Animation, ElementBase, MasterSpec, Page, PageTransition, Presentation, Theme } from '../pptd/schema.js'
@@ -488,7 +497,7 @@ function runToSpecs(run: RichRun, base: ResolvedContent, resolver: ThemeResolver
 
 /** Apply paragraph-level spacing (lineHeight / marginTop) that ParagraphSpec cannot carry. */
 function applyParagraphMetrics(
-  shape: SlideShapeData,
+  shape: SlideShapeData | TableCellData,
   paragraphs: RichParagraph[],
   base: ResolvedContent
 ): void {
@@ -499,6 +508,16 @@ function applyParagraphMetrics(
       setParagraphLineSpacing(shape, index, { kind: 'pts', value: lhPx })
     } else if (lh !== undefined) {
       setParagraphLineSpacing(shape, index, { kind: 'pct', value: lh })
+    }
+    // 段前距走 spcBef：PPTD 的 px 与 OOXML 的 pt 按仓库既有口径 1:1 落盘
+    // （lineHeightPx → pts 同此），逆向 map 按 spcBefPts 读回 margin-top，往返一致。
+    const before = para.props.marginTop ?? base.marginTop
+    if (typeof before === 'number' && before > 0) {
+      try {
+        setParagraphSpacing(shape, index, { beforePts: before })
+      } catch {
+        // 单段段前距写失败不影响行距与其它度量。
+      }
     }
   })
 }
@@ -568,10 +587,9 @@ function applyFill(
   } else if (type === 'gradient') {
     const options = gradientOptionsOf(fill, resolver)
     if (!options) { ctx.warnings.push(`${where}：gradient 填充至少需要 2 个色标`); return }
-    if (fill.gradientType === 'radial') {
-      ctx.warnings.push(`${where}：径向渐变（radial）暂不支持，已按线性渐变处理`)
-    }
-    setShapeGradientFill(shape, options)
+    // 径向渐变透传 path/focus：库的 GradientFillOptions 支持 circle/rect/shape，
+    // 缺省 focus 即中心点（四边内缩 50%），与 PPT 的「从中心」一致。
+    setShapeGradientFill(shape, fill.gradientType === 'radial' ? { ...options, ...RADIAL_GRADIENT } : options)
   } else if (type === 'pattern') {
     const options = patternOptionsOf(fill, resolver)
     if (!options) { ctx.warnings.push(`${where}：pattern 填充缺 preset、foreground 或 background`); return }
@@ -614,6 +632,12 @@ function gradientOptionsOf(fill: Record<string, unknown>, resolver: ThemeResolve
     .filter((s): s is { offset: number; color: Color; opacity?: number } => s !== null)
   if (mapped.length < 2) return null
   return { stops: mapped, angleDeg: typeof fill.angle === 'number' ? fill.angle : 0 }
+}
+
+/** 径向渐变：同心圆路径 + 中心焦点（<a:path path="circle"/><a:fillToRect …/>）。 */
+const RADIAL_GRADIENT = {
+  path: 'circle' as const,
+  focus: { left: 0.5, top: 0.5, right: 0.5, bottom: 0.5 }
 }
 
 function applyBorder(shape: SlideShapeData, border: Record<string, unknown> | undefined, resolver: ThemeResolver): void {
@@ -784,6 +808,54 @@ async function preloadImageBytes(src: unknown, ctx: BuildContext, where: string)
   }
 }
 
+/**
+ * 把文本 run 里的 `\(...\)` 拆成原生公式 run（EquationSpec → OMML）。
+ *
+ * 用库的公式通道而不是图片：成品里是 PowerPoint 原生、可编辑的公式，且行内
+ * 混排不需要自己量文字宽度。整段只有一条公式时标成 display（独立成段）；
+ * 解析失败的公式保留 LaTeX 原文并记警告，不丢作者内容。
+ */
+function splitFormulas(specs: ParagraphSpec[], ctx: BuildContext, where: string): ParagraphSpec[] {
+  return specs.map((spec) => {
+    const runs: Array<RunSpec | EquationSpec> = []
+    let formulaCount = 0
+    for (const run of spec.runs) {
+      if (!('text' in run)) {
+        runs.push(run)
+        continue
+      }
+      const text = run.text
+      if (!text.includes('\\(') || !text.includes('\\)')) {
+        runs.push(run)
+        continue
+      }
+      const pattern = /\\\(([\s\S]*?)\\\)/g
+      let cursor = 0
+      let match: RegExpExecArray | null
+      while ((match = pattern.exec(text)) !== null) {
+        const before = text.slice(cursor, match.index)
+        if (before !== '') runs.push(run.format ? { text: before, format: run.format } : { text: before })
+        const tex = match[1].trim()
+        try {
+          runs.push(run.format ? { equation: latexToEquation(tex), format: run.format } : { equation: latexToEquation(tex) })
+          formulaCount += 1
+        } catch (err) {
+          ctx.warnings.push(`${where}：LaTeX 公式无法转成原生公式（${(err as Error).message}），已按原文保留`)
+          runs.push(run.format ? { text: match[0], format: run.format } : { text: match[0] })
+        }
+        cursor = match.index + match[0].length
+      }
+      const rest = text.slice(cursor)
+      if (rest !== '') runs.push(run.format ? { text: rest, format: run.format } : { text: rest })
+    }
+    const only = runs[0]
+    if (formulaCount === 1 && runs.length === 1 && only !== undefined && 'equation' in only) {
+      return { ...spec, runs: [{ ...only, display: true }] }
+    }
+    return { ...spec, runs }
+  })
+}
+
 function buildText(
   slide: SlideData,
   element: Record<string, unknown>,
@@ -797,9 +869,6 @@ function buildText(
   const base = resolveContent(content, theme, resolver, fonts, ctx.warnings, where)
   const [x, y, w, h] = (element.bounds as number[]) ?? [0, 0, 100, 20]
   const text = typeof content.text === 'string' ? content.text : ''
-  if (/\\\(([\s\S]*?)\\\)/.test(text)) {
-    ctx.warnings.push(`${where}：LaTeX 公式在 TS 导出链路暂不支持，已按纯文本保留`)
-  }
   const parsed = parseRichText(text)
   ctx.warnings.push(...parsed.warnings.map((m) => `${where}：${m}`))
 
@@ -813,16 +882,20 @@ function buildText(
       ctx.warnings.push(`${where}：${uncoloured} 段文字未指定颜色，opacity 无法写入，按不透明导出`)
     }
   }
-  setShapeParagraphs(shape, specs)
+  const hasLineBreak = /[\r\n]/.test(text)
+  let specsToWrite = specs
+  if (text.includes('\\(') && text.includes('\\)')) {
+    if (hasLineBreak) {
+      // 换行位置与公式的线性文本偏移对不上：宁可保留原文，也不写错位置的 <a:br>。
+      ctx.warnings.push(`${where}：公式与换行（<br>）混排暂不支持，已按原文保留`)
+    } else {
+      specsToWrite = splitFormulas(specs, ctx, where)
+    }
+  }
+  setShapeParagraphs(shape, specsToWrite)
   writeLineBreaks({ shape }, specs)
   applyParagraphMetrics(shape, parsed.paragraphs, base)
   applyParagraphBullets(shape, parsed.paragraphs)
-  // marginTop → per-paragraph space-before is not exposed by the library's
-  // public API; approximate with paragraph line spacing already applied and
-  // record the degradation once.
-  if (base.marginTop !== undefined && base.marginTop > 0) {
-    ctx.warnings.push(`${where}：marginTop（段前距）暂不支持，已忽略`)
-  }
   applyTextBodyProps(shape, base, ctx.warnings, where)
   applyCommonGeometry(shape, element as ElementBase, ctx, where)
   return shape
@@ -843,7 +916,7 @@ function buildShape(
     const viewBox = element.viewBox as [number, number] | undefined
     const pathData = element.path as string | undefined
     if (viewBox && pathData) {
-      const geometry = svgPathToCustomGeometry(pathData, viewBox, ctx, where)
+      const geometry = svgPathToCustomGeometry(pathData, viewBox, (m) => ctx.warnings.push(`${where}：${m}`))
       if (geometry) {
         try {
           setShapeCustomGeometry(shape, geometry)
@@ -933,7 +1006,8 @@ function buildImage(
   element: Record<string, unknown>,
   resolver: ThemeResolver,
   ctx: BuildContext,
-  bytes: Uint8Array
+  bytes: Uint8Array,
+  pres: PresentationData
 ): SlideShapeData | null {
   const where = `元素 ${String(element.elementId)}`
   const [x, y, w, h] = (element.bounds as number[]) ?? [0, 0, 100, 100]
@@ -956,7 +1030,22 @@ function buildImage(
   const cropShape = element.cropShape as Record<string, unknown> | undefined
   if (cropShape && typeof cropShape.shapeName === 'string' && cropShape.shapeName !== 'rect') {
     if (cropShape.shapeName === 'custom') {
-      ctx.warnings.push(`${where}：cropShape custom 暂不支持，已按矩形裁剪`)
+      const viewBox = cropShape.viewBox as [number, number] | undefined
+      const path = cropShape.path as string | undefined
+      const validBox =
+        Array.isArray(viewBox) && viewBox.length === 2 && viewBox.every((n) => typeof n === 'number' && Number.isFinite(n) && n > 0)
+      if (validBox && typeof path === 'string' && path.trim() !== '') {
+        // p:pic 不归 setShapeCustomGeometry 管（它只接受 p:sp）：记补丁，保存后
+        // 把图片 spPr 的 prstGeom 换成 custGeom（等价 PowerPoint「裁剪为形状」）。
+        recordPicGeometryPatch(pres, {
+          slide,
+          elementId: String(element.elementId),
+          viewBox: viewBox as [number, number],
+          path
+        })
+      } else {
+        ctx.warnings.push(`${where}：cropShape custom 缺合法 viewBox/path，已按矩形裁剪`)
+      }
     } else {
       try {
         setShapePreset(shape, cropShape.shapeName as never)
@@ -978,6 +1067,46 @@ function buildImage(
   return shape
 }
 
+/**
+ * 多点直线/曲线 → 单条自定义几何。
+ *
+ * `curve` 语义（spec §6.3，2026-12 起实现）：
+ *  - `sharp`：折线，所有点都是顶点；
+ *  - `round`（默认）：首末是端点、中间是控制点——3 点二次贝塞尔、4 点三次
+ *    贝塞尔；点数 ≥5 时单个贝塞尔表达不了，退回平滑样条（曲线经过所有点）；
+ *  - `smooth`：平滑样条，曲线经过所有点（Catmull-Rom 转三次贝塞尔链）。
+ *
+ * 坐标落在 viewBox 空间，路径的 w/h 同步放大：DrawingML 会把路径空间映射到
+ * 形状 bounds，等价于把 viewBox 等比/非等比拉伸到 bounds（与 spec §6.3 一致）。
+ */
+function lineGeometry(
+  pts: number[][],
+  viewBox: [number, number],
+  curve: 'sharp' | 'round' | 'smooth'
+): CustomGeometryInput {
+  const pt = (p: number[]): GeomPoint => ({ x: Math.round(p[0] * PATH_SCALE), y: Math.round(p[1] * PATH_SCALE) })
+  const commands: GeomCommand[] = [{ kind: 'moveTo', pt: pt(pts[0]) }]
+  if (curve === 'sharp') {
+    for (let i = 1; i < pts.length; i++) commands.push({ kind: 'lnTo', pt: pt(pts[i]) })
+  } else if (curve === 'round' && pts.length === 3) {
+    commands.push({ kind: 'quadBezTo', pts: [pt(pts[1]), pt(pts[2])] })
+  } else if (curve === 'round' && pts.length === 4) {
+    commands.push({ kind: 'cubicBezTo', pts: [pt(pts[1]), pt(pts[2]), pt(pts[3])] })
+  } else {
+    // 平滑样条：每段两个控制点由相邻三点决定，端点切线按首/末段钳制。
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i - 1] ?? pts[i]
+      const p1 = pts[i]
+      const p2 = pts[i + 1]
+      const p3 = pts[i + 2] ?? p2
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]
+      commands.push({ kind: 'cubicBezTo', pts: [pt(c1), pt(c2), pt(p2)] })
+    }
+  }
+  return { paths: [{ w: Math.round(viewBox[0] * PATH_SCALE), h: Math.round(viewBox[1] * PATH_SCALE), commands }] }
+}
+
 function buildLine(
   slide: SlideData,
   element: Record<string, unknown>,
@@ -997,19 +1126,33 @@ function buildLine(
   }
   const viewBox = (element.viewBox as [number, number] | undefined) ?? [100, 100]
   const [x, y, w, h] = (element.bounds as number[]) ?? [0, 0, viewBox[0], viewBox[1]]
-  const sx = w / (viewBox[0] || 1)
-  const sy = h / (viewBox[1] || 1)
-  const first = pts[0]
-  const last = pts[pts.length - 1]
-  const shape = addSlideLine(slide, {
-    from: { x: toEmu(x + first[0] * sx), y: toEmu(y + first[1] * sy) },
-    to: { x: toEmu(x + last[0] * sx), y: toEmu(y + last[1] * sy) }
-  })
-  if (pts.length > 2) {
-    ctx.warnings.push(`${where}：多段/曲线 line 暂以首尾直线近似（${pts.length} 点 → 2 点）`)
+  const curve: 'sharp' | 'round' | 'smooth' =
+    element.curve === 'sharp' || element.curve === 'smooth' ? element.curve : 'round'
+  let shape: SlideShapeData
+  if (pts.length === 2) {
+    // 两点仍走连接线（connector）：逆向能读回 line，虚线/箭头行为也与源一致。
+    const sx = w / (viewBox[0] || 1)
+    const sy = h / (viewBox[1] || 1)
+    const first = pts[0]
+    const last = pts[1]
+    shape = addSlideLine(slide, {
+      from: { x: toEmu(x + first[0] * sx), y: toEmu(y + first[1] * sy) },
+      to: { x: toEmu(x + last[0] * sx), y: toEmu(y + last[1] * sy) }
+    })
+  } else {
+    // 多点/曲线：一个元素写成一个自由形状（自定义几何 + 无填充），
+    // 保住单 elementId——Morph 共享元素要求一个元素对应一个形状。
+    shape = addSlideShape(slide, { preset: 'rect', x: toEmu(x), y: toEmu(y), w: toEmu(w), h: toEmu(h) })
+    try {
+      setShapeCustomGeometry(shape, lineGeometry(pts, viewBox, curve))
+      setShapeNoFill(shape)
+    } catch (err) {
+      ctx.warnings.push(`${where}：折线几何写入失败（${(err as Error).message}），已按首尾直线近似`)
+    }
   }
   const border = element.border as Record<string, unknown> | undefined
-  if (border) applyBorder(shape, border, resolver)
+  // spec §6.3：line 的 border 默认是 1px 实线黑边——没写 border 的线也必须可见。
+  applyBorder(shape, border ?? { style: 'solid', width: 1, color: '#000000' }, resolver)
   const arrows = Array.isArray(element.arrow) ? (element.arrow as Array<string | null>) : null
   if (arrows) {
     // PPTD ArrowType = arrow|stealth|diamond|oval; engine LineEndType is a
@@ -1202,6 +1345,7 @@ function applyTableCells(
     const specs = richRunsToSpecs(parsed.paragraphs, content, resolver, fonts)
     setTableCellParagraphs(handle, specs)
     writeLineBreaks({ cell: handle }, specs)
+    applyParagraphMetrics(handle, parsed.paragraphs, content)
     applyParagraphBullets(handle, parsed.paragraphs)
     const anchor = (content.align[1] ?? 'middle') as string
     setTableCellAnchor(handle, anchor === 'top' ? 'top' : anchor === 'bottom' ? 'bottom' : 'center')
@@ -1846,229 +1990,11 @@ function numOrNull(value: number | string | null | undefined): number | null {
 }
 
 /* ------------------------------------------------------------------ *
- * SVG path → CustomGeometryInput (custom shapes, spec §5 Shape.custom)
+ * SVG path → CustomGeometryInput lives in ./svg-path.ts (shared with the
+ * icon pack and formula geometry); `arcToCubics` is re-exported below so
+ * existing imports keep working.
  * ------------------------------------------------------------------ */
-
-const PATH_SCALE = 1000
-
-function svgPathToCustomGeometry(
-  path: string,
-  viewBox: [number, number],
-  ctx: BuildContext,
-  where: string
-): CustomGeometryInput | null {
-  const tokens = path.match(/[MmLlHhVvCcSsQqZzAa]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g)
-  if (!tokens) return null
-  // CustomGeometryInput.paths — each path carries its own w/h (viewBox space).
-  const paths: CustomGeometryInput['paths'][number][] = []
-  let commands: GeomCommand[] = []
-  let cx = 0
-  let cy = 0
-  let startX = 0
-  let startY = 0
-  // Second control point of the previous C/S segment, for S reflection.
-  let lastCubic: { x: number; y: number } | null = null
-  let nextCubic: { x: number; y: number } | null = null
-  let i = 0
-  let cmd = ''
-  const num = () => Number(tokens[i++])
-  const pushMove = (x: number, y: number) => commands.push({ kind: 'moveTo', pt: { x, y } })
-  const pushLine = (x: number, y: number) => commands.push({ kind: 'lnTo', pt: { x, y } })
-  const pushCubic = (x1: number, y1: number, x2: number, y2: number, x: number, y: number) =>
-    commands.push({ kind: 'cubicBezTo', pts: [{ x: x1, y: y1 }, { x: x2, y: y2 }, { x, y }] })
-  // DrawingML 路径坐标是整数：按 PATH_SCALE 放大 viewBox 与全部点，保住小数精度。
-  const scalePt = (p: { x: number; y: number }) => ({ x: Math.round(p.x * PATH_SCALE), y: Math.round(p.y * PATH_SCALE) })
-  const flush = () => {
-    if (commands.length > 0) {
-      const scaled = commands.map((c): GeomCommand => {
-        if (c.kind === 'moveTo' || c.kind === 'lnTo') return { kind: c.kind, pt: scalePt(c.pt) }
-        if (c.kind === 'cubicBezTo') return { kind: 'cubicBezTo', pts: [scalePt(c.pts[0]), scalePt(c.pts[1]), scalePt(c.pts[2])] }
-        return c
-      })
-      paths.push({ w: Math.round(viewBox[0] * PATH_SCALE), h: Math.round(viewBox[1] * PATH_SCALE), commands: scaled })
-    }
-    commands = []
-  }
-
-  while (i < tokens.length) {
-    const t = tokens[i]
-    if (/^[A-Za-z]$/.test(t)) {
-      cmd = t
-      i++
-      if (cmd === 'Z' || cmd === 'z') {
-        commands.push({ kind: 'close' })
-        cx = startX
-        cy = startY
-        lastCubic = null
-        continue
-      }
-    }
-    const rel = cmd === cmd.toLowerCase()
-    const op = cmd.toUpperCase()
-    nextCubic = null
-    try {
-      if (op === 'M') {
-        const x = num()
-        const y = num()
-        cx = rel ? cx + x : x
-        cy = rel ? cy + y : y
-        // Subpaths stay in one <a:path>: DrawingML fills a path's subpaths with the
-        // even-odd rule, so an inner ring cuts a hole as it does in the icon source.
-        pushMove(cx, cy)
-        startX = cx
-        startY = cy
-        cmd = rel ? 'l' : 'L' // implicit lineTo after M
-      } else if (op === 'L') {
-        const x = num()
-        const y = num()
-        cx = rel ? cx + x : x
-        cy = rel ? cy + y : y
-        pushLine(cx, cy)
-      } else if (op === 'H') {
-        const x = num()
-        cx = rel ? cx + x : x
-        pushLine(cx, cy)
-      } else if (op === 'V') {
-        const y = num()
-        cy = rel ? cy + y : y
-        pushLine(cx, cy)
-      } else if (op === 'C') {
-        const x1 = num()
-        const y1 = num()
-        const x2 = num()
-        const y2 = num()
-        const x = num()
-        const y = num()
-        const p1 = rel ? { x: cx + x1, y: cy + y1 } : { x: x1, y: y1 }
-        const p2 = rel ? { x: cx + x2, y: cy + y2 } : { x: x2, y: y2 }
-        const p = rel ? { x: cx + x, y: cy + y } : { x, y }
-        pushCubic(p1.x, p1.y, p2.x, p2.y, p.x, p.y)
-        cx = p.x
-        cy = p.y
-        nextCubic = p2
-      } else if (op === 'S') {
-        const x2 = num()
-        const y2 = num()
-        const x = num()
-        const y = num()
-        const p1 = lastCubic ? { x: 2 * cx - lastCubic.x, y: 2 * cy - lastCubic.y } : { x: cx, y: cy }
-        const p2 = rel ? { x: cx + x2, y: cy + y2 } : { x: x2, y: y2 }
-        const p = rel ? { x: cx + x, y: cy + y } : { x, y }
-        pushCubic(p1.x, p1.y, p2.x, p2.y, p.x, p.y)
-        cx = p.x
-        cy = p.y
-        nextCubic = p2
-      } else if (op === 'Q') {
-        const x1 = num()
-        const y1 = num()
-        const x = num()
-        const y = num()
-        const q = rel ? { x: cx + x1, y: cy + y1 } : { x: x1, y: y1 }
-        const p = rel ? { x: cx + x, y: cy + y } : { x, y }
-        // Quadratic → cubic: both control points sit 2/3 of the way toward q.
-        pushCubic(cx + (2 / 3) * (q.x - cx), cy + (2 / 3) * (q.y - cy), p.x + (2 / 3) * (q.x - p.x), p.y + (2 / 3) * (q.y - p.y), p.x, p.y)
-        cx = p.x
-        cy = p.y
-      } else if (op === 'A') {
-        const rx = num()
-        const ry = num()
-        const rot = num()
-        const large = num() !== 0
-        const sweep = num() !== 0
-        const x = num()
-        const y = num()
-        const p = rel ? { x: cx + x, y: cy + y } : { x, y }
-        for (const seg of arcToCubics(cx, cy, rx, ry, rot, large, sweep, p.x, p.y)) pushCubic(...seg)
-        cx = p.x
-        cy = p.y
-      } else {
-        break
-      }
-      lastCubic = nextCubic
-    } catch {
-      ctx.warnings.push(`${where}：SVG 路径解析中断`)
-      break
-    }
-  }
-  flush()
-  if (paths.length === 0) return null
-  return { paths }
-}
-
-type CubicSegment = [number, number, number, number, number, number]
-
-/**
- * SVG elliptical arc (endpoint parameterization, SVG 1.1 Appendix F.6) →
- * cubic Bézier segments of at most 90° each. Out-of-range radii are scaled up
- * per F.6.6; a zero radius degenerates to a straight line.
- */
-export function arcToCubics(
-  x1: number,
-  y1: number,
-  rxIn: number,
-  ryIn: number,
-  rotationDeg: number,
-  large: boolean,
-  sweep: boolean,
-  x2: number,
-  y2: number
-): CubicSegment[] {
-  if (x1 === x2 && y1 === y2) return []
-  let rx = Math.abs(rxIn)
-  let ry = Math.abs(ryIn)
-  if (rx === 0 || ry === 0) return [[x1, y1, x2, y2, x2, y2]]
-  const phi = (rotationDeg * Math.PI) / 180
-  const cos = Math.cos(phi)
-  const sin = Math.sin(phi)
-  const dx = (x1 - x2) / 2
-  const dy = (y1 - y2) / 2
-  const x1p = cos * dx + sin * dy
-  const y1p = -sin * dx + cos * dy
-  const lambda = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry)
-  if (lambda > 1) {
-    const s = Math.sqrt(lambda)
-    rx *= s
-    ry *= s
-  }
-  const num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p
-  const den = rx * rx * y1p * y1p + ry * ry * x1p * x1p
-  const coef = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, num / den))
-  const cxp = (coef * rx * y1p) / ry
-  const cyp = (-coef * ry * x1p) / rx
-  const cx = cos * cxp - sin * cyp + (x1 + x2) / 2
-  const cy = sin * cxp + cos * cyp + (y1 + y2) / 2
-  const angle = (ux: number, uy: number, vx: number, vy: number) => {
-    const a = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
-    return a
-  }
-  const theta1 = angle(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry)
-  let delta = angle((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry)
-  if (!sweep && delta > 0) delta -= 2 * Math.PI
-  if (sweep && delta < 0) delta += 2 * Math.PI
-  const count = Math.max(1, Math.ceil(Math.abs(delta) / (Math.PI / 2) - 1e-9))
-  const step = delta / count
-  const k = (4 / 3) * Math.tan(step / 4)
-  const point = (t: number) => ({
-    x: cx + rx * Math.cos(t) * cos - ry * Math.sin(t) * sin,
-    y: cy + rx * Math.cos(t) * sin + ry * Math.sin(t) * cos
-  })
-  const deriv = (t: number) => ({
-    x: -rx * Math.sin(t) * cos - ry * Math.cos(t) * sin,
-    y: -rx * Math.sin(t) * sin + ry * Math.cos(t) * cos
-  })
-  const out: CubicSegment[] = []
-  for (let n = 0; n < count; n++) {
-    const a = theta1 + n * step
-    const b = a + step
-    const pa = point(a)
-    const pb = n === count - 1 ? { x: x2, y: y2 } : point(b)
-    const da = deriv(a)
-    const db = deriv(b)
-    out.push([pa.x + k * da.x, pa.y + k * da.y, pb.x - k * db.x, pb.y - k * db.y, pb.x, pb.y])
-  }
-  return out
-}
-
+export { arcToCubics } from './svg-path.js'
 /* ------------------------------------------------------------------ *
  * Animations & transitions
  * ------------------------------------------------------------------ */
@@ -2241,21 +2167,11 @@ async function applyBackground(
     const color = resolver.color(fill.color)
     if (color) setSlideBackground(slide, color)
   } else if (fill.type === 'gradient') {
-    const stops = (Array.isArray(fill.stops) ? fill.stops : [])
-      .map((s) => {
-        const rec = s as { position?: unknown; color?: unknown }
-        const color = resolver.color(rec.color)
-        return typeof rec.position === 'number' && color !== undefined ? { offset: rec.position, color } : null
-      })
-      .filter((s): s is { offset: number; color: Color } => s !== null)
-    if (stops.length >= 2) {
-      if (fill.gradientType === 'radial') ctx.warnings.push(`${where}：径向渐变背景暂不支持，按线性处理`)
-      setSlideBackgroundGradientFill(slide, {
-        stops,
-        angleDeg: typeof fill.angle === 'number' ? fill.angle : 0
-      })
-    } else {
+    const options = gradientOptionsOf(fill, resolver)
+    if (!options) {
       ctx.warnings.push(`${where}：渐变背景至少需要 2 个色标`)
+    } else {
+      setSlideBackgroundGradientFill(slide, fill.gradientType === 'radial' ? { ...options, ...RADIAL_GRADIENT } : options)
     }
   } else if (fill.type === 'pattern') {
     const options = patternOptionsOf(fill, resolver)
@@ -2581,13 +2497,13 @@ export function createOfficeKitEngine(): DeckEngine {
                 shape = archive ? copyArchivedOriginal(slide, record, archiveSlides, ctx, pageLabel) : null
                 if (!shape && typeof record.preview === 'string' && record.preview !== '') {
                   const bytes = await preloadImageBytes(record.preview, ctx, `元素 ${String(record.elementId)} 的预览图`)
-                  shape = buildImage(slide, { ...record, src: record.preview, fit: 'fill' }, resolver, ctx, bytes)
+                  shape = buildImage(slide, { ...record, src: record.preview, fit: 'fill' }, resolver, ctx, bytes, pres)
                 }
                 if (!shape) shape = buildPlaceholder(slide, record, resolver, ctx, fonts)
                 break
               case 'image': {
                 const bytes = await preloadImageBytes(record.src, ctx, `元素 ${String(record.elementId)}`)
-                shape = buildImage(slide, record, resolver, ctx, bytes)
+                shape = buildImage(slide, record, resolver, ctx, bytes, pres)
                 break
               }
               case 'line':
@@ -2599,10 +2515,50 @@ export function createOfficeKitEngine(): DeckEngine {
               case 'chart':
                 shape = buildChart(slide, record, resolver, ctx, (p) => recordChartPatch(pres, p))
                 break
-              case 'icon':
-                warnings.push(`${pageLabel}：icon 元素（${String(record.iconName)}）暂不支持，落为占位`)
-                shape = buildPlaceholder(slide, { ...record, originalType: 'unknown', label: `图标：${String(record.iconName)}` }, resolver, ctx, fonts)
+              case 'icon': {
+                const iconName = String(record.iconName)
+                const entry = lookupIcon(iconName)
+                const geometry = entry ? iconGeometry(entry) : null
+                if (!entry || !geometry) {
+                  warnings.push(
+                    entry
+                      ? `${pageLabel}：图标 ${iconName} 的路径解析失败，落为占位`
+                      : `${pageLabel}：图标 ${iconName} 不在离线图标包内，落为占位（可用 scripts/build-icon-pack.mjs 扩充名单）`
+                  )
+                  shape = buildPlaceholder(
+                    slide,
+                    { ...record, originalType: 'unknown', label: `图标：${iconName}` },
+                    resolver,
+                    ctx,
+                    fonts
+                  )
+                  break
+                }
+                const [bx, by, bw, bh] = (record.bounds as number[]) ?? [0, 0, 100, 100]
+                // 图标按 contain 等比放进 bounds 并居中：几何用图标自己的 viewBox，
+                // 形状框用等比结果，图标不会被 bounds 拉扁。
+                const fit = fitIconIntoBounds([bx, by, bw, bh], entry.viewBox)
+                const iconShape = addSlideShape(slide, {
+                  preset: 'rect',
+                  x: toEmu(fit.x),
+                  y: toEmu(fit.y),
+                  w: toEmu(fit.w),
+                  h: toEmu(fit.h)
+                })
+                setShapeCustomGeometry(iconShape, geometry)
+                applyFill(
+                  iconShape,
+                  (record.fill as Record<string, unknown> | undefined) ?? { type: 'solid', color: '#000000' },
+                  resolver,
+                  ctx,
+                  `元素 ${String(record.elementId)}`
+                )
+                applyCommonGeometry(iconShape, record as ElementBase, ctx, `元素 ${String(record.elementId)}`)
+                // applyCommonGeometry 会把 bounds 还原成元素 bounds，这里再落等比框。
+                setShapeBounds(iconShape, { x: toEmu(fit.x), y: toEmu(fit.y), w: toEmu(fit.w), h: toEmu(fit.h) })
+                shape = iconShape
                 break
+              }
               default:
                 warnings.push(`${pageLabel}：未知元素类型 ${String(type)}，已跳过`)
             }
@@ -2672,7 +2628,10 @@ export function createOfficeKitEngine(): DeckEngine {
       const pres = native as PresentationData
       const saved = await savePresentation(pres)
       const patched = applyChartPatches(saved, chartPatchesOf(pres), (slide) => getSlideIndex(pres, slide as SlideData))
-      return pruneUnreachableParts(patched).bytes
+      const withPicGeometry = applyPicGeometryPatches(patched, picGeometryPatchesOf(pres), (slide) =>
+        getSlideIndex(pres, slide as SlideData)
+      )
+      return pruneUnreachableParts(withPicGeometry).bytes
     }
   }
 }

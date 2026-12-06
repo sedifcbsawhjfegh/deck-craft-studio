@@ -4,7 +4,7 @@ DeckCraft Studio（精演工坊）是基于 **dsh-ppt-maker 2.1.0** 修改的独
 
 ## 使用方式
 
-在 DSH 中安装本目录后，新开会话说“用 DeckCraft 做一份演示”，或显式调用 `deck-craft-studio` 技能。技能成功加载后，12 个继承的 `ppt_*` 工具和 `deck_motion_audit` 才会进入工具表。
+在 DSH 中安装本目录后，新开会话说“用 DeckCraft 做一份演示”，或显式调用 `deck-craft-studio` 技能。技能成功加载后，12 个继承的 `ppt_*` 工具、`deck_motion_audit` 与 `deck_font_contract` 才会进入工具表。
 
 ## 核心能力
 
@@ -12,7 +12,16 @@ DeckCraft Studio（精演工坊）是基于 **dsh-ppt-maker 2.1.0** 修改的独
 - PPTX：本地构建可编辑成品；全量逆向导入或外科手术式轻改。
 - 预览与发布：真实 PPTX 光栅化、规则质检、字体许可判定与嵌入、PPTX/PDF 导出。
 - DeckCraft：字体用途契约、去模板化版式、Morph 连续场景、静态/结构/放映三重验收。
-- 右侧栏：页面缩略图、画布、属性编辑、媒体替换、历史与导出。
+- 表达手段：LaTeX 转原生可编辑公式、离线 Font Awesome 图标、折线/贝塞尔/样条、图片自定义轮廓、径向渐变。
+- 右侧栏：页面缩略图、画布、属性编辑、媒体替换、历史、动效审计与导出。
+
+## 字体契约
+
+```text
+deck_font_contract { dir: "<PPTD工程目录>" }
+```
+
+只读：逐字面（family × slot）返回使用页码、解析来源（工程 `assets/fonts/` / 系统 / 缺失）、fsType 许可、CFF 与缺字重闸、缺失替代建议。与 `ppt_check` 的字体预检并存，不写工程、不改导出配置。
 
 ## 连续动效审计
 

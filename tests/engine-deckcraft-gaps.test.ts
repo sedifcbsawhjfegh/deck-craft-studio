@@ -1,0 +1,302 @@
+/**
+ * DeckCraft 0.2 引擎能力回归：径向渐变、段前距、多段/曲线 line、自定义裁剪形状、
+ * 原生公式（LaTeX → OMML）与离线图标包。
+ *
+ * 全部走真实构建 → saveDeck → 解包读 slide XML；断言写的是 OOXML 结构而不是
+ * 中间表示，避免「构建成功但产物没落地」的假通过。
+ */
+import { describe, expect, it } from 'vitest'
+import { strFromU8, unzipSync } from 'fflate'
+import { createOfficeKitEngine } from '../src/core/engine/officekit.js'
+import type { BuildContext } from '../src/core/engine/types.js'
+import type { Page, Presentation } from '../src/core/pptd/schema.js'
+
+/** 1×1 透明 PNG：图片元素只验证几何/裁剪，不关心像素内容。 */
+const TINY_PNG = new Uint8Array(
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64'
+  )
+)
+
+function deck(): Presentation {
+  return {
+    profile: 'generate',
+    size: [960, 540],
+    theme: { colors: {}, textStyles: {} },
+    export: { fontEmbed: 'off', transition: 'none', animations: 'off' },
+    pages: ['pages/01.page']
+  }
+}
+
+function ctx(): BuildContext {
+  return { projectDir: '/tmp/deckcraft-gaps', loadMedia: async () => TINY_PNG, warnings: [] }
+}
+
+async function slideXml(page: Page): Promise<{ xml: string; warnings: string[] }> {
+  const engine = createOfficeKitEngine()
+  const built = await engine.buildDeck({ deck: deck(), pages: [page] }, ctx())
+  const files = unzipSync(await engine.saveDeck(built.native))
+  const slide = files['ppt/slides/slide1.xml']
+  if (!slide) throw new Error('slide1.xml 缺失')
+  return { xml: strFromU8(slide), warnings: built.warnings }
+}
+
+describe('径向渐变', () => {
+  it('形状的 gradientType=radial 写成 a:path circle + 中心 fillToRect', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'grad',
+          elementType: 'shape',
+          shapeName: 'rect',
+          bounds: [20, 20, 200, 120],
+          fill: {
+            type: 'gradient',
+            gradientType: 'radial',
+            stops: [
+              { position: 0, color: '#FFFFFF' },
+              { position: 1, color: '#2456C4' }
+            ]
+          }
+        }
+      ]
+    } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(xml).toContain('<a:path path="circle">')
+    expect(xml).toMatch(/<a:fillToRect[^>]*l="50000"[^>]*t="50000"/)
+    expect(warnings.some((w) => w.includes('径向'))).toBe(false)
+  })
+
+  it('页面背景的径向渐变同样落 path，而不是静默降级', async () => {
+    const page = {
+      background: {
+        type: 'gradient',
+        gradientType: 'radial',
+        stops: [
+          { position: 0, color: '#FFFFFF' },
+          { position: 1, color: '#0F172A' }
+        ]
+      },
+      elements: []
+    } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(xml).toContain('<a:path path="circle">')
+    expect(warnings.some((w) => w.includes('径向'))).toBe(false)
+  })
+})
+
+describe('段前距 marginTop', () => {
+  it('content.marginTop 写成 spcBef/spcPts，不再告警忽略', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'body',
+          elementType: 'text',
+          bounds: [40, 40, 600, 200],
+          content: { text: '第一段', fontSize: 20, color: '#111111', marginTop: 12 }
+        }
+      ]
+    } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(xml).toMatch(/<a:spcBef><a:spcPts val="1200"\s*\/><\/a:spcBef>/)
+    expect(warnings.some((w) => w.includes('marginTop'))).toBe(false)
+  })
+
+  it('段落级 margin-top 覆盖 content 默认值', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'body',
+          elementType: 'text',
+          bounds: [40, 40, 600, 200],
+          content: { text: '<p style="margin-top:6px">段落</p>', fontSize: 20, color: '#111111' }
+        }
+      ]
+    } as unknown as Page
+    const { xml } = await slideXml(page)
+    expect(xml).toMatch(/<a:spcPts val="600"\s*\/>/)
+  })
+})
+
+describe('多段 / 曲线 line', () => {
+  it('3 点 round 写成二次贝塞尔 + 无填充，不再首尾直线近似', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'arcLine',
+          elementType: 'line',
+          viewBox: [100, 100],
+          bounds: [0, 0, 200, 200],
+          points: '10,90 50,10 90,90',
+          curve: 'round'
+        }
+      ]
+    } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(xml).toContain('<a:custGeom>')
+    expect(xml).toContain('<a:quadBezTo>')
+    expect(xml).toMatch(/<a:noFill\s*\/>/)
+    // 默认边框（spec §6.3）：没写 border 的 line 也要可见。
+    expect(xml).toContain('<a:ln')
+    expect(warnings.some((w) => w.includes('首尾直线'))).toBe(false)
+  })
+
+  it('sharp 折线把每个点当顶点，5 点 smooth 生成 4 段三次贝塞尔', async () => {
+    const sharp = {
+      elements: [
+        {
+          elementId: 'poly',
+          elementType: 'line',
+          viewBox: [100, 100],
+          bounds: [0, 0, 200, 200],
+          points: '10,90 30,40 60,70 90,10',
+          curve: 'sharp'
+        }
+      ]
+    } as unknown as Page
+    const sharpXml = (await slideXml(sharp)).xml
+    expect(sharpXml.match(/<a:lnTo>/g)).toHaveLength(3)
+
+    const smooth = {
+      elements: [
+        {
+          elementId: 'wave',
+          elementType: 'line',
+          viewBox: [100, 100],
+          bounds: [0, 0, 200, 200],
+          points: '0,50 25,10 50,50 75,90 100,50',
+          curve: 'smooth'
+        }
+      ]
+    } as unknown as Page
+    const smoothXml = (await slideXml(smooth)).xml
+    expect(smoothXml.match(/<a:cubicBezTo>/g)).toHaveLength(4)
+  })
+})
+
+describe('cropShape custom', () => {
+  it('图片的自定义裁剪形状写成 p:pic 内 a:custGeom', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'photo',
+          elementType: 'image',
+          src: 'media/photo.png',
+          bounds: [40, 40, 200, 200],
+          cropShape: { shapeName: 'custom', viewBox: [100, 100], path: 'M0,0 L100,0 L100,100 L50,50 Z' }
+        }
+      ]
+    } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(xml).toContain('<p:pic')
+    expect(xml).toContain('<a:custGeom>')
+    expect(xml).not.toMatch(/<p:pic[\s\S]*?<a:prstGeom/)
+    expect(warnings.some((w) => w.includes('cropShape custom'))).toBe(false)
+  })
+
+  it('缺 viewBox/path 的自定义裁剪按矩形告警，不抛错', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'photo',
+          elementType: 'image',
+          src: 'media/photo.png',
+          bounds: [40, 40, 200, 200],
+          cropShape: { shapeName: 'custom' }
+        }
+      ]
+    } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(xml).toContain('<p:pic')
+    expect(warnings.some((w) => w.includes('cropShape custom'))).toBe(true)
+  })
+})
+
+describe('LaTeX 原生公式', () => {
+  it('独立成段的 \\(...\\) 写成 a14:m 内的 OMML 分式', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'formula',
+          elementType: 'text',
+          bounds: [40, 40, 400, 120],
+          content: { text: '\\(\\frac{a}{b}\\)', fontSize: 24, color: '#112233' }
+        }
+      ]
+    } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(xml).toContain('<a14:m>')
+    expect(xml).toContain('<m:oMath')
+    expect(xml).toContain('<m:f>')
+    expect(xml).toContain('<m:num>')
+    expect(warnings.some((w) => w.includes('LaTeX') && w.includes('暂不支持'))).toBe(false)
+  })
+
+  it('行内公式与文字混排：文字保留、公式成为 equation run', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'inline',
+          elementType: 'text',
+          bounds: [40, 40, 600, 80],
+          content: { text: '占比 \\(\\frac{1}{2}\\) 的样本', fontSize: 18, color: '#111111' }
+        }
+      ]
+    } as unknown as Page
+    const { xml } = await slideXml(page)
+    expect(xml).toContain('占比')
+    expect(xml).toContain('<m:oMath')
+    expect(xml).toContain('<m:f>')
+  })
+
+  it('坏公式保留原文并告警，不丢段落', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'broken',
+          elementType: 'text',
+          bounds: [40, 40, 400, 80],
+          content: { text: '\\(\\frac{a}{\\\)', fontSize: 18, color: '#111111' }
+        }
+      ]
+    } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(xml).toContain('frac')
+    expect(warnings.some((w) => w.includes('LaTeX 公式'))).toBe(true)
+  })
+})
+
+describe('图标包', () => {
+  it('fas:house 落成自定义几何，并按 contain 等比放进 bounds', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'icon',
+          elementType: 'icon',
+          iconName: 'fas:house',
+          bounds: [0, 0, 200, 100],
+          fill: { type: 'solid', color: '#C8102E' }
+        }
+      ]
+    } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(xml).toContain('<a:custGeom>')
+    expect(xml).toMatch(/<a:path w="512000" h="512000">/)
+    // 512×512 图标进 200×100 框：等比 100×100，水平居中 x=50 → 635000 EMU。
+    expect(xml).toMatch(/<a:off x="635000" y="0"\s*\/>/)
+    expect(xml).toMatch(/<a:ext cx="1270000" cy="1270000"\s*\/>/)
+    expect(xml).toContain('C8102E')
+    expect(warnings.some((w) => w.includes('不在离线图标包'))).toBe(false)
+  })
+
+  it('未知图标落占位并说明扩充方式', async () => {
+    const page = {
+      elements: [
+        { elementId: 'icon', elementType: 'icon', iconName: 'fas:no-such-icon', bounds: [0, 0, 100, 100] }
+      ]
+    } as unknown as Page
+    const { warnings } = await slideXml(page)
+    expect(warnings.some((w) => w.includes('不在离线图标包') && w.includes('build-icon-pack'))).toBe(true)
+  })
+})

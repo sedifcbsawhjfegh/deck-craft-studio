@@ -6,7 +6,7 @@
 ## 项目概览
 
 DeckCraft Studio（精演工坊）是基于 dsh-ppt-maker 2.1.0 修改的独立 DSH 插件 + 随包技能，做 PPT 的设计、生成、编辑、连续动效审计、逆向与本地导出。
-宿主半侧注册 12 个 `ppt_*` 工具、`deck_motion_audit` 与 webServer 路由；浏览器半侧是右侧栏「DeckCraft 工作台」标签页；`skills/ppt-maker/` 是为兼容上游资源路径保留的技能资源目录，注册技能名为 `deck-craft-studio`。
+宿主半侧注册 12 个 `ppt_*` 工具、`deck_motion_audit`、`deck_font_contract` 与 webServer 路由；浏览器半侧是右侧栏「DeckCraft 工作台」标签页；`skills/ppt-maker/` 是为兼容上游资源路径保留的技能资源目录，注册技能名为 `deck-craft-studio`。
 
 | 项 | 事实 |
 |---|---|
@@ -59,7 +59,7 @@ Windows PowerShell 里先设环境变量，再跑第二句：`$env:NODE_OPTIONS=
 宿主路由    plugin/host/*.mjs （纯 JS，被 src/index.ts 动态 import；不 import lib/）
 ```
 
-- `src/index.ts` 的 `apply()` 做三件事：注册 DeckCraft 技能、懒展开注册 12 个 ppt_* 工具与 deck_motion_audit、起 webServer 前缀路由。
+- `src/index.ts` 的 `apply()` 做三件事：注册 DeckCraft 技能、懒展开注册 12 个 ppt_* 工具、deck_motion_audit 与 deck_font_contract、起 webServer 前缀路由。
 - 工具链：`src/tools/*.ts`（raw JSON-Schema 注册）→ `src/core/project/store.ts`（PPTD 工程读写）→ `src/core/engine/officekit.ts`（引擎实现）→ 产物。
 - 工作台链：浏览器每 3s 轮询 `/deck-craft-studio/api/*` → `plugin/host/routes.mjs` → 经 `deps.core` 注入的同一批 `src/core` 函数（路由侧不 import `lib/`）。每个请求先过宿主准入：`ctx.connection.requestRejection` 存在（宿主 <= 0.2.2-rc.5，WebServer 不传 Peer）时调用它，不存在（>= 0.2.3-alpha.1）时要求 handler 第三参 Peer 的 `principal.kind` 为 `owner`，否则 403；通过后再执行 `sameOrigin` 纵深校验与业务处理。
 - 引擎隔离：`src/core/engine/types.ts` 是接口层，换引擎只动 `officekit.ts`。新增引擎能力先扩接口，再在 `officekit.ts` 实现，其它模块只依赖 `types.ts`。
@@ -88,6 +88,10 @@ Windows PowerShell 里先设环境变量，再跑第二句：`$env:NODE_OPTIONS=
 | 改宿主 HTTP 路由 | `plugin/host/routes.mjs`；它要的 core 函数在 `src/index.ts` 的 `core: {...}` 里加 |
 | 改质检 | 规则层 `src/core/review/index.ts`，AI 层 `src/core/review/ai.ts`，字体许可 `src/core/review/fontLicense.ts` |
 | 改连续动效审计 | 核心规则 `src/core/deckcraft/motion-audit.ts`；工具契约 `src/tools/deck-motion-audit.ts`；测试 `tests/deck-motion-audit.test.ts` |
+| 改字体契约 | `src/core/fonts/contract.ts`（用量/来源/许可/可嵌入性）；工具 `src/tools/deck-font-contract.ts`；测试 `tests/font-contract.test.ts` |
+| 改 LaTeX 公式 | `src/core/engine/formula.ts`（LaTeX → MathML → OMML → `MathNodeSpec`）；引擎接线在 `officekit.ts` 的 `splitFormulas`；测试 `tests/formula.test.ts` |
+| 改图标包 | `src/core/engine/icons.ts`（查询/几何/等比适配）+ 生成物 `icon-data.ts`；名单与生成脚本 `scripts/build-icon-pack.mjs`（`--check` 校验）；测试 `tests/icons.test.ts` |
+| 改图片自定义轮廓 | `src/core/engine/pic-geometry-patch.ts`（保存后在 zip 内把 `p:pic` 的 `spPr` 换成 `a:custGeom`）；测试 `tests/engine-deckcraft-gaps.test.ts` |
 | 改字体嵌入 | `src/core/fonts/`（eot / fsType / resolver / subset / usage / embed / selfcheck）+ `embed-pipeline.ts` |
 | 改 PPTD 格式 | 先改 `docs/pptd-spec.md`，再改 `src/core/pptd/schema.ts`、`parse.ts` 与两侧映射 |
 | 加测试 | `tests/<主题>.test.ts`；真实 pptx 语料放 `tests/corpus/`，文件名一律中性（`real-*` / `tpl-*`），不得带来源机构、会议或主题专名 |
@@ -129,7 +133,7 @@ NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --no-file-parallelism
 
 视觉改动要两条渲染链分别看：工作台 DOM 显示，与导出的 PPTX → PDF → PDFium 渲染图；两者一致才算通过。
 
-面板与工作台的改动另有一步机器测不了的验收：在宿主里跑一遍——侧栏出现「DeckCraft 工作台」页签、新会话 invoke `deck-craft-studio` 技能后 13 个工具进场、`ppt_import` 导入一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字、导出的产物能在 PowerPoint 打开。
+面板与工作台的改动另有一步机器测不了的验收：在宿主里跑一遍——侧栏出现「DeckCraft 工作台」页签、新会话 invoke `deck-craft-studio` 技能后 14 个工具进场、`ppt_import` 导入一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字、导出的产物能在 PowerPoint 打开。
 
 ## 提交与协作
 
@@ -154,6 +158,9 @@ NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --no-file-parallelism
 | `src/core/svg/compiler.ts` 的 `SVG_COMPILER_VERSION` | 编译缓存键与 QA 指纹都含它；`skills/ppt-maker/vendor/ppt-master/` 变更而版本号不变时，缓存与 QA 结论仍沿用旧值 | 改转换器代码必须同时升这个版本号 |
 | `src/core/engine/officekit.ts` 的 SVG 页导入 | SVG 编译产物用 CSS px（9525 EMU），主 deck 用 pt（12700 EMU），未适配的 SVG 页只占画布 75% | 导入前先 `setSlideSize(..., { content: 'fit' })` 适配主画布；4:3 与 16:9 都有 `tests/svg-page.test.ts` 守着 |
 | `src/core/engine/chart-patch.ts` | 引擎库不支持图案填充与逐点标签框的 XML 字段，靠保存后的 zip 内 chart XML 后处理补上；`c15:layout` 的扩展 URI 与 `c:extLst` 包裹写错时，渲染无任何变化也不报错（LibreOffice 实测） | 改后跑 `tests/chart-pattern-labels.test.ts`，并渲染含图案/环形图的语料页人工比对 |
+| `src/core/engine/icon-data.ts` | 生成物：手改会被 `--check` 判漂移；图标数据是 Font Awesome Free（CC BY 4.0），必须保留署名 | 改名单只改 `scripts/build-icon-pack.mjs`，重生成并跑 `node scripts/build-icon-pack.mjs --check` 与 `tests/icons.test.ts` |
+| `src/core/engine/formula.ts` | `temml` / `mathml2omml` 是**外部运行期依赖**（tsup 不内联），漏进 dependencies 会让安装后 import 失败；公式真实排版只有 PowerPoint/WPS 能证明，LibreOffice 显示线性兜底 | 改后跑 `tests/formula.test.ts`，并导出 PPTX 用 PowerPoint COM 导一张页图核对 |
+| `src/core/export-pipeline.ts` 的渲染临时根 | 有些 Windows 环境子进程只被放行工作区写入，LibreOffice 在 TEMP 里写 PDF 报 `0x507 / Access`；`renderPptxImages` / `convertPptxToPdf` 按 TEMP → 工作区 → 工程 → 状态目录自动回退 | 测试环境由 `tests/setup-env.ts` 固定 `DECK_CRAFT_TEMP_DIR` 到仓库内；删改回退链要跑 `tests/tools-e2e.test.ts` 与 `scripts/smoke-isolated.mjs` |
 
 ## 出错怎么办
 

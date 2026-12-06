@@ -150,12 +150,13 @@ describe('officekit 引擎', () => {
     const engine = createOfficeKitEngine()
     const page: Page = {
       elements: [
-        { elementId: 'i1', elementType: 'icon', bounds: [0, 0, 32, 32], iconName: 'fas:house' } as never
+        // 图标包外的名字：落占位 + 告警，但整个构建仍然成功（0.2 起已知图标不再告警）。
+        { elementId: 'i1', elementType: 'icon', bounds: [0, 0, 32, 32], iconName: 'fas:not-in-pack' } as never
       ]
     }
     const c = ctx()
     const built = await engine.buildDeck({ deck: deck(), pages: [page] }, c)
-    expect(built.warnings.some((w) => w.includes('icon'))).toBe(true)
+    expect(built.warnings.some((w) => w.includes('图标'))).toBe(true)
     const bytes = await engine.saveDeck(built.native)
     expect(bytes.byteLength).toBeGreaterThan(1000)
   })

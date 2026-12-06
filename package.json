@@ -1,6 +1,6 @@
 {
   "name": "deck-craft-studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "DeckCraft Studio (精演工坊): an independent DSH design and presentation workbench forked from dsh-ppt-maker 2.1.0. Ships its own PPTD engine, twelve ppt_* tools, DeckCraft typography and continuity audit, right-sidebar editor, font embedding, QA and PPTX/PDF export.",
   "author": "DeckCraft Studio contributors; upstream dsh-ppt-maker by OMSociety (https://github.com/OMSociety)",
@@ -41,6 +41,7 @@
     "locale/*.json",
     "plugin",
     "scripts/prepare-vendor-env.mjs",
+    "scripts/build-icon-pack.mjs",
     "scripts/Install-DeckCraftStudio.ps1",
     "scripts/smoke-isolated.mjs",
     "INSTALL.md",
@@ -76,7 +77,9 @@
     "@xmldom/xmldom": "^0.9.8",
     "fflate": "^0.8.3",
     "fontkit": "2.0.4",
+    "mathml2omml": "^0.5.0",
     "subset-font": "2.9.0",
+    "temml": "^0.14.0",
     "yaml": "^2.8.1"
   },
   "devDependencies": {
@@ -110,7 +113,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.client.json",
     "prepack": "node scripts/clean-pycache.mjs",
     "check:pack": "node scripts/check-pack.mjs",
-    "test:deckcraft": "vitest run tests/deck-motion-audit.test.ts tests/deckcraft-package-boundary.test.ts"
+    "test:deckcraft": "vitest run tests/deck-motion-audit.test.ts tests/deckcraft-package-boundary.test.ts tests/formula.test.ts tests/icons.test.ts tests/font-contract.test.ts tests/engine-deckcraft-gaps.test.ts"
   },
   "engines": {
     "node": ">=22.19.0",

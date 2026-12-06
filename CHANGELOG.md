@@ -10,7 +10,25 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-06
+
+### 新增
+
+- **`deck_font_contract`**：只读字体契约工具——逐字面（family × slot）报用量页码、来源（工程 `assets/fonts/` / 系统 / 缺失）、fsType 许可、CFF 与缺字重闸、缺失替代建议，导出前即可决定嵌字体还是换字体。
+- **LaTeX → 原生可编辑公式**：`\(...\)` 转成 `a14:m` + OMML；独立成段为 display 公式，与文字混排为行内 equation run；线性文本作 `mc:Fallback`。新增运行期依赖 `temml`（LaTeX → MathML）与 `mathml2omml`（MathML → OMML）。
+- **离线图标包**：Font Awesome Free 7.3.1 子集（151 个，`fas` 92 / `far` 29 / `fab` 30），写成 `a:custGeom` 并按 contain 等比居中；生成脚本 `scripts/build-icon-pack.mjs`，`--check` 防生成物漂移。
+- **折线 / 曲线 `line`**：`sharp` / `round` / `smooth` 三档语义，多点线落成单个自由形状（保住 `elementId` 供 Morph 复用）；未写 `border` 的线按默认实线导出。
+- **图片自定义轮廓**：`cropShape custom` 在保存后把 `p:pic` 的 `spPr` 换成 `a:custGeom`（等价 PowerPoint「裁剪为形状」）。
+- **径向渐变**：形状、边框与页面背景写入 `a:path path="circle"` + 中心 `fillToRect`，不再静默降级为线性。
+- **段前距**：`marginTop` 写入 `a:spcBef`（文字与表格单元格；逆向按 `spcBefPts` 读回）。
+- **右侧栏「动效」面板**：只读连续性审计，结果常驻，与「质检」并列。
+
+### 修复
+
+- **渲染临时根自动回退**：LibreOffice 在受控 TEMP（`0x507 / Access`）下写不进 PDF 时，自动按 会话工作区 → 工程内 → 用户状态目录重试，并给出 `DECK_CRAFT_TEMP_DIR` 的可操作提示；`ppt_check` 的缺字体预检失败不再静默，写成 warning issue。
+- **注册面**：工具数从 13 增至 14（12 个 `ppt_*` + `deck_motion_audit` + `deck_font_contract`）。
+
+## [0.1.0] - 2026-12-06
 
 ### 新增
 

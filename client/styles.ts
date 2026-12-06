@@ -174,6 +174,15 @@ export const CSS = `
 .ppt-qa-list li{display:flex;flex-direction:column;gap:2px;color:var(--dsw-alias-label-primary)}
 .ppt-qa-list li[data-severity="blocker"] strong{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
 .ppt-qa-list em{font-style:normal;color:var(--dsw-alias-label-secondary)}
+/* 动效审计结果面板：与质检同构，但独立常驻，两者可同时打开。 */
+.ppt-motion{flex:none;max-height:200px;overflow-y:auto;border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);font-size:11px}
+.ppt-motion-head{display:flex;align-items:center;gap:8px;padding:5px 10px;border-bottom:1px solid var(--dsw-alias-border-l2)}
+.ppt-motion[data-pass="false"] .ppt-motion-head strong{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
+.ppt-motion-list{margin:0;padding:4px 10px 6px 26px;display:flex;flex-direction:column;gap:6px}
+.ppt-motion-list li{display:flex;flex-direction:column;gap:2px;color:var(--dsw-alias-label-primary)}
+.ppt-motion-list li[data-severity="blocker"] strong{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
+.ppt-motion-list em{font-style:normal;color:var(--dsw-alias-label-secondary)}
+.ppt-motion-note{margin:0;padding:0 10px 6px 26px;color:var(--dsw-alias-label-secondary)}
 .ppt-empty-actions{display:flex;justify-content:center;margin-top:10px}
 
 /* ── 页脚状态条（保存态 / toast 文本）──────────────────────── */

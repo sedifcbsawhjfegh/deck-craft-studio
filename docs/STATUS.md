@@ -6,81 +6,77 @@
 
 | 项 | 证据 |
 | --- | --- |
-| 包名 | `deck-craft-studio`，`package.json` v0.1.0 |
+| 包名 / 版本 | `deck-craft-studio`，`package.json` v0.2.0 |
 | Fork 基线 | dsh-ppt-maker 2.1.0，提交 `d2472187919bb3e3e51410cd9f6456be6390b5e6` |
-| 本地交付提交 | `9f485f7`（本地 main，未 push、未公开发布） |
+| 本地交付 | 本次 0.2.0 提交在本地 `main`，未 push、未公开发布 |
 | 独立工作区 | `D:\Projects\deck-craft-studio`；未修改已安装的 PPT Maker 目录 |
-| 运行依赖 | 未声明/未导入 `dsh-ppt-maker`；自带 office-kit、libreoffice-kit、PPTD、工具与工作台 |
-| 许可 | MIT；上游 OMSociety 与 DeckCraft 原作者版权均保留 |
+| 运行依赖 | 未声明/未导入 `dsh-ppt-maker`；自带 office-kit、libreoffice-kit、PPTD、工具与工作台；新增 `temml`、`mathml2omml` 两个运行期依赖 |
+| 许可 | MIT；上游与 DeckCraft 原作者版权保留；Font Awesome Free 图标按 CC BY 4.0 署名（见 `THIRD_PARTY_NOTICES.md`） |
 
-## 已执行命令
+## 0.2 新增能力
+
+| 能力 | 实现位置 | 证据 |
+| --- | --- | --- |
+| `deck_font_contract` | `src/core/fonts/contract.ts` + `src/tools/deck-font-contract.ts` | 6 条单测；smoke 报告 1 族 / 2 字面 / 可嵌 1 / 阻断 1 / 缺失 0 |
+| LaTeX → 原生公式 | `src/core/engine/formula.ts`（temml → MathML → mathml2omml → `MathNodeSpec`） | 19 条单测；导出 PPTX 后用 PowerPoint COM 导页图，分式/根式排版正确；LibreOffice 预览显示线性兜底文本（预期） |
+| 离线图标包 | `src/core/engine/icon-data.ts` + `icons.ts` + `scripts/build-icon-pack.mjs` | 151 个图标（fas 92 / far 29 / fab 30）；13 条单测；`--check` 一致 |
+| 折线 / 曲线 line | `officekit.ts` 的 `lineGeometry` | 13 条引擎能力测试覆盖 sharp/round/smooth、单形状、默认边框 |
+| 图片自定义轮廓 | `src/core/engine/pic-geometry-patch.ts` | 保存后 `p:pic` 的 `spPr` 为 `a:custGeom`，无 `a:prstGeom` |
+| 径向渐变 | `officekit.ts` 的 `RADIAL_GRADIENT` | 形状与页面背景都写出 `<a:path path="circle">` + 中心 `fillToRect` |
+| 段前距 `marginTop` | `applyParagraphMetrics` | 文字与表格单元格写 `a:spcBef`，不再告警忽略 |
+| 右侧栏「动效」面板 | `client/components/Toolbar.tsx` + `plugin/host/routes.mjs`（`POST /motion-audit`） | 宿主路由测试通过；预览 HTML 已重出 |
+| 渲染临时根回退 | `src/core/export-pipeline.ts` | 见下方 smoke：TEMP 失败后自动回退到工作区，并写进质检 warning |
+
+## 已执行命令（最终）
 
 | 检查 | 结果 |
 | --- | --- |
-| `npm ci --no-audit --no-fund` | 通过，123 packages |
 | `npm run typecheck` | 通过（host + client 两份 tsconfig） |
-| `npm run build` | 通过；`lib/index.js` 989.69 KB、`lib/client.js` 254.3 KB |
-| `tests/deck-motion-audit.test.ts` | 3/3 通过 |
+| `npm run build` | 通过；`lib/index.js` 1,150,029 B、`lib/client.js` 273,500 B |
 | `npm run check:mounts` | 全绿 |
-| 全量 Vitest 首轮 | 430 passed / 5 failed / 7 skipped；3 条为 fork 后旧断言（已修），2 条为本机 TEMP 的 LibreOffice Access 问题 |
-| 上述失败面串行重跑 | 断言已转为 13 工具并全绿；LibreOffice 两条在可写 TEMP 下 8/8 通过 |
-| **全量 Vitest 最终** | **62 files passed / 1 skipped；442 tests passed / 7 skipped；exit 0，耗时 442.01s**（TEMP 指向工作区可写目录；含 UX 修复与唯一技能名） |
-| `npm run check:pack` | 通过，225 个包文件，入口/图标/挂载/白名单齐全 |
+| `npm run check:pack` | 通过，228 个包文件（入口/图标/挂载/白名单齐全） |
+| **全量 Vitest** | **66 files passed / 1 skipped；493 tests passed / 7 skipped；exit 0，264.66s**（串行 + 12GB 堆） |
+| `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移（见提交记录） |
+| 独立 smoke | 通过，`.artifacts/isolated-smoke-20261206-071319/result.json` |
 
-## 最小 PPT 独立实测
+跳过的 7 条为 SVG/Python 环境用例（缺 `skills/ppt-maker/vendor/.venv-ready.json`）；7 条之外没有 skip。
 
-命令：
+## 最小 PPT 独立实测（0.2）
 
 ```powershell
-$env:TEMP='D:\Projects\deck-craft-studio\.artifacts\tmp'
-$env:TMP=$env:TEMP
 node scripts/smoke-isolated.mjs
 ```
 
-结果：通过。`result.json` 位于 `.artifacts/isolated-smoke-20261206-031546/`。
+未设 `TEMP`；结果：通过。工程含公式、图标、平滑曲线、径向渐变与两页 Morph 共享对象。
 
 | 验收项 | 证据 |
 | --- | --- |
-| 注册面 | 13 个工具（12 个 `ppt_*` + `deck_motion_audit`），1 个 `deck-craft-studio` 技能，路由 `/deck-craft-studio/api` |
-| 创建 | 2 页 PPTD，revision 1 |
-| 渲染 | 2 张 1280×720 真实 PNG，均已目视检查 |
-| 质检 | `pass:true`；仅 1 条本机缺少 Noto Sans SC bold 字重的 warning |
-| 导出 | PPTX + PDF 均落盘；postflight `ok:true`，2 slides，0 errors |
-| SHA-256 | `c485f5cf722237861fd21024e4f7c31c56432b0e4ed37342c1c01ec51879bc84` |
+| 注册面 | 14 个工具（12 个 `ppt_*` + `deck_motion_audit` + `deck_font_contract`），1 个 `deck-craft-studio` 技能，路由 `/deck-craft-studio/api` |
+| 创建 / 编辑 | 2 页 PPTD，revision 1 |
+| 渲染 | 2 张 1280×720 真实 PNG（LibreOffice 链路），已目视检查：径向光晕、平滑曲线、图标均正确 |
+| 质检 | `pass:true`；2 条 warning：本机缺 Noto Sans SC bold 字重；TEMP 渲染失败后自动回退到工作区 `.deck-craft-studio-tmp` |
+| 导出 | PPTX + PDF 落盘；postflight `ok:true`，2 slides，0 errors；SHA-256 `1c10611c62a57c076e5fb62d6a4f5fb368133f68a046b6a6155528313723afcb` |
 | 源审计 | 1 个相邻对、1 个共享元素对、0 重复入场、0 blocker |
 | 成品审计 | 1 个相邻对、1 个共享元素对、2 页 Morph byObject、0 重复入场、0 blocker |
-
-## UX 审查修复（独立审查后）
-
-| 问题 | 修复 | 验证 |
-| --- | --- | --- |
-| 导出前未 flush 防抖草稿，可能导出旧稿 | `exportDeck` 先 `applyDraft` | client-store 新增用例通过 |
-| QA 阻断只进 5s 单行 toast | 新增面板「质检」按钮、`api.check`、常驻可滚动 issues 区；导出错误带全量 blockers 且 30s 可关闭 | client-store 用例通过 |
-| 冲突/外部修改只有丢弃出口 | 增加「复制草稿」与丢弃前确认；区分外部关闭 | client-store 用例通过 |
-| 空态无下一步 | ProjectList 空态给出对话提示词与一键复制 | 源码/组件守卫 |
-| 历史预览丢 deck theme | PreviewState 保留 theme 并传给 PptdView | client-bundle 守卫通过 |
-| 无桌面打开能力时 reveal 失败静默 | 失败时展开菜单显示错误 | 源码修复 |
-| 面板阴影硬编码 rgba | 改 `--dsw-shadow-lv2` | bundle 守卫新增断言 |
-| 同名技能被用户级旧副本遮蔽 | 插件技能注册名改为唯一 `deck-craft-studio`，懒展开同步 | 包边界测试 + 独立 smoke |
+| 公式真机核对 | 对导出的 PPTX 用 PowerPoint COM 导出第 2 页 PNG：`(a+b)/2 ≥ √ab` 以分式与根式排版显示，证明公式是原生公式而非图片/文本 |
 
 ## 已知限制
 
-1. **本机 TEMP 问题**：当前 DSH shell 的 `TEMP/TMP=D:\Personal\Temp` 下 LibreOffice native helper 报 `SfxBaseModel::impl_store ... Access Code:7`；普通文件写入正常。将 `TEMP/TMP` 指向工作区内可写目录后，同一图表测试、`tools-e2e` 与独立 smoke 全部通过。该问题不属于引擎或本插件逻辑，但不能把它静默掩盖；需要真机宿主环境复核。
-2. **安装与 UI**：插件包已 applied、右侧栏 slot 已注册为 active；当前 agent 浏览器无法通过 DSH Web 鉴权，真实面板截图/点击和“全新会话 13 工具”仍待用户本机打开确认。
-3. **Morph**：结构审计只证明 OOXML；实际运动必须 PowerPoint 导出 MP4 并抽帧。当前环境未提交 MP4。
-4. **SVG 页**：`skills/ppt-maker/vendor/.venv-ready.json` 不存在，SVG/Python 用例 skip；不影响本次非 SVG 最小实测。
-5. **共装冲突**：旧 PPT Maker 与本插件工具名兼容但不允许同时进入同一全局工具层；迁移时需要一次只启用一个。
+1. **渲染临时根**：本机子进程只被放行工作区写入，LibreOffice 在 `D:\Personal\Temp` 写 PDF 报 `0x507 / Access`。0.2 起自动按「TEMP → 会话工作区 → 工程 → 用户状态目录」回退，并写 warning；`DECK_CRAFT_TEMP_DIR` 可固定。回退证据见本次 smoke。
+2. **安装与 UI**：当前已安装的 bundle 仍是 0.1.0；0.2.0 需要用户在 **Plugins → Add plugin** 重新选择本目录并重启 DSH。重启后应看到 14 个工具与右侧栏「动效」按钮。真实 GUI 截图/点击仍由用户本机复核。
+3. **Morph 放映**：结构审计只证明 OOXML；实际运动仍需 PowerPoint 导出 MP4 并抽帧。当前未提交 MP4。
+4. **SVG 页**：`skills/ppt-maker/vendor/.venv-ready.json` 不存在，SVG/Python 用例 skip；不影响非 SVG 链路。
+5. **公式限制**：`\left(…\right)` 的定界符不随分式拉伸（按普通字符）；`\sin` 等函数名是直立文本 run；含 `<br>` 的元素不做公式转换；不认 `a14` 扩展的阅读器（含 LibreOffice 预览）显示线性兜底文本。
+6. **图表扩展**：chartex 五类（waterfall/heatmap/treemap/sunburst/sankey）与三维/曲面图库内没有写入接口，当前落占位并建议 SVG 页。
+7. **字体嵌入**：CFF/OTTO 轮廓在 subset/full 下仍跳过并告警（EOT 只封装 glyf TTF）；需换 TTF 或 `fontEmbed=off`。
+8. **共装冲突**：旧 PPT Maker 与本插件工具名兼容但不允许同时进入同一全局工具层；迁移时一次只启用一个。
 
 ## 安装状态
 
 | 项 | 证据 |
 | --- | --- |
-| 安装方式 | `plugin_manager install_bundle(target="D:\Projects\deck-craft-studio")` |
-| 结果 | `stage: enable`、`application: applied`、bundle `deck-craft-studio@0.1.0`、warnings `[]` |
+| 已安装版本 | bundle `deck-craft-studio@0.1.0`（0.2.0 尚未安装） |
 | Host | `Config.listConfigs` 可见 row `deck-craft-studio`；无 Config 字段（插件没有 Config schema） |
 | Client | Inspect 的 `sidebar.right.pane.tab` occupants 出现 `registrant: deck-craft-studio`, `key: deck-craft-studio`, `active: true` |
-| 图标 | SVG 独立渲染为可解码的 36×36 图（青绿幻灯片 + 橙色动效轨迹）；插件行内的最终视觉仍待登录后的 GUI 复核 |
-| 未验证 | 当前 agent 浏览器打开 DSH GUI 报 “dsh web authentication required”，不能截图或点击实际面板；工作台交互由源码/组件测试与独立 smoke 覆盖，真实浏览器视觉仍需用户打开确认 |
-
-旧 `dsh-ppt-maker` 的 bundle 已被设为 disabled（未卸载、未删文件），但宿主返回 `restart-required`：当前内存仍可能跑旧 12 工具。**需要重启 DSH 后**，新会话调用 `deck-craft-studio` 技能，才应看到 13 工具。用户级旧 `~/.dsh/skills/deck-craft` 保留不动；插件技能已用唯一名避开遮蔽。两个插件同时启用时工具名兼容但全局注册会冲突，因此迁移实际启用时需一次只启用一个；本插件没有任何对旧插件的 import 或依赖。
-
+| 图标 | SVG 独立渲染为可解码的 36×36 图；插件行内最终视觉待 GUI 复核 |
+| 待办 | 用户本机重启后：确认 14 工具进场、「动效」按钮与面板、导出产物在 PowerPoint 打开 |

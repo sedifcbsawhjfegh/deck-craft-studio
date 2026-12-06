@@ -10,17 +10,11 @@ The package owns its PPTD store, `@office-kit/pptx` engine, twelve `ppt_*` tools
 
 DeckCraft adds purpose-driven Chinese/Latin font contracts, anti-template layout rules, Morph continuity discipline, three-stage acceptance (static / OOXML / actual playback), and a real `deck_motion_audit` tool.
 
-## Install
-
-The DSH Desktop `desktop` profile is owned by the Electron app: choose this directory in **Plugins → Add plugin**. The CLI helper refuses that profile rather than pretending to install. Other CLI-manageable profiles are covered in [INSTALL.md](INSTALL.md).
-
-During migration, do not trigger both the old PPT Maker and this plugin's tool suites: their inherited `ppt_*` global names intentionally remain compatible and cannot be registered twice. DeckCraft works without the old plugin.
-
-## Thirteen tools
+## Fourteen tools
 
 The twelve inherited tools cover project creation, themes, atomic edits, undo/redo, SVG sources, rendering, QA, export, reverse import, surgical patch and opening the workbench.
 
-`deck_motion_audit` is the additional read-only tool:
+`deck_motion_audit` is the read-only continuity audit:
 
 ```text
 deck_motion_audit { dir: "<PPTD project>" }
@@ -28,6 +22,21 @@ deck_motion_audit { pptx: "<exported deck.pptx>" }
 ```
 
 It checks shared object names, `p159:morph option="byObject"`, entrance animation targets and `p:timing`. A passing structural audit does not prove actual playback; export MP4 with PowerPoint and inspect frames when available.
+
+`deck_font_contract` is the read-only font contract preflight: per family × slot it reports the pages that use it, resolution source (project `assets/fonts/` / system / missing), fsType license, CFF and missing-weight gates, and substitution suggestions — so you can decide between embedding and swapping fonts before export.
+
+## 0.2 capabilities
+
+- **Native equations**: `\(...\)` LaTeX in text becomes an editable PowerPoint equation (`a14:m` + OMML, linear text as the legacy fallback); standalone formulas are display equations, inline ones stay inline.
+- **Vector icons**: the `icon` element ships 151 Font Awesome Free glyphs, written as `a:custGeom` and fitted with `contain` centering.
+- **Curves and crops**: `line.curve` supports polylines, quadratic/cubic Béziers and smooth splines as one shape (preserving the `elementId`); `cropShape custom` writes a picture's custom outline; radial gradients work on shapes, borders and slide backgrounds.
+- **Workbench motion panel**: a read-only continuity audit button next to QA, with results that stay until dismissed.
+
+## Install
+
+The DSH Desktop `desktop` profile is owned by the Electron app: choose this directory in **Plugins → Add plugin**. The CLI helper refuses that profile rather than pretending to install. Other CLI-manageable profiles are covered in [INSTALL.md](INSTALL.md).
+
+During migration, do not trigger both the old PPT Maker and this plugin's tool suites: their inherited `ppt_*` global names intentionally remain compatible and cannot be registered twice. DeckCraft works without the old plugin.
 
 ## Development
 

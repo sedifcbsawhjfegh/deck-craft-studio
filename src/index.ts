@@ -27,6 +27,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PACKAGE_ROOT } from './root.js'
 import { checkProject } from './core/export-pipeline.js'
+import { auditMotionProject } from './core/deckcraft/motion-audit.js'
 import { computeProjectFingerprint } from './core/release/fingerprint.js'
 import { releaseProject } from './core/release/release.js'
 import {
@@ -45,6 +46,7 @@ import { armLazyTools } from './lazy-tools.js'
 import { registerCheckTool } from './tools/check.js'
 import { registerCreateTool } from './tools/create.js'
 import { registerMotionAuditTool } from './tools/deck-motion-audit.js'
+import { registerFontContractTool } from './tools/deck-font-contract.js'
 import { registerEditTool } from './tools/edit.js'
 import { registerExportTool } from './tools/export.js'
 import { registerImportTool } from './tools/import.js'
@@ -140,6 +142,7 @@ interface HostRoutesModule {
       restoreProject: typeof restoreProject
       releaseProject: typeof releaseProject
       checkProject: typeof checkProject
+      auditMotionProject: typeof auditMotionProject
       writeQaReport: typeof writeQaReport
       computeProjectFingerprint: typeof computeProjectFingerprint
       ProjectError: typeof ProjectError
@@ -211,6 +214,7 @@ function registerRoutes(ctx: ApplyCtx): () => void {
             restoreProject,
             releaseProject,
             checkProject,
+            auditMotionProject,
             writeQaReport,
             computeProjectFingerprint,
             ProjectError
@@ -265,7 +269,7 @@ export function apply(ctx: ApplyCtx): void {
 
   if (ctx.tools) {
     const tools = ctx.tools
-    /** 注册全部 12 个 ppt_* 工具和 deck_motion_audit，返回合并注销函数。懒展开触发时整组进场。
+    /** 注册全部 12 个 ppt_* 工具、deck_motion_audit 与 deck_font_contract（共 14 个），返回合并注销函数。懒展开触发时整组进场。
      *  任一工具注册失败：先注销本组已注册的工具，再把失败整体抛出——`armLazyTools`
      *  据此置 revealPending 并在下个轮次重试，而不是留下一张残缺的工具表。 */
     const registerToolSuite = (): (() => void) => {
@@ -292,6 +296,8 @@ export function apply(ctx: ApplyCtx): void {
         registerSvgTool,
         // DeckCraft continuity audit (read-only PPTD / PPTX).
         registerMotionAuditTool,
+        // Font contract preflight (read-only: usage / source / license / embed).
+        registerFontContractTool,
         // Reverse / open / patch tools (raw JSON-Schema; ppt_open and the
         // open=true path of ppt_import rely on the optional bridge).
         registerImportTool,
