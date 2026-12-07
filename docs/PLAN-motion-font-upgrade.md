@@ -15,7 +15,7 @@
 | 字体规则 | 角色表只有“首选/备选/限制” | 逐角色规定**字族、字重、字号、字距、颜色**；规定章节级差异与“每页至少四角色”的落实规则 | 【修订 3】 |
 | 验收 | 未含轴心/角度、标签比例一致性 | 增加 OOXML 轴心与角度核对、进度标签/比例一致性、逐页字体角色检查 | 【修订 4】 |
 | 转场时长落地 | 默认 2000ms，方案写 1500–1800ms | **1700ms 写入 `p14:dur`**：入口是 `deck.pptd` 的 `export.transitionMs`；`ppt_edit` 无 deck 级 op 且禁止 `Page.transition`，样板直改 YAML，插件补 `update_deck` | 【修订 5】 |
-| 动画验证 | 只验 `p159:morph byObject` 与静态角度 | **MP4 + 10fps 抽帧**：t=11.3/11.5/11.6/11.7/11.9/12.8s；指针 bbox 恒为 [349,349,376,370]；轮盘中心 330,270，rot 0→270 | 【修订 5】 |
+| 动画验证 | 只验 `p159:morph byObject` 与静态角度 | **MP4 + 10fps 抽帧**：t=11.3/11.5/11.8/11.9/12.8s；指针 bbox 恒为 [348,349,376,370]；轮盘中心 240,270，rot 0→270 | 【修订 5】 |
 | 字体逐字符 | 只有族级“缺失 0” | **样板级脚本**：1138 字符，缺字 0、替换 0；PDF BaseFont 四族精确；负向对照检出 U+1F600 | 【修订 6】 |
 | WPS | 停在待验证 | 本机未安装 WPS（仅 `wpscloudsvr.exe`，无 `wpp.exe`），**不可验证**；降级为静态目标角度 + 页面注明 | 【修订 6】 |
 | 视窗口径 | 只露当前扇区（A 楔形孔） | **左侧竖向视窗**露出当前节 + 相邻节各一部分（不是只露一格）；任意 N=2–6 | 【修订 7】 |
@@ -130,7 +130,7 @@
 
 | 元素 | 形式 | 共享 | 作用 |
 | --- | --- | --- | --- |
-| `wheel-sector-a/b/c/d` | 4 个 `custom` 楔形 shape，**每个 bounds 都等于整个轮盘方框** | 跨全部页共享 | 扇区本体；共享 bounds 是旋转轴心的前提 |
+| `wheel-sector-a/b/c/d` | 4 个 `custom` 环形扇段（annular sector）shape，**每个 bounds 都等于整个轮盘方框** | 跨全部页共享 | 扇区本体；共享 bounds 是旋转轴心的前提 |
 | `wheel-mask` | 全页同色矩形，**挖去一个竖向矩形视窗**（如 x=0–280, y=60–520）；孔外全部盖住 | 跨章节页共享 | 露出当前扇区 + 相邻扇区的一部分；不是只挖当前楔形 |
 | `wheel-viewport-rule` | 视窗右缘 1px 细线 | 跨章节页共享 | 让“滚轮窗”边界可读，不靠硬裁切 |
 | `wheel-pointer` | 小三角，固定在视窗右缘（如 [262,258,18,24]），指向左 | 跨章节页共享 | 指向当前格，**不参与旋转** |
@@ -143,7 +143,7 @@
 #### 2.2.3 几何与角度公式
 
 - 首屏：`W0=300`，`C0=(480,300)`；A 左、B 上、C 右、D 下。
-- 章节页：`W1=480`，`C1=(330,270)`，`R=240`；视窗 `x=0–280, y=60–520`。
+- 章节页：`W1=480`，`C1=(240,270)`，外半径 `R=240`、内半径 `r=130`、扇段间 gap=8°（环形扇段，不是实心楔形）；视窗 `x=0–280, y=60–520`。
   - 轮盘中心在视窗右侧、被主体面板遮住；视窗只看到**左半轮缘**：当前节 A 居中，B 在上、D 在下各露一部分，C 在背面完全遮住。
   - 切到 B：四扇区同转 270°，B 进入视窗中心；相邻的 C/A 在上下露一部分。
 - 扇区中心角（屏幕坐标，0°=右，顺时针）：`center_i = 180 + 360 × i / N`（i=0 为当前节 A）。
@@ -168,7 +168,7 @@
 - A 节页 `rot=0`；B 节页 `rot=270`；相邻页四个扇区同名、同 bounds，只有 rot 变。
 - 进入 B 页时，PowerPoint Morph 在转场中把 0° 插值到 270°，**绕共同包围盒中心**旋转；静态页（PPTX 打开/PDF）本来就是 B 的目标角度，阅读正确。
 - B 页**不写**轮盘的页内入场/旋转动画；`p:timing` 里只保留主体内容的 build。
-- **本版已验证**：PowerPoint 导出 MP4（18.8103s），A→B 帧 t=11.3/11.5/11.8/11.9/12.8s；四扇区 rot 0→270，中心 (330,270)；指针 bbox 六帧恒为 [349,349,376,370]。
+- **本版已验证**：PowerPoint 导出 MP4（18.8103s），A→B 帧 t=11.3/11.5/11.8/11.9/12.8s；四扇区 rot 0→270，中心 (240,270)；指针 bbox 六帧恒为 [348,349,376,370]。
 
 **备用用页内 `animRot`（仅非叙事/回览场景）**：
 
@@ -203,7 +203,7 @@
 
 | 环境 | 行为 |
 | --- | --- |
-| PowerPoint 桌面/365 | **已验证**：Morph byObject + 1700ms；MP4 帧证明绕 (330,270) 旋转 0→270，指针不动 |
+| PowerPoint 桌面/365 | **已验证**：Morph byObject + 1700ms；MP4 帧证明绕 (240,270) 旋转 0→270，指针不动 |
 | WPS | **不可验证**：本机未安装 WPS（仅有 `wpscloudsvr.exe`，无 `wpp.exe`/`wps.exe`）；降级为静态目标 rot（阅读正确），交付说明写“无旋转动画” |
 | LibreOffice 预览/PDF | 只呈现静态目标 rot；不播放 Morph；PDF 不承诺动画 |
 | 完全不支持 | 静态轮盘 + `wheel-active-letter` + 首屏图例；导航语义仍成立；不伪造旋转 |
@@ -221,7 +221,7 @@
 
 #### 2.2.10 落地映射
 
-- **生成规则**：新增 `motion-recipe: "wheel-nav"`，字段 `sections[]`、`activeSection`、`exposure:"left"`；生成器按 2.2.3 计算四个楔形 path 与 rot；校验四 shape 同 bounds/同 rot。
+- **生成规则**：新增 `motion-recipe: "wheel-nav"`，字段 `sections[]`、`activeSection`、`exposure:"left"`；生成器按 2.2.3 计算四个环形扇段 path 与 rot；校验四 shape 同 bounds/同 rot。
 - **提示词**：`SKILL.md` 增“章节导航轮盘：首屏全盘、章节左移、同节不动、切节只改 rot”；`continuity-playbook.md` 增分镜示例。
 - **配置**：`ExportConfig.motionProfile` / `motionBudgetMs`；`wheelNav` 预设（尺寸、露出位置）。
 - **检查**：`deck_motion_audit` 增 `wheel` 断言：四扇区同 bounds、同 rot、rot 公式、指针 rot 不变、目标页无轮盘入场、Morph byObject 存在；输出 `violations[]`。
@@ -231,10 +231,10 @@
 | 项 | 结果 | 证据 |
 | --- | --- | --- |
 | 转场时长 | 章节页 `p14:dur="1700"`（2–5 页），`p159:morph option="byObject"` | `verify-sample.cjs` 输出；`check-transition.cjs` 解包 |
-| 实际旋转 | MP4 18.8103s / 3,354,835B；A→B 抽帧 t=11.3、11.5、11.8、11.9、12.8s | `animation/transition.mp4`、`animation/frames/frame-*.png` |
+| 实际旋转 | MP4 18.8103s / 3,301,392B；A→B 抽帧 t=11.3、11.5、11.8、11.9、12.8s | `animation/transition.mp4`、`animation/frames/frame-*.png` |
 | 视窗效果 | A 页：A 居中，B 上/D 下各露一部分；B 页：B 居中，C 上/A 下各露一部分 | 第 2/4 页渲染；帧 6.0/12.8 |
-| 轴心 | 四扇区同 bounds，中心 (330,270)；rot 0/0/270 | `wheel center=330.0,270.0px rot=0/0/270 sameBox=true sameRot=true` |
-| 指针 | 六帧黑色指针 bbox 恒为 [349,349,376,370]，中心 (366,359)±1px | `verify-frames.py` |
+| 轴心 | 四扇区同 bounds，中心 (240,270)；rot 0/0/270 | `wheel center=240.0,270.0px rot=0/0/270 sameBox=true sameRot=true` |
+| 指针 | 六帧黑色指针 bbox 恒为 [348,349,376,370]，中心 (366,359)±1px | `verify-frames.py` |
 | 工具缺口 | `ppt_edit` 禁止 `Page.transition`（生成方言），且没有 deck 级更新 op；样板直接改 `deck.pptd` 的 `export.transitionMs` | 失败原文：`Page.transition 是逆向方言专属字段，生成方言不得出现` |
 | WPS | 本机未安装 WPS：`C:\Program Files (x86)\Kingsoft\office6` 只有 `wpscloudsvr.exe`，无 `wpp.exe` / `wps.exe` | `Get-ChildItem` 结果 |
 
@@ -469,7 +469,7 @@ StageCursor { n: number, m: number, section: string }
 
 | 能力 | 生成规则 | 提示词 |
 | --- | --- | --- |
-| 轮盘导航 | `buildWheelNavRecipe()`：四楔形同 bounds、rot 公式、遮罩孔/指针/active；校验轴心 | SKILL 增“首屏全盘/章节左移/同节不动/切节只改 rot/指针固定”；playbook 增分镜 |
+| 轮盘导航 | `buildWheelNavRecipe()`：四环形扇段同 bounds、rot 公式、遮罩孔/指针/active；校验轴心 | SKILL 增“首屏全盘/章节左移/同节不动/切节只改 rot/指针固定”；playbook 增分镜 |
 | 进度条 | `buildProgressRecipe(cursor)`：label/percent/fill 同源；禁止独立字面量 | SKILL 增“N/M 派生三值；禁止各自写死” |
 | 字体角色 | `resolveContent` 按 `fontRoles[role]` 选族/字重/字号/字距/色；回退 | typography 增角色规格表、章节档位、回退链 |
 | 降级 | 构建前检查 `motionProfile` 与目标格式；不支持落静态并 warning | SKILL 增降级阶梯与话术 |
@@ -490,7 +490,7 @@ StageCursor { n: number, m: number, section: string }
 | 优先级 | 内容 | 依赖 | 产出/验收 |
 | --- | --- | --- | --- |
 | **P0** | 字体 catalog + `fontRoles`（6 角色含规格）；`deck_font_contract` 角色/覆盖/替换；**进度单一源与一致性校验**；`deck_motion_audit` 循环禁用/recipe 声明；**新增 `update_deck` op（export.transitionMs）**；SKILL/typography 更新 | resolver/contract/audit | 单测 + 样例；角色表；无未声明替换；进度不一致能报 |
-| **P1** | **轮盘导航配方**（四楔形同 bounds/rot 公式/视窗/指针）；Morph 旋转审计（轴心/角度）；`motionProfile`/`motionBudgetMs`；降级落地 | P0 schema/审计 | 轮盘样张；OOXML 轴心/角度断言；PowerPoint MP4 已验证（样板） |
+| **P1** | **轮盘导航配方**（四环形扇段同 bounds/rot 公式/视窗/指针）；Morph 旋转审计（轴心/角度）；`motionProfile`/`motionBudgetMs`；降级落地 | P0 schema/审计 | 轮盘样张；OOXML 轴心/角度断言；PowerPoint MP4 已验证（样板） |
 | **P2** | 章节级 `fontPlan`；`renderProbe`；WPS 兼容样张；PowerPoint 播片抽帧自动化 | P1 | 真实 PPTX + 播放证据 |
 | **P3（研究）** | 3D 模型样张；粒子/片头视频；媒体动效（视频/音频播放控制） | 另行立项 | 可行性样张 |
 
