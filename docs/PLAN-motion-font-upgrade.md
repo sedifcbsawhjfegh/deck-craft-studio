@@ -14,6 +14,10 @@
 | 进度条数据 | 标签与宽度分别写 | **单一数据源**：阶段 `N` 与总阶段 `M` 同时决定标签、百分比、填充宽度（`fill = trackW × N/M`），禁止各自写死；新增一致性校验 | 【修订 2】 |
 | 字体规则 | 角色表只有“首选/备选/限制” | 逐角色规定**字族、字重、字号、字距、颜色**；规定章节级差异与“每页至少四角色”的落实规则 | 【修订 3】 |
 | 验收 | 未含轴心/角度、标签比例一致性 | 增加 OOXML 轴心与角度核对、进度标签/比例一致性、逐页字体角色检查 | 【修订 4】 |
+| 转场时长落地 | 默认 2000ms，方案写 1500–1800ms | **1700ms 写入 `p14:dur`**：入口是 `deck.pptd` 的 `export.transitionMs`；`ppt_edit` 无 deck 级 op 且禁止 `Page.transition`，样板直改 YAML，插件补 `update_deck` | 【修订 5】 |
+| 动画验证 | 只验 `p159:morph byObject` 与静态角度 | **MP4 + 10fps 抽帧**：t=11.3/11.5/11.6/11.7/11.9/12.8s；指针 bbox 恒为 [318,305,351,334]；轮盘中心 260,240，rot 0→270 | 【修订 5】 |
+| 字体逐字符 | 只有族级“缺失 0” | **样板级脚本**：1138 字符，缺字 0、替换 0；PDF BaseFont 四族精确；负向对照检出 U+1F600 | 【修订 6】 |
+| WPS | 停在待验证 | 本机未安装 WPS（仅 `wpscloudsvr.exe`，无 `wpp.exe`），**不可验证**；降级为静态目标角度 + 页面注明 | 【修订 6】 |
 
 修订后的优先级、验收标准见第四、五节；【修订】标记出现在对应小节。
 
@@ -153,6 +157,7 @@
 - A 节页 `rot=0`；B 节页 `rot=270`；相邻页四个扇区同名、同 bounds，只有 rot 变。
 - 进入 B 页时，PowerPoint Morph 在转场中把 0° 插值到 270°，**绕共同包围盒中心**旋转；静态页（PPTX 打开/PDF）本来就是 B 的目标角度，阅读正确。
 - B 页**不写**轮盘的页内入场/旋转动画；`p:timing` 里只保留主体内容的 build。
+- **本版已验证**：PowerPoint 导出 MP4（18.8103s），A→B 帧 t=11.3/11.5/11.6/11.7/11.9/12.8s；四扇区 rot 0→270，中心 (260,240)；指针 bbox 六帧恒为 [318,305,351,334]。
 
 **备用用页内 `animRot`（仅非叙事/回览场景）**：
 
@@ -187,8 +192,8 @@
 
 | 环境 | 行为 |
 | --- | --- |
-| PowerPoint 桌面/365 | 支持 Morph byObject；**旋转插值**按 PowerPoint 实现，需用 MP4/页图复核（本机未自动抽帧 → 待验证） |
-| WPS | Morph 与旋转插值**待验证**；若不支持，页面静态显示目标 rot（阅读正确），无旋转过渡；在交付说明写“无旋转动画” |
+| PowerPoint 桌面/365 | **已验证**：Morph byObject + 1700ms；MP4 帧证明绕 (260,240) 旋转 0→270，指针不动 |
+| WPS | **不可验证**：本机未安装 WPS（仅有 `wpscloudsvr.exe`，无 `wpp.exe`/`wps.exe`）；降级为静态目标 rot（阅读正确），交付说明写“无旋转动画” |
 | LibreOffice 预览/PDF | 只呈现静态目标 rot；不播放 Morph；PDF 不承诺动画 |
 | 完全不支持 | 静态轮盘 + `wheel-active` + 首屏图例；导航语义仍成立；不伪造旋转 |
 | 需要页内旋转但静态要正确 | 用“两页预置角度 + Morph”而非页内 spin；或静态 + 高亮 |
@@ -210,6 +215,18 @@
 - **配置**：`ExportConfig.motionProfile` / `motionBudgetMs`；`wheelNav` 预设（尺寸、露出位置）。
 - **检查**：`deck_motion_audit` 增 `wheel` 断言：四扇区同 bounds、同 rot、rot 公式、指针 rot 不变、目标页无轮盘入场、Morph byObject 存在；输出 `violations[]`。
 
+### 2.2.11 本版实测（2026-12-07，样板 `deckcraft-wheel-nav-verified`）
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| 转场时长 | 章节页 `p14:dur="1700"`（2–5 页），`p159:morph option="byObject"` | `verify-sample.cjs` 输出；`check-transition.cjs` 解包 |
+| 实际旋转 | MP4 18.8103s / 3,206,231B；A→B 抽帧 t=11.3、11.5、11.6、11.7、11.9、12.8s | `animation/transition.mp4`、`animation/frames/frame-*.png` |
+| 轴心 | 四扇区同 bounds，中心 (260,240)；rot 0/0/270 | `wheel center=260.0,240.0px rot=0/0/270 sameBox=true sameRot=true` |
+| 指针 | 六帧黑色指针 bbox 恒为 [318,305,351,334]，中心 (340.6,319.4)±1px | `verify-frames.py` |
+| 工具缺口 | `ppt_edit` 禁止 `Page.transition`（生成方言），且没有 deck 级更新 op；样板直接改 `deck.pptd` 的 `export.transitionMs` | 失败原文：`Page.transition 是逆向方言专属字段，生成方言不得出现` |
+| WPS | 本机未安装 WPS：`C:\Program Files (x86)\Kingsoft\office6` 只有 `wpscloudsvr.exe`，无 `wpp.exe` / `wps.exe` | `Get-ChildItem` 结果 |
+
+**结论**：转场 1700ms 与 Morph 旋转已在 PowerPoint 生成的 MP4 帧中验证；WPS 本环境不可验证，按静态目标角度降级；插件需补 `update_deck` 才能让 `export.transitionMs` 通过工具写入。
 ### 2.3 能力 B：进度条动画（Progress Bar）【修订 2】
 
 #### 2.3.1 单一数据源（硬规则）
@@ -413,6 +430,8 @@ StageCursor { n: number, m: number, section: string }
 2. **替换映射**：渲染后从 PDF `/BaseFont` 或诊断提取实际字体，与 `fontPlan` 对比，输出 `substituted[]`；无法提取标 `unverified`。
 3. **实际渲染**：postflight 增 `fontPlan` 一致性；`deck_font_contract` 提供 `renderProbe`；PowerPoint/WPS 用样张人工/COM 复核。
 
+> **样板实测（2026-12-07）**：`verify-fonts.cjs` 扫描 5 页、126 个 shape、80 个 run、1138 个字符：**缺字 0、planned → actual 替换 0**；PDF `/BaseFont` 四族精确（STZhongsong / MicrosoftYaHei / TimesNewRoman / Georgia-Italic），无 fallback；负向对照 U+1F600 被检出。工具级（`deck_font_contract` 逐字符）仍是 P1，不得把样板脚本当插件已实现。
+
 ---
 
 ## 四、插件落地方式
@@ -422,6 +441,7 @@ StageCursor { n: number, m: number, section: string }
 | 层 | 改动 | 说明 |
 | --- | --- | --- |
 | PPTD schema | `Page.motionRecipe?: 'wheel-nav' \| 'progress'` + `MotionSpec`（sections/activeSection/exposure 或 StageCursor） | 让配方可校验 |
+| PPTD schema / 工具 | 新增 `update_deck` op（`export.transitionMs` / `fontPlan` / `stageCursor` 等 deck 级字段） | 当前 `ppt_edit` 无 deck 级更新入口且生成方言禁止 `Page.transition`；样板只能直改 `deck.pptd` |
 | PPTD schema | `Animation.repeat?: never`；媒体 `loop` 不动 | 保持形状动画不循环 |
 | PPTD schema | `theme.fontRoles`：title/body/data/quote/emphasis/caption，每项 `{ latin, ea, weight, size, spacing, color, fallback[] }` | 角色化字体 |
 | PPTD schema | `deck.fontPlan`：章节→角色→字族/字重/字号/字距；`fallbacks[]` | 章节级差异 |
@@ -455,7 +475,7 @@ StageCursor { n: number, m: number, section: string }
 
 | 优先级 | 内容 | 依赖 | 产出/验收 |
 | --- | --- | --- | --- |
-| **P0** | 字体 catalog + `fontRoles`（6 角色含规格）；`deck_font_contract` 角色/覆盖/替换；**进度单一源与一致性校验**；`deck_motion_audit` 循环禁用/recipe 声明；SKILL/typography 更新 | resolver/contract/audit | 单测 + 样例；角色表；无未声明替换；进度不一致能报 |
+| **P0** | 字体 catalog + `fontRoles`（6 角色含规格）；`deck_font_contract` 角色/覆盖/替换；**进度单一源与一致性校验**；`deck_motion_audit` 循环禁用/recipe 声明；**新增 `update_deck` op（export.transitionMs）**；SKILL/typography 更新 | resolver/contract/audit | 单测 + 样例；角色表；无未声明替换；进度不一致能报 |
 | **P1** | **轮盘导航配方**（四楔形同 bounds/rot 公式/面板/指针）；Morph 旋转审计（轴心/角度）；`motionProfile`/`motionBudgetMs`；降级落地 | P0 schema/审计 | 轮盘样张；OOXML 轴心/角度断言；PowerPoint 页图/播片（待验证） |
 | **P2** | 章节级 `fontPlan`；`renderProbe`；WPS 兼容样张；PowerPoint 播片抽帧自动化 | P1 | 真实 PPTX + 播放证据 |
 | **P3（研究）** | 3D 模型样张；粒子/片头视频；媒体动效（视频/音频播放控制） | 另行立项 | 可行性样张 |
@@ -483,6 +503,8 @@ StageCursor { n: number, m: number, section: string }
 - [ ] 目标页不写进度条入场；Morph 插值；PDF 静态正确。
 - [ ] 不存在“阶段 2 但 3/4”的标签/比例错位（新检查能复现并阻断）。
 
+> **样板状态（2026-12-07）**：轮盘中心/角度/指针/进度一致性 **已验证**（`verify-sample.cjs` + MP4 帧）；转场 1700ms `p14:dur` **已验证**；WPS **不可验证**（本机未安装），静态目标角度降级。
+
 ### 5.2 字体【修订 4】
 
 - [ ] 每页至少四角色（标题/正文/数据或图注/重点），层级差可见（30+/13/40+/9.5）。
@@ -491,6 +513,8 @@ StageCursor { n: number, m: number, section: string }
 - [ ] 2 中文字族 + 1 Latin + 1 数字；字重真实；无伪粗/伪斜。
 - [ ] `deck_font_contract` 报字面来源/fsType/轮廓/可嵌入；缺字/替换/不可嵌有记录（逐字符/actual 映射在未实现前标 `unverified`）。
 - [ ] 目视：每页翻过去能感到层级变化，而不是“只有一页在演示字体”。
+
+> **样板状态（2026-12-07）**：4 族/7 面全可嵌 **已验证**；逐字符 1138 字符缺字 0、planned→actual 替换 0、PDF 四族精确 **已验证（样板脚本）**；工具级逐字符仍 P1。
 
 ### 5.3 检查与交付口径
 
@@ -506,4 +530,4 @@ StageCursor { n: number, m: number, section: string }
 - 本机字体：`node .artifacts/tmp/font-probe2.cjs`（fontkit 逐 face：family/subfamily/outline/fsType/“中”字覆盖）。
 - 当前答辩稿只读检查（不修改）：`ppt_check` pass、`deck_motion_audit` pass——证明现有链路可用，复合能力仍需新增。
 
-> **修订样例**：见 `D:\Projects\deckcraft-wheel-nav-sample` 与 `样板说明.md`；该样板按本版 2.2/2.3/3.3/3.4 生成，并用 OOXML 解包核对轴心、角度、进度一致性与字体角色。
+> **修订样例**：见 `D:\Projects\deckcraft-wheel-nav-verified` 与 `样板说明.md`；该样板按本版 2.2/2.3/3.3/3.4 生成，并用 OOXML 解包核对轴心、角度、进度一致性、转场 1700ms 与字体角色；`animation/transition.mp4` + `animation/frames/` 提供 A→B 旋转帧。
