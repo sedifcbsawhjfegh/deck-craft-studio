@@ -13,6 +13,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 
 - [reference/deckcraft/typography.md](reference/deckcraft/typography.md)：按用途选择中英文字体，一套最多 2 个主要中文字族 + 1 个 Latin 主字族。
 - [reference/deckcraft/continuity-playbook.md](reference/deckcraft/continuity-playbook.md)：Morph / Shared Element Transition 分镜表与时间参数。
+- [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)：章节导航环的用途/定位、几何参数、图片扇段实现、检查与降级。
 - [reference/deckcraft/quality-gate.md](reference/deckcraft/quality-gate.md)：静态、PPTX 结构、实际放映三重验收。
 
 **版式硬约束**：每页一个视觉主角；禁止三列等宽圆角卡片海；主标题、正文、注释有明显层级；版式服务内容（比较用对照、流程用路径、数据用真实比例图表）；可编辑优先，不整页贴图；不堆无意义渐变、玻璃拟态、英文装饰词。
@@ -22,6 +23,8 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - 新增内容才做 build，优先 `fadeIn / riseUpIn / wipeIn / zoomIn`；每页 build 总计 ≤3 秒，单项 250–500ms，错峰 60–150ms。
 - Morph 默认 1200–1800ms（引擎缺省 2000ms，可用 `export.transitionMs` 调整）。
 - 每次导出后必须跑 `deck_motion_audit pptx="<成品路径>"`；`pass:false` 时先改再交付。静态 PNG 不能证明动画完成。
+
+**章节轮盘定位**：只有“全册 3–6 个清晰章节、需要持续导航”时才用**章节导航环**；首屏完整环，章节页左视窗露当前节 + 相邻节各一部分，切节整环转（`rot_i=-360×i/N`），同节多页轮盘不动。它不是决策/抽奖轮盘，也不是数据比例图；2 节用进度条，>6 节用侧边目录。四个扇段用 `elementType: image` + `cropShape`（不要用 `shape.fill.image`，否则 rot 丢失），指针固定竖线，进度 N/M 同源。完整范式、参数、检查清单与已知鬼影限制见 [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)。
 
 **字体选择**：商务科技 Noto Sans SC + Bahnschrift；编辑/咨询/法律/学术 Noto Serif SC 标题 + Noto Sans SC 正文；人文宋体标题 + 黑体正文，KaiTi 只做短引语；国风 LiSu 只做 4–8 字题字；消费 MiSans + Noto Sans SC；粗犷力量型方正粗黑宋简体 + Impact/Arial Black 仅短标题。英文/数字按 display、editorial、body、data、mono 五层。不上传字体二进制，公开分发前核对授权与嵌入权限。
 
