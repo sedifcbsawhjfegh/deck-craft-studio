@@ -112,12 +112,21 @@
 - **参数**：主色 H 不变，S 浮动 ±10%，L 取 5 档（20/40/60/75/90）；**相邻档差 ≥15**
 - **失败**：同色多阶但只差 3% → 像印刷偏色
 
-### 4.4 暗色页处理
-- **解决**：纯黑白反差刺眼、显廉价
-- **场景**：发布会、技术主题、封面
-- **时机**：要做深色页时
-- **参数**：底 `#1A1A1A`–`#262626`（**不用纯黑**），字 `#E6E6E6`（**不用纯白**）；主色降饱和 10–20%、提亮 10%；暗页占比 ≤30%
-- **失败**：纯黑底 + 纯白字 + 高饱和荧光色 → 像早期游戏 UI
+### 4.5 背景的任务是「被忽略」
+- **解决**：背景抢戏，内容被压制
+- **场景**：全篇
+- **时机**：定背景时
+- **参数**：背景对比度必须**低于**内容；纯色底用极浅灰或主色极浅调（**不用纯白**，投影易过曝）；渐变方向**全篇一致**；图片底必须加蒙版（深图配暗蒙版、浅图配亮蒙版，透明度 3–5 成）；纹理透明度要很低
+- **抽离测试**：把页面内容全删掉只看背景——**若背景像一张好看的海报，它就该退回**
+- **深色底条件**：只用于发布会/路演（会场灯光要够暗）、视频封面、章节过渡页；打印耗墨且易出色带
+- **失败**：每页背景都不一样 → 像拼凑；背景图拉伸 → 人脸变形
+
+### 4.6 渐变不土的三条
+- **解决**：渐变显得十年前
+- **场景**：封面、章节页、色块
+- **时机**：用渐变时
+- **参数**：①**同色系深浅变化，不跨色系**（红到蓝必土）；②**方向全篇统一**；③**只用一层**，层次靠内容而非叠渐变
+- **失败**：多层渐变叠加 → 像蒙了一层雾；跨设备出色带
 
 ## 5. 数据可视化
 
@@ -277,6 +286,10 @@
 - 色系数量（`color`：同色系多阶自动合并，>6/页 或 >5/全篇报警）
 - 三卡同构（`ai-cliche`：三个等宽卡片即报）
 - 版式节奏（`rhythm`：连续 6 页 >45% 报警）
+- 背景对比度（`background`：文字与底 <3:1 报警；伪立体叠层装饰字自动排除）
+- 渐变方向（`gradient`：全篇方向不一致报警）
+- 图片拉伸（`image-distort`：宽高比偏离原图 >6% 报警）
+- 深色页占比（`background`：>50% 给提示）
 
 其余靠人工：
 
@@ -296,6 +309,7 @@
 | 能发现 | 不能发现 |
 |---|---|
 | 字号差不足、文字占位过高、色系过多、三卡同构、连续高密页 | 留白是否被装饰侵入、投影方向是否一致、图片内容是否合适 |
+| 背景与文字对比度不足、渐变方向不一致、图片被拉伸、深色页过多 | 背景是否"像海报"（抽离测试仍需人眼） |
 | 同色系多阶误报（已用 HSL 聚类消除） | 叠层面积虚高（已用网格并集消除） |
 | 字体族超限、缺页 | 审美好坏、是否"高级" |
 
@@ -303,7 +317,7 @@
 
 ## 12. 来源
 
-- 公开资料：[五种效果都在制造层次](https://www.2dogppt.com/blog/ppt-effects-create-visual-hierarchy)、[切换是节奏工具](https://www.2dogppt.com/blog/ppt-transition-effects-rhythm-tool)、[动画效果四个参数](https://www.2dogppt.com/blog/ppt-animation-effect-options-guide)、[文字排版参数](https://www.2dogppt.com/blog/ppt-text-typography-parameters)、[W3C 中文排版需求](https://www.w3.org/TR/2026/DNOTE-clreq-20260804/)、[过渡页技巧](https://bbs.wps.cn/topic/90620)、[分层渐变蒙版](https://www.toutiao.com/article/7698921336403542538/)、[英文版式指南](https://deckary.com/blog/pillar-powerpoint-design-guide)
+- 公开资料：[五种效果都在制造层次](https://www.2dogppt.com/blog/ppt-effects-create-visual-hierarchy)、[切换是节奏工具](https://www.2dogppt.com/blog/ppt-transition-effects-rhythm-tool)、[背景的任务是被忽略](https://www.2dogppt.com/blog/ppt-background-fill-guide)、[毛玻璃的三种代价](https://www.2dogppt.com/blog/ppt-frosted-glass-effect-methods)、[动画效果四个参数](https://www.2dogppt.com/blog/ppt-animation-effect-options-guide)、[文字排版参数](https://www.2dogppt.com/blog/ppt-text-typography-parameters)、[封面字号决定一切](https://www.2dogppt.com/blog/ppt-template-cover-design-guide)、[W3C 中文排版需求](https://www.w3.org/TR/2026/DNOTE-clreq-20260804/)、[过渡页技巧](https://bbs.wps.cn/topic/90620)、[封面五大原则](https://bbs.wps.cn/topic/90836)、[分层渐变蒙版](https://www.toutiao.com/article/7698921336403542538/)、[iSlide 封面四版式](https://www.islide.cc/blog/760)、[英文版式指南](https://deckary.com/blog/pillar-powerpoint-design-guide)
 - 本插件实机验证：`spatial-probe`、`spatial-verify`、`deckcraft-spatial-showcase` 三个工程
 - 方法论整理：豆包子子代理（`ppt-method-analyst`），已按引擎能力逐条核对，删除无法实现的表述
 

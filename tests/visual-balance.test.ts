@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { analyzeVisualBalance } from '../src/core/deckcraft/visual-balance.js'
 import type { Page, Presentation } from '../src/core/pptd/schema.js'
 
@@ -141,5 +141,109 @@ describe('visual-balance', () => {
     const pages = pageMap({ 'pages/01.page': { elements: [text('a', 20)] } as unknown as Page })
     const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
     expect(r.limitations.join(' ')).toContain('不做像素分析')
+  })
+
+  it('文字与背景对比度 <3 报 background 警告', () => {
+    const pages = pageMap({
+      'pages/01.page': {
+        background: { type: 'solid', color: '#101A26' },
+        elements: [
+          { elementId: 't', elementType: 'text', bounds: [0, 0, 300, 40], content: { text: 'x', fontSize: 20, color: '#14293F' } }
+        ]
+      } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
+    expect(r.issues.some((i) => i.category === 'background' && i.page === 1)).toBe(true)
+  })
+
+  it('伪立体叠层装饰字不算低对比（不误报）', () => {
+    const layers = [0.12, 0.26, 0.44, 0.62, 0.82, 1].map((op, i) => ({
+      elementId: `l${i}`,
+      elementType: 'text',
+      bounds: [100 + i, 100 + i, 300, 300],
+      opacity: op,
+      content: { text: '4', fontSize: 200, color: i === 5 ? '#8FC2EC' : '#255582' }
+    }))
+    const pages = pageMap({
+      'pages/01.page': { background: { type: 'solid', color: '#101A26' }, elements: layers } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
+    expect(r.issues.some((i) => i.category === 'background' && i.page === 1)).toBe(false)
+  })
+
+  it('渐变方向不一致报 gradient 警告', () => {
+    const grad = (id: string, angle: number) => ({
+      elementId: id,
+      elementType: 'shape',
+      shapeName: 'rect',
+      bounds: [0, 0, 960, 200],
+      fill: {
+        type: 'gradient',
+        angle,
+        stops: [
+          { position: 0, color: '#000000FF' },
+          { position: 1, color: '#00000000' }
+        ]
+      }
+    })
+    const pages = pageMap({
+      'pages/01.page': { elements: [grad('g1', 0)] } as unknown as Page,
+      'pages/02.page': { elements: [grad('g2', 90)] } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page', 'pages/02.page']), pages)
+    expect(r.issues.some((i) => i.category === 'gradient')).toBe(true)
+  })
+
+  it('渐变方向一致不报 gradient', () => {
+    const grad = (id: string) => ({
+      elementId: id,
+      elementType: 'shape',
+      shapeName: 'rect',
+      bounds: [0, 0, 960, 200],
+      fill: {
+        type: 'gradient',
+        angle: 0,
+        stops: [
+          { position: 0, color: '#000000FF' },
+          { position: 1, color: '#00000000' }
+        ]
+      }
+    })
+    const pages = pageMap({
+      'pages/01.page': { elements: [grad('g1')] } as unknown as Page,
+      'pages/02.page': { elements: [grad('g2')] } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page', 'pages/02.page']), pages)
+    expect(r.issues.some((i) => i.category === 'gradient')).toBe(false)
+  })
+
+  it('图片宽高比偏离原图报 image-distort', () => {
+    const pages = pageMap({
+      'pages/01.page': {
+        elements: [{ elementId: 'img', elementType: 'image', bounds: [0, 0, 400, 400], intrinsicSize: { width: 1200, height: 600 } }]
+      } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
+    expect(r.issues.some((i) => i.category === 'image-distort')).toBe(true)
+  })
+
+  it('图片按原比例放置不报 image-distort', () => {
+    const pages = pageMap({
+      'pages/01.page': {
+        elements: [{ elementId: 'img', elementType: 'image', bounds: [0, 0, 400, 200], intrinsicSize: { width: 1200, height: 600 } }]
+      } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
+    expect(r.issues.some((i) => i.category === 'image-distort')).toBe(false)
+  })
+
+  it('深色页超过半数给 background 提示', () => {
+    const paths = ['pages/01.page', 'pages/02.page', 'pages/03.page', 'pages/04.page']
+    const entries: Record<string, Page> = {}
+    for (const p of paths) {
+      entries[p] = { background: { type: 'solid', color: '#101A26' }, elements: [text('a', 20)] } as unknown as Page
+    }
+    const r = analyzeVisualBalance(deck(paths), pageMap(entries))
+    expect(r.issues.some((i) => i.category === 'background' && i.page === 0)).toBe(true)
   })
 })

@@ -1,4 +1,4 @@
-﻿---
+---
 name: deck-craft-studio
 description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、16 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
 ---
@@ -27,7 +27,8 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - 投影**最后加**（第 6 步），且同页同角度；透明度写进 `color` 的 HEX8 末两位。
 - 跨页要有视差时，各层缩放比必须不同（Z1≈1.18 / Z2≈1.40 / Z3≈1.75），**满幅 Z0 不参与视差**（放大会触发 `out-of-canvas` 阻断）。
 - 两条引擎红线不可承诺：**动作路径 `animMotion` 不支持**，**三维旋转 `scene3d` 只能读不能写**。需要时用 Morph 视差 / 多层错位叠层替代。
-- 渐变透明度、色标位置、投影透明度这三个字段写错会**静默丢字段且质检照过**：色标用 `position`（不是 `offset`）、透明度用 8 位 HEX（不是 `opacity`）。
+- 渐变透明度、色标位置、投影透明度这三个字段写错会**静默丢字段且质检照过**：色标用 `position`（不是 `offset`，取值 **0–1** 不是 0–100）、透明度用 8 位 HEX（不是 `opacity`）。检查顺序：`manifest.exportReport.buildWarnings` → 解压看 XML → 渲染图，三步缺一漏。
+- **背景的任务是被忽略**：背景对比度必须低于内容；渐变**全篇方向一致**；图片底必须加蒙版（深图暗蒙版、浅图亮蒙版，3–5 成）；图片按比例裁切**不得拉伸**。交付前跑 `deck_visual_balance` 会直接报 `background` / `gradient` / `image-distort`。
 
 **连续动效硬规则**：
 - 相邻页连续对象使用相同 `elementId`，目标页连续对象禁止再设入场动画。

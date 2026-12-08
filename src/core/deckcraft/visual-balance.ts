@@ -20,6 +20,9 @@ export type BalanceCategory =
   | 'card-pattern'
   | 'ai-cliche'
   | 'rhythm'
+  | 'background'
+  | 'gradient'
+  | 'image-distort'
   | 'input'
 
 export interface BalanceIssue {
@@ -189,6 +192,55 @@ function isCardLike(element: Record<string, unknown>): boolean {
   return fill !== null && typeof w === 'number' && typeof h === 'number' && w >= 120 && w <= 520 && h >= 60 && h <= 260
 }
 
+/**
+ * 相对亮度（WCAG）。用于「背景不得比内容抢眼」的抽离测试。
+ */
+function luminance(hex: string): number | null {
+  const rgb = hexToRgb(hex)
+  if (!rgb) return null
+  const [r, g, b] = rgb.map((v) => {
+    const s = v / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** 对比度 1–21。 */
+function contrastRatio(a: string, b: string): number | null {
+  const la = luminance(a)
+  const lb = luminance(b)
+  if (la === null || lb === null) return null
+  const hi = Math.max(la, lb)
+  const lo = Math.min(la, lb)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/** 页面背景的代表色（solid 取 color，gradient 取第一个 stop）。 */
+function backgroundBaseColor(page: Page): string | null {
+  const bg = asRecord(page.background)
+  if (!bg) return null
+  if (bg.type === 'solid' && typeof bg.color === 'string') return bg.color.slice(0, 7)
+  if (bg.type === 'gradient' && Array.isArray(bg.stops)) {
+    const first = asRecord(bg.stops[0])
+    if (first && typeof first.color === 'string') return first.color.slice(0, 7)
+  }
+  return null
+}
+
+/** 背景是否为深色（L < 0.2）。深色页占比过高会在亮会场和打印时失效。 */
+function isDarkBackground(page: Page): boolean {
+  const base = backgroundBaseColor(page)
+  if (!base) return false
+  const l = luminance(base)
+  return l !== null && l < 0.2
+}
+
+function gradientAngleOf(element: Record<string, unknown>): number | null {
+  const fill = asRecord(element.fill)
+  if (!fill || fill.type !== 'gradient') return null
+  return typeof fill.angle === 'number' ? fill.angle : 0
+}
+
 export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page>): VisualBalanceReport {
   const [cw, ch] = Array.isArray(deck.size) && deck.size.length === 2 ? deck.size : CANVAS_FALLBACK
   const canvasArea = Math.max(1, cw * ch)
@@ -199,6 +251,9 @@ export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page
   const allFamilies = new Set<string>()
   const allColors = new Set<string>()
   const allFontSizes = new Set<number>()
+  /** 全篇渐变方向（用于一致性检查）。 */
+  const gradientAngles = new Map<number, number>()
+  let darkPageCount = 0
 
   ordered.forEach((pagePath, index) => {
     const pageNumber = index + 1
@@ -233,7 +288,33 @@ export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page
         if (size !== null) pageSizes.push(size)
       } else if (type === 'image') {
         imageCount += 1
+        // 背景图不得拉伸：按 bounds 宽高比与原始像素比对照（有 intrinsicSize 时）
+        const intrinsic = asRecord(element.intrinsicSize)
+        const b = element.bounds
+        if (intrinsic && Array.isArray(b) && b.length === 4) {
+          const iw = Number(intrinsic.width)
+          const ih = Number(intrinsic.height)
+          const bw = Number(b[2])
+          const bh = Number(b[3])
+          if (iw > 0 && ih > 0 && bw > 0 && bh > 0) {
+            const srcRatio = iw / ih
+            const boxRatio = bw / bh
+            const skew = Math.abs(boxRatio / srcRatio - 1)
+            if (skew > 0.06) {
+              issues.push({
+                severity: 'warning',
+                category: 'image-distort',
+                page: pageNumber,
+                elementId: String(element.elementId ?? ''),
+                description: `图片宽高比偏离原图 ${(skew * 100).toFixed(0)}%（原图 ${iw}×${ih}，框 ${Math.round(bw)}×${Math.round(bh)}）`,
+                suggestion: '改用 fit:"cover" 按比例裁切，不要拉伸——拉伸会让人脸和圆形变形'
+              })
+            }
+          }
+        }
       }
+      const angle = gradientAngleOf(element)
+      if (angle !== null && !gradientAngles.has(pageNumber)) gradientAngles.set(pageNumber, angle)
       if (isCardLike(element)) {
         cardCount += 1
         const b = element.bounds as number[]
@@ -335,6 +416,62 @@ export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page
       }
     }
 
+    // 背景「抽离测试」：背景不得比内容抢眼。
+    // 做法：把页面内容全部删掉只看背景——若背景已很吸引目光就该退回。
+    // 可计算代理：文字色与背景色的对比度必须足够（否则字读不清）；
+    // 而背景自身若与页面主色系对比过强，则背景在抢戏。
+    if (isDarkBackground(page)) darkPageCount += 1
+    const bgBase = backgroundBaseColor(page)
+    if (bgBase && textCount > 0) {
+      // 排除叠层装饰字（伪立体的厚度层）：同一段文字出现 ≥3 次且部分副本
+      // opacity < 0.85，整组视为刻意压暗的纹理，本来就不该高对比。
+      const groups = new Map<string, number[]>()
+      for (const element of elements) {
+        if (String(element.elementType ?? '') !== 'text') continue
+        const content = asRecord(element.content)
+        const size = fontSizeOf(element)
+        const text = typeof content?.text === 'string' ? content.text : ''
+        if (size === null || text === '') continue
+        const key = `${size}:${text}`
+        const op = typeof element.opacity === 'number' ? element.opacity : 1
+        const arr = groups.get(key) ?? []
+        arr.push(op)
+        groups.set(key, arr)
+      }
+      const decorative = new Set<string>()
+      for (const [key, ops] of groups) {
+        if (ops.length >= 3 && ops.some((o) => o < 0.85)) decorative.add(key)
+      }
+
+      const textColors: string[] = []
+      for (const element of elements) {
+        if (String(element.elementType ?? '') !== 'text') continue
+        const op = typeof element.opacity === 'number' ? element.opacity : 1
+        if (op < 0.5) continue
+        const content = asRecord(element.content)
+        const size = fontSizeOf(element)
+        const text = typeof content?.text === 'string' ? content.text : ''
+        if (size !== null && text !== '' && decorative.has(`${size}:${text}`)) continue
+        const c = typeof content?.color === 'string' ? content.color.slice(0, 7) : null
+        if (c) textColors.push(c)
+      }
+      if (textColors.length > 0) {
+        const worst = textColors
+          .map((c) => ({ c, r: contrastRatio(c, bgBase) }))
+          .filter((x): x is { c: string; r: number } => x.r !== null)
+          .sort((a, b) => a.r - b.r)[0]
+        if (worst && worst.r < 3) {
+          issues.push({
+            severity: 'warning',
+            category: 'background',
+            page: pageNumber,
+            description: `文字 ${worst.c} 与背景 ${bgBase} 对比度仅 ${worst.r.toFixed(2)}:1（阈值 ≥3）`,
+            suggestion: '把背景调淡，或给文字区加渐变蒙版；不要靠给字加描边救'
+          })
+        }
+      }
+    }
+
     // 空页
     if (elements.length === 0) {
       issues.push({
@@ -406,6 +543,32 @@ export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page
       page: 0,
       description: '全篇没有一页文字占位超过 45%，可能内容过薄',
       suggestion: '确认是否有信息量不足的页，或补充支撑事实'
+    })
+  }
+
+  // 渐变方向全篇一致：方向不一致会显得业余
+  if (gradientAngles.size >= 2) {
+    const angleSet = new Set([...gradientAngles.values()].map((a) => Math.round(a / 45) * 45))
+    if (angleSet.size > 1) {
+      const detail = [...gradientAngles.entries()].map(([p, a]) => `P${p}=${a}°`).join(' ')
+      issues.push({
+        severity: 'warning',
+        category: 'gradient',
+        page: 0,
+        description: `渐变方向不一致（${angleSet.size} 种方向）：${detail}`,
+        suggestion: '全篇统一一个方向（如统一 0° 从左到右，或统一 90° 从上到下）'
+      })
+    }
+  }
+
+  // 深色页占比：发布会/视频封面可高，普通汇报过高会在亮会场和打印时失效
+  if (metrics.length >= 4 && darkPageCount / metrics.length > 0.5) {
+    issues.push({
+      severity: 'info',
+      category: 'background',
+      page: 0,
+      description: `深色背景 ${darkPageCount}/${metrics.length} 页（${Math.round((darkPageCount / metrics.length) * 100)}%）`,
+      suggestion: '深色只用于发布会/路演/视频封面/章节过渡；要打印或会场较亮时改浅色底'
     })
   }
 
