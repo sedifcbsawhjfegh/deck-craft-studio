@@ -97,7 +97,13 @@ export function registerMotionAuditTool(ctx: PluginToolCtx): (() => void) | unde
         const summary = result.summary as { blockers?: number; warnings?: number; sharedElementPairs?: number; morphByObjectPairs?: number } | undefined
         const input = result.input as { kind?: string; path?: string } | undefined
         const state = result.pass === true ? '通过' : `${summary?.blockers ?? 0} 个阻断`
-        return `连续动效审计：${state}；${input?.kind ?? 'input'} ${input?.path ?? ''}；共享元素对 ${summary?.sharedElementPairs ?? 0}，Morph byObject ${summary?.morphByObjectPairs ?? 0}，警告 ${summary?.warnings ?? 0}`
+        // `dir` 模式读的是 PPTD 设计源，里面没有 OOXML 节点，byObject 无从判断；
+        // 印 0 会让人误读成"Morph 没生效"，所以按模式给不同措辞。
+        const byObject =
+          input?.kind === 'pptx'
+            ? `${summary?.morphByObjectPairs ?? 0}`
+            : 'n/a（dir 模式不含 OOXML，改用 pptx= 复核）'
+        return `连续动效审计：${state}；${input?.kind ?? 'input'} ${input?.path ?? ''}；共享元素对 ${summary?.sharedElementPairs ?? 0}，Morph byObject ${byObject}，警告 ${summary?.warnings ?? 0}`
       })
     },
     execute: async (args, exec) => {

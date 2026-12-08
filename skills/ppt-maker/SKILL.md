@@ -13,10 +13,20 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 
 - [reference/deckcraft/typography.md](reference/deckcraft/typography.md)：按用途选择中英文字体，一套最多 2 个主要中文字族 + 1 个 Latin 主字族。
 - [reference/deckcraft/continuity-playbook.md](reference/deckcraft/continuity-playbook.md)：Morph / Shared Element Transition 分镜表与时间参数。
+- [reference/deckcraft/spatial-composition.md](reference/deckcraft/spatial-composition.md)：空间构图流程。先诊断"平"的 6 种病，再选 6 种空间策略（贯穿背景/形状取景/曲线跨层/伪立体/视差推进/异形遮罩），落到参数；附引擎能力边界与三个静默失败陷阱。**版式"平淡"时必读**。
 - [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)：章节导航环的用途/定位、几何参数、图片扇段实现、检查与降级。
 - [reference/deckcraft/quality-gate.md](reference/deckcraft/quality-gate.md)：静态、PPTX 结构、实际放映三重验收。
 
 **版式硬约束**：每页一个视觉主角；禁止三列等宽圆角卡片海；主标题、正文、注释有明显层级；版式服务内容（比较用对照、流程用路径、数据用真实比例图表）；可编辑优先，不整页贴图；不堆无意义渐变、玻璃拟态、英文装饰词。
+
+**空间纵深硬约束**（防"平淡"，详见 [spatial-composition.md](reference/deckcraft/spatial-composition.md)）：
+- 每页必须有 **≥25% 连续留白区**，不得被装饰侵入；主角占 30–55% 画面，次要素 ≤3 个且每个 ≤ 主角 1/3。
+- 禁止"全矩形边界"：图文页至少一处边界用曲线/弧/斜切/撕纸（`cropShape custom`）。
+- 禁止"同层"：元素要写清属于 Z0 背景 / Z1 结构 / Z2 主体 / Z3 前景哪一层；写不清就是同层病没治。
+- 投影**最后加**（第 6 步），且同页同角度；透明度写进 `color` 的 HEX8 末两位。
+- 跨页要有视差时，各层缩放比必须不同（Z1≈1.18 / Z2≈1.40 / Z3≈1.75），**满幅 Z0 不参与视差**（放大会触发 `out-of-canvas` 阻断）。
+- 两条引擎红线不可承诺：**动作路径 `animMotion` 不支持**，**三维旋转 `scene3d` 只能读不能写**。需要时用 Morph 视差 / 多层错位叠层替代。
+- 渐变透明度、色标位置、投影透明度这三个字段写错会**静默丢字段且质检照过**：色标用 `position`（不是 `offset`）、透明度用 8 位 HEX（不是 `opacity`）。
 
 **连续动效硬规则**：
 - 相邻页连续对象使用相同 `elementId`，目标页连续对象禁止再设入场动画。
