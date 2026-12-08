@@ -4,18 +4,133 @@
   "tool": "ppt_wheel_recipe",
   "positioning": {
     "type": "chapter-navigation",
-    "useWhen": ["3-6 clear chapters", "audience needs persistent orientation", "left rail can take <=1/3 width"],
-    "avoid": ["decision or lottery", "data proportion/gauge", "2 chapters (use progress bar)", ">6 chapters (use side TOC)", "decorative spin", "center needed for charts/tables"]
+    "useWhen": [
+      "3-6 clear chapters",
+      "audience needs persistent orientation",
+      "left rail can take <=1/3 width"
+    ],
+    "avoid": [
+      "decision or lottery",
+      "data proportion/gauge",
+      "2 chapters (use progress bar)",
+      ">6 chapters (use side TOC)",
+      "decorative spin",
+      "center needed for charts/tables"
+    ]
   },
-  "cover": { "width": 300, "height": 300, "cx": 480, "cy": 300, "outerR": 150, "innerR": 80, "gapDeg": 8 },
-  "section": { "width": 480, "height": 480, "cx": 240, "cy": 270, "outerR": 240, "innerR": 130, "gapDeg": 8, "viewport": { "x": 0, "y": 60, "w": 280, "h": 460 }, "bodyX": 340 },
+  "cover": {
+    "width": 300,
+    "height": 300,
+    "cx": 480,
+    "cy": 300,
+    "outerR": 150,
+    "innerR": 80,
+    "gapDeg": 8
+  },
+  "section": {
+    "width": 480,
+    "height": 480,
+    "cx": 240,
+    "cy": 270,
+    "outerR": 240,
+    "innerR": 130,
+    "gapDeg": 8,
+    "viewport": {
+      "x": 0,
+      "y": 60,
+      "w": 280,
+      "h": 460
+    },
+    "bodyX": 340
+  },
   "rotationFormula": "rot_i = normalize360(-360*i/N)",
-  "rotations": { "2": [0, 180], "3": [0, 240, 120], "4": [0, 270, 180, 90], "5": [0, 288, 216, 144, 72], "6": [0, 300, 240, 180, 120, 60] },
+  "rotations": {
+    "2": [
+      0,
+      180
+    ],
+    "3": [
+      0,
+      240,
+      120
+    ],
+    "4": [
+      0,
+      270,
+      180,
+      90
+    ],
+    "5": [
+      0,
+      288,
+      216,
+      144,
+      72
+    ],
+    "6": [
+      0,
+      300,
+      240,
+      180,
+      120,
+      60
+    ]
+  },
   "transitionMs": 1700,
-  "pointer": { "type": "rect", "w": 2, "h": 48, "x": 334, "y": 246 },
-  "hub": { "w": 180, "h": 180, "mark": "A/B" },
-  "fades": { "top": [0, 60, 280, 48], "bottom": [0, 472, 280, 48], "stops": ["#F6F4EF", "#F6F4EF00"] },
-  "sectorImplementation": { "elementType": "image", "cropShape": "custom", "warning": "shape + fill.type=image exports p:sp and loses a:xfrm rot; use image + cropShape to keep p:pic rot" },
-  "checks": ["p:pic same off/ext/rot", "pointer bbox constant", "progress fill/track=N/M", "deck_motion_audit pass", "ppt_check 0 blocker", "deck_font_contract explain", "MP4 frames A->B"],
-  "knownLimits": ["cover->A mask ghost ~0.6s", "WPS unverified", "abstract textures not photography", "N=2 adjacent is opposite"]
+  "pointer": {
+    "type": "rect",
+    "w": 2,
+    "h": 48,
+    "x": 334,
+    "y": 246
+  },
+  "hub": {
+    "w": 180,
+    "h": 180,
+    "mark": "A/B"
+  },
+  "fades": {
+    "top": [
+      0,
+      60,
+      280,
+      48
+    ],
+    "bottom": [
+      0,
+      472,
+      280,
+      48
+    ],
+    "stops": [
+      "#F6F4EF",
+      "#F6F4EF00"
+    ]
+  },
+  "sectorImplementation": {
+    "elementType": "image",
+    "cropShape": "custom",
+    "warning": "shape + fill.type=image exports p:sp and loses a:xfrm rot; use image + cropShape to keep p:pic rot"
+  },
+  "checks": [
+    "p:pic same off/ext/rot",
+    "pointer bbox constant",
+    "progress fill/track=N/M",
+    "deck_motion_audit pass",
+    "ppt_check 0 blocker",
+    "deck_font_contract explain",
+    "MP4 frames A->B"
+  ],
+  "knownLimits": [
+    "cover->A mask ghost ~0.6s",
+    "WPS unverified",
+    "abstract textures not photography",
+    "N=2 adjacent is opposite"
+  ],
+  "layers": {
+    "0_narrative": "which object/chapter persists; decide before motion",
+    "1_transition": "same elementId + Morph + no entrance on target page; chapter ring lives here",
+    "2_in_page": "build/spin inside one slide; decision roulette lives here; not a chapter transition",
+    "rule": "wheel is a carrier, not continuity itself; one main motion per object"
+  }
 }

@@ -20,6 +20,7 @@
 - **证据目录**：`D:\Projects\deckcraft-wheel-nav-final`、`deckcraft-wheel-nav-variants`；最终 PPTX `SHA-256 809e0ed2d63be4eb9ea95874a815706d25823f1f92d2d9e9fb5833fb4f4fd96a`，MP4 3,267,454B。
 - **范式固化**：skills/ppt-maker/reference/deckcraft/radial-chapter-wheel.md 定义章节导航环 vs 决策轮盘 vs 环形进度 vs 装饰旋转的用途边界，并固化几何、N 公式、image+cropShape 实现、检查与降级；SKILL.md 已加入入口与定位规则。
 - **代码级配方**：src/core/deckcraft/wheel-nav-recipe.ts（buildWheelNavRecipe / wheelNavRotation / annularSectorPath）+ 第 15 个工具 ppt_wheel_recipe 已落地；tests/wheel-nav-recipe.test.ts 9/9，全量 502 passed / 7 skipped；commit 817ce01。
+- **动效层级**：层 0 叙事合同 → 层 1 转场（同 elementId + Morph + 目标页无入场）→ 层 2 页内 build/spin。轮盘是载体；章节导航环必须走层 1；决策轮盘的页内 spin 属层 2，不能冒充章节转场；同一对象一次只做一个主运动。详见 reference/deckcraft/radial-chapter-wheel.md §1.1。
 ## 本版修订记录（2026-12-07）
 
 | 改动 | 原方案 | 修订后 | 标记 |

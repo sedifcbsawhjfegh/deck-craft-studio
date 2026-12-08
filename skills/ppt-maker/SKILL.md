@@ -26,6 +26,8 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 
 **章节轮盘定位**：只有“全册 3–6 个清晰章节、需要持续导航”时才用**章节导航环**；首屏完整环，章节页左视窗露当前节 + 相邻节各一部分，切节整环转（`rot_i=-360×i/N`），同节多页轮盘不动。它不是决策/抽奖轮盘，也不是数据比例图；2 节用进度条，>6 节用侧边目录。四个扇段用 `elementType: image` + `cropShape`（不要用 `shape.fill.image`，否则 rot 丢失），指针固定竖线，进度 N/M 同源。完整范式、参数、检查清单与已知鬼影限制见 [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)。
 
+**动效层级**：轮盘是载体，连续性不是它自带的。层 0 先定“哪个对象跨页延续”，层 1 用同 `elementId` + Morph + 目标页无入场实现强衔接，层 2 才是页内 build/`spin`。章节导航环必须走层 1；决策轮盘的页内 `spin` 只属于层 2，不能冒充章节转场；同一对象一次只做一个主运动。判断口径见 [radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md#11-与连续动效--强衔接的关系)。
+
 **字体选择**：商务科技 Noto Sans SC + Bahnschrift；编辑/咨询/法律/学术 Noto Serif SC 标题 + Noto Sans SC 正文；人文宋体标题 + 黑体正文，KaiTi 只做短引语；国风 LiSu 只做 4–8 字题字；消费 MiSans + Noto Sans SC；粗犷力量型方正粗黑宋简体 + Impact/Arial Black 仅短标题。英文/数字按 display、editorial、body、data、mono 五层。不上传字体二进制，公开分发前核对授权与嵌入权限。
 
 ## 一、工具
