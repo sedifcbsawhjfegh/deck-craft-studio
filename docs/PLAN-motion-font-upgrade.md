@@ -4,6 +4,20 @@
 > 本文是**插件改造方案**，不修改、不重新导出当前答辩稿（`deckcraft-elderly-roadshow/deck-v2` 与 `export/` 保持原样）。
 > 文中“已具备/未实现/待验证”均来自本机代码与运行结果核对；未验证的能力不写成已完成。
 
+## 2026-12-08 最终覆盖（以本节为准）
+
+> 本节是最终实现口径；后文的历史段落保留为演进记录，冲突处以本节为准。
+
+- **环形扇段**：外 R=240 / 内 r=130 / gap=8°，中心 (240,270)，480×480；视窗 `x=0–280, y=60–520`。首屏 W0=300、外 R=150 / 内 r=80、中心 (480,300)。
+- **遮罩共享**：`wheel-mask` 在首屏是**第一个元素**（cream，位于文字与环之下，不可见），在 A/B 页位于环之上；同一 id、同一 fill，Morph 通过 z-order 变化而不是新对象淡入。帧 4.4/4.8/5.2 仍有约 0.6s 鬼影（遮罩路径的 Morph 仍在交叉淡化），**未完全解决**；A→B 与静态页无此问题。
+- **扇段必须是 image 元素**：`elementType: image` + `src: media/ring-*.png` + `cropShape: {shapeName: custom, viewBox, path}`。**不能用** `elementType: shape` + `fill.type=image`：后者导出为 `p:sp`，`a:xfrm rot` 会丢失（实测导出的名字变成 `rect 2` 且无 rot）；`p:pic` 才保留 `a:xfrm rot` 与 `custGeom`。
+- **中心 hub**：`wheel-hub` 为 image 填充的圆（180×180），`wheel-hub-mark` 为静态 A/B；hub 位于遮罩之上、主体文字右侧（body 起点 x=340），不遮挡正文。
+- **指针**：`wheel-pointer` 改为 2×48px 竖线（x=334），不再是三角；MP4 六帧 bbox 恒为 [445,328,447,391]（1280×720 帧坐标）。
+- **视窗柔化**：`wheel-fade-top` / `wheel-fade-bottom` 各 280×48，cream→`#F6F4EF00` 渐变，angle 90；PDF/静态可见。
+- **N=2–6**：公式 `rot_i = normalize360(-360×i/N)`；变体样板 `deckcraft-wheel-nav-variants` 8 页（N=2/3/5/6 各两节），`verify-variants.cjs` 8/8 通过；N=2 的相邻扇段在对面，视窗只能看到当前段（这是几何结果，不是实现缺失）。
+- **转场**：四页 `p14:dur="1700"` + `p159:morph byObject`，MP4 帧已验；deck 级入口仍是 `deck.pptd export.transitionMs`，工具无 deck 级 op（P0 补 `update_deck`）。
+- **字体**：4 族 / 7 面，华文中宋只用 Regular（去掉 bold 请求）；逐字符 1104 字符缺字 0、planned→actual 0；PDF 实际只用 STZhongsong / MicrosoftYaHei / TimesNewRoman / Georgia-Italic。
+- **证据目录**：`D:\Projects\deckcraft-wheel-nav-final`、`deckcraft-wheel-nav-variants`；最终 PPTX `SHA-256 809e0ed2d63be4eb9ea95874a815706d25823f1f92d2d9e9fb5833fb4f4fd96a`，MP4 3,267,454B。
 ## 本版修订记录（2026-12-07）
 
 | 改动 | 原方案 | 修订后 | 标记 |
@@ -35,7 +49,7 @@
 | 动画词表 | `src/core/pptd/schema.ts`（`ANIMATION_ENTRANCE` / `ANIMATION_EMPHASIS` / `ANIMATION_EXIT`） | 35 个入场 + 24 个强调 + 36 个退场，共 95 个 token；含 `wheelIn`（轮盘式入场，`spokes` 1/2/3/4/8）、`spin`（旋转强调，支持 `spinDirection` 与 `spinDegrees`）、`growShrink`、`wipeIn`（支持方向） |
 | 动画参数 | 同上 `Animation` 接口 | 支持 `trigger`（onClick/withPrevious/afterPrevious）、`durationMs`、`delayMs`、`build`、方向/ spokes / spinDegrees / scalePercent 等；**没有 `repeat` / `repeatCount` / `autoReverse`** |
 | 引擎写入 | `src/core/engine/officekit.ts`（约 2080 行起） | 将上述字段映射到 `setShapeAnimation`；统计 `animationsWritten` / `animationsSkipped`；**未写循环/重复**（库的 `loop` 只用于媒体播放） |
-| 形状旋转 | `src/core/pptd/schema.ts` `ElementBase.rotation`；`setShapeRotation` | 形状可写静态 `rotation`（度，顺时针），引擎写入 `a:xfrm@rot`（度 × 60000）；旋转轴心 = 形状包围盒中心 |
+| 形状旋转 | `src/core/pptd/schema.ts` `ElementBase.rotation`；`setShapeRotation` | 形状可写静态 `rotation`（度，顺时针），引擎写入 `a:xfrm rot`（度 × 60000）；旋转轴心 = 形状包围盒中心 |
 | 转场 | `officekit.ts` `applyTransition` / `setSlideTransition` | 支持 42 个转场 token；默认 `morph`，`transitionMs` 可调；`morphOption` 可写 `byObject` |
 | 连续动效审计 | `src/core/deckcraft/motion-audit.ts`、`src/tools/deck-motion-audit.ts` | 检查相邻页共享 `elementId`、`p159:morph option="byObject"`、目标页重复入场、`p:timing`；**只证明 OOXML 结构，不证明实际播放** |
 | 技能规则 | `skills/ppt-maker/SKILL.md`、`reference/deckcraft/continuity-playbook.md` | 相邻页复用 elementId、目标页连续对象禁止入场、单页 build ≤3s、单项 250–500ms、错峰 60–150ms、Morph 1200–1800ms |
@@ -138,7 +152,7 @@
 | `wheel-active` | 可选标签（本样板用 kicker 代替） | 跨章节页共享 | 文字换、位置不换 |
 | `wheel-legend` / `wheel-label-a..d` | 首屏图例与扇区字母 | 仅首屏 | 首屏完整展示；章节页不出现（旋转会倒字） |
 
-> **硬规则**：四个扇区 shape 的 `bounds` 必须完全相同（同一 `a:off` / `a:ext`），否则 `a:xfrm@rot` 会绕各自包围盒中心转，出现“扇区各转各的”。
+> **硬规则**：四个扇区 shape 的 `bounds` 必须完全相同（同一 `a:off` / `a:ext`），否则 `a:xfrm rot` 会绕各自包围盒中心转，出现“扇区各转各的”。
 
 #### 2.2.3 几何与角度公式
 
@@ -159,7 +173,7 @@
 | 5 | 0, 288, 216, 144, 72 | 每节 72°，需略增视窗高度或减小 W1 以免相邻过少 |
 | 6 | 0, 300, 240, 180, 120, 60 | 每节 60°，相邻部分更窄但可见 |
 
-- 四个扇区**写入同一个 rot 值**；`a:xfrm@rot = rot × 60000`。
+- 四个扇区**写入同一个 rot 值**；`a:xfrm rot = rot × 60000`。
 - 章节内多页：`rotation` 不变、`bounds` 不变；只有主体内容变。
 #### 2.2.4 跨页旋转：Morph 还是页内 animRot
 
