@@ -23,6 +23,7 @@ export type BalanceCategory =
   | 'background'
   | 'gradient'
   | 'image-distort'
+  | 'chart'
   | 'input'
 
 export interface BalanceIssue {
@@ -241,6 +242,96 @@ function gradientAngleOf(element: Record<string, unknown>): number | null {
   return typeof fill.angle === 'number' ? fill.angle : 0
 }
 
+/* ------------------------------------------------------------------ *
+ * 图表选型规则（选图决策树）
+ *
+ * 五种表达关系 ↔ 五种图。最常见的失败不是做得不好，是配错了：
+ * 销售额用饼图、构成用折线、趋势用柱状，读者得先在脑子里换算。
+ * 这里只查「能一眼看出错」的硬伤，不猜作者的意图。
+ * ------------------------------------------------------------------ */
+
+/** 饼图/环形图的扇区上限：超过 5 类无法辨认。 */
+const PIE_MAX_CATEGORIES = 5
+
+interface ChartShape {
+  kind: string
+  categories: number
+  series: number
+  /** 3D 视图（bar3D / pie3D 等）会让读数失真。 */
+  view3D: boolean
+}
+
+/**
+ * 图表形态从 PPTD 真实字段读：`data: {cols, rows}` + `series[].type`。
+ * 注意 `chartKind` 不是有效字段（图表类型由 series[].type 决定）。
+ */
+function chartShapeOf(element: Record<string, unknown>): ChartShape | null {
+  const data = asRecord(element.data)
+  if (!data) return null
+  const series = Array.isArray(element.series) ? element.series : []
+  if (series.length === 0) return null
+  const first = asRecord(series[0])
+  const kind = typeof first?.type === 'string' ? first.type : null
+  if (!kind) return null
+  // 类别数 = 行数（每行一个类别）
+  const rows = Array.isArray(data.rows) ? data.rows : []
+  const categories = rows.length
+  const view3D = element.view3D === true || /3d/i.test(kind)
+  return { kind, categories, series: series.length, view3D }
+}
+
+function checkChart(chart: ChartShape, pageNumber: number, elementId: string, issues: BalanceIssue[]): void {
+  const { kind, categories, series, view3D } = chart
+
+  // 3D 一律干扰读数
+  if (view3D) {
+    issues.push({
+      severity: 'warning',
+      category: 'chart',
+      page: pageNumber,
+      elementId,
+      description: `图表用了 3D 视图（${kind}）`,
+      suggestion: '去掉 3D：透视会让柱子前后遮挡，读数失真，且显廉价'
+    })
+  }
+
+  // 饼图/环形图扇区过多
+  if ((kind === 'pie' || kind === 'doughnut') && categories > PIE_MAX_CATEGORIES) {
+    issues.push({
+      severity: 'warning',
+      category: 'chart',
+      page: pageNumber,
+      elementId,
+      description: `饼图有 ${categories} 个扇区（阈值 ≤${PIE_MAX_CATEGORIES}）`,
+      suggestion: '超过 5 类改用条形图，或把长尾合并为「其他」'
+    })
+  }
+
+  // 饼图只表达「构成占比」，多系列饼图是把不同总量硬比
+  if ((kind === 'pie' || kind === 'doughnut') && series > 1) {
+    issues.push({
+      severity: 'info',
+      category: 'chart',
+      page: pageNumber,
+      elementId,
+      description: `饼图有 ${series} 个系列`,
+      suggestion: '饼图只表达一个整体的构成；多系列比较改用堆叠条或分组柱'
+    })
+  }
+
+  // 单系列折线：如果类别很少且无时间语义，折线会暗示不存在的连续性
+  if (kind === 'line' && categories > 0 && categories <= 3) {
+    issues.push({
+      severity: 'info',
+      category: 'chart',
+      page: pageNumber,
+      elementId,
+      description: `折线图只有 ${categories} 个点`,
+      suggestion: '点太少时折线暗示的「趋势」不成立，改用柱状图比大小'
+    })
+  }
+}
+
 export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page>): VisualBalanceReport {
   const [cw, ch] = Array.isArray(deck.size) && deck.size.length === 2 ? deck.size : CANVAS_FALLBACK
   const canvasArea = Math.max(1, cw * ch)
@@ -315,6 +406,10 @@ export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page
       }
       const angle = gradientAngleOf(element)
       if (angle !== null && !gradientAngles.has(pageNumber)) gradientAngles.set(pageNumber, angle)
+      if (type === 'chart') {
+        const chart = chartShapeOf(element)
+        if (chart) checkChart(chart, pageNumber, String(element.elementId ?? ''), issues)
+      }
       if (isCardLike(element)) {
         cardCount += 1
         const b = element.bounds as number[]

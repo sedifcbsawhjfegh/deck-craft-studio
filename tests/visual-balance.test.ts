@@ -246,4 +246,85 @@ describe('visual-balance', () => {
     const r = analyzeVisualBalance(deck(paths), pageMap(entries))
     expect(r.issues.some((i) => i.category === 'background' && i.page === 0)).toBe(true)
   })
+
+  it('饼图扇区 >5 报 chart 警告', () => {
+    // 真实 PPTD 形态：data {cols, rows} + series[].type（chartKind 不是有效字段）
+    const pages = pageMap({
+      'pages/01.page': {
+        elements: [
+          {
+            elementId: 'c',
+            elementType: 'chart',
+            bounds: [0, 0, 400, 300],
+            data: {
+              cols: ['类别', '占比'],
+              rows: [
+                ['A', 30],
+                ['B', 22],
+                ['C', 18],
+                ['D', 12],
+                ['E', 8],
+                ['F', 6],
+                ['G', 4]
+              ]
+            },
+            series: [{ type: 'pie', encode: { category: '类别', value: '占比' } }]
+          }
+        ]
+      } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
+    expect(r.issues.some((i) => i.category === 'chart' && i.description.includes('扇区'))).toBe(true)
+  })
+
+  it('饼图 5 类以内不报警', () => {
+    const pages = pageMap({
+      'pages/01.page': {
+        elements: [
+          {
+            elementId: 'c',
+            elementType: 'chart',
+            bounds: [0, 0, 400, 300],
+            data: {
+              cols: ['类别', '占比'],
+              rows: [
+                ['A', 40],
+                ['B', 30],
+                ['C', 20],
+                ['D', 10]
+              ]
+            },
+            series: [{ type: 'pie', encode: { category: '类别', value: '占比' } }]
+          }
+        ]
+      } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
+    expect(r.issues.some((i) => i.category === 'chart' && i.description.includes('扇区'))).toBe(false)
+  })
+
+  it('图表 3D 视图报 chart 警告', () => {
+    const pages = pageMap({
+      'pages/01.page': {
+        elements: [
+          {
+            elementId: 'c',
+            elementType: 'chart',
+            bounds: [0, 0, 400, 300],
+            data: {
+              cols: ['类别', '值'],
+              rows: [
+                ['A', 1],
+                ['B', 2]
+              ]
+            },
+            view3D: true,
+            series: [{ type: 'column', encode: { category: '类别', value: '值' } }]
+          }
+        ]
+      } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
+    expect(r.issues.some((i) => i.category === 'chart' && i.description.includes('3D'))).toBe(true)
+  })
 })
