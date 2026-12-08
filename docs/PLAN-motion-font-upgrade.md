@@ -19,6 +19,7 @@
 - **字体**：4 族 / 7 面，华文中宋只用 Regular（去掉 bold 请求）；逐字符 1104 字符缺字 0、planned→actual 0；PDF 实际只用 STZhongsong / MicrosoftYaHei / TimesNewRoman / Georgia-Italic。
 - **证据目录**：`D:\Projects\deckcraft-wheel-nav-final`、`deckcraft-wheel-nav-variants`；最终 PPTX `SHA-256 809e0ed2d63be4eb9ea95874a815706d25823f1f92d2d9e9fb5833fb4f4fd96a`，MP4 3,267,454B。
 - **范式固化**：skills/ppt-maker/reference/deckcraft/radial-chapter-wheel.md 定义章节导航环 vs 决策轮盘 vs 环形进度 vs 装饰旋转的用途边界，并固化几何、N 公式、image+cropShape 实现、检查与降级；SKILL.md 已加入入口与定位规则。
+- **代码级配方**：src/core/deckcraft/wheel-nav-recipe.ts（buildWheelNavRecipe / wheelNavRotation / annularSectorPath）+ 第 15 个工具 ppt_wheel_recipe 已落地；tests/wheel-nav-recipe.test.ts 9/9，全量 502 passed / 7 skipped；commit 817ce01。
 ## 本版修订记录（2026-12-07）
 
 | 改动 | 原方案 | 修订后 | 标记 |

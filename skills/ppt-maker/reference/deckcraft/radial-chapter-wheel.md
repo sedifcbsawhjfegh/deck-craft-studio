@@ -158,7 +158,14 @@
 - 导出后跑 deck_motion_audit + ppt_check + deck_font_contract，并抽 MP4 帧验证。
 ```
 
-## 9. 样张与已知问题
+## 9. 代码入口
+
+- 工具：`ppt_wheel_recipe`（第 15 个工具）。输入 `chapters` / `activeIndex` / `mode` / `sectorImages` / `hubImage` / `hubMark` / `page`；输出 `elements[]`、`ops[]`、`rotation`、`warnings[]`。
+- 生成器：`src/core/deckcraft/wheel-nav-recipe.ts`：`buildWheelNavRecipe` / `wheelNavRotation` / `annularSectorPath`。
+- 测试：`tests/wheel-nav-recipe.test.ts`（9/9）；工具计数在 `tests/tools-e2e.test.ts` / `tests/host-contract.test.ts`（15）。
+- 只读生成，不直接写工程；把 `elements[]` 交给 `ppt_edit add_element`，或把 `ops[]` 交给 `ppt_edit`。写入前先清理旧 `wheel-*` 元素，避免 id 冲突。
+
+## 10. 样张与已知问题
 
 - 主样张：`deckcraft-wheel-nav-final`（A/B/C/D，5 页，图片扇段/中心 hub/渐变/竖线指针）。
 - 变体：`deckcraft-wheel-nav-variants`（N=2/3/5/6，8 页，8/8 断言）。
