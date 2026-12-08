@@ -1,6 +1,6 @@
----
+﻿---
 name: deck-craft-studio
-description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、15 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
+description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、16 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
 ---
 
 # DeckCraft · 精演工坊
@@ -14,6 +14,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - [reference/deckcraft/typography.md](reference/deckcraft/typography.md)：按用途选择中英文字体，一套最多 2 个主要中文字族 + 1 个 Latin 主字族。
 - [reference/deckcraft/continuity-playbook.md](reference/deckcraft/continuity-playbook.md)：Morph / Shared Element Transition 分镜表与时间参数。
 - [reference/deckcraft/spatial-composition.md](reference/deckcraft/spatial-composition.md)：空间构图流程。先诊断"平"的 6 种病，再选 6 种空间策略（贯穿背景/形状取景/曲线跨层/伪立体/视差推进/异形遮罩），落到参数；附引擎能力边界与三个静默失败陷阱。**版式"平淡"时必读**。
+- [reference/deckcraft/visual-quality-playbook.md](reference/deckcraft/visual-quality-playbook.md)：视觉质量手册（12 章）。图文关系/信息层级/网格对齐/色彩/数据可视化/版式节奏/中文排版/失败模式/动效原则，每条五要素（问题·场景·时机·参数·失败表现）+ 能力边界表。**做任何页面前按需查**。
 - [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)：章节导航环的用途/定位、几何参数、图片扇段实现、检查与降级。
 - [reference/deckcraft/quality-gate.md](reference/deckcraft/quality-gate.md)：静态、PPTX 结构、实际放映三重验收。
 
@@ -42,7 +43,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 
 ## 一、工具
 
-十五个工具全部由本插件注册，参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库。
+十六个工具全部由本插件注册，参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库。
 
 | 工具 | 用途 | 关键返回 |
 |---|---|---|
@@ -60,6 +61,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 | `ppt_open` | 在右侧栏「DeckCraft 工作台」打开工程，用户可在里面直接看、点、改 | `requested` |
 | `deck_motion_audit` | 只读审计同名对象、Morph byObject、目标页重复入场、p:timing；`dir` 查 PPTD，`pptx` 查成品 | `pass`、`pairs[]`、`issues[]` |
 | `deck_font_contract` | 只读字体契约：逐字面（family × slot）报用量页码、来源、fsType 许可、CFF 与字重闸、缺失替代 | `contract.faces[]`、`summary`、`decisions[]` |
+| `deck_visual_balance` | 只读视觉平衡：从 PPTD 模型算字号阶梯、色系聚类、字体族数、文字占位（网格并集）、三卡同构、版式节奏 | `pages[]`、`issues[]`、`summary`、`limitations[]` |
 
 **0.2 起可直接用的表达手段**（不必绕 SVG 页）：
 

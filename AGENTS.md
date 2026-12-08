@@ -1,4 +1,4 @@
-# AGENTS.md — DeckCraft Studio 维护契约
+﻿# AGENTS.md — DeckCraft Studio 维护契约
 
 适用范围：本仓库全部目录。这是接手开发的第一入口；对外说明见 [README.md](README.md)。
 最后更新：2026-12-06
@@ -59,7 +59,7 @@ Windows PowerShell 里先设环境变量，再跑第二句：`$env:NODE_OPTIONS=
 宿主路由    plugin/host/*.mjs （纯 JS，被 src/index.ts 动态 import；不 import lib/）
 ```
 
-- `src/index.ts` 的 `apply()` 做三件事：注册 DeckCraft 技能、懒展开注册 12 个 ppt_* 工具、deck_motion_audit 与 deck_font_contract、起 webServer 前缀路由。
+- `src/index.ts` 的 `apply()` 做三件事：注册 DeckCraft 技能、懒展开注册 12 个 ppt_* 工具与 deck_motion_audit / deck_font_contract / deck_visual_balance / ppt_wheel_recipe、起 webServer 前缀路由。
 - 工具链：`src/tools/*.ts`（raw JSON-Schema 注册）→ `src/core/project/store.ts`（PPTD 工程读写）→ `src/core/engine/officekit.ts`（引擎实现）→ 产物。
 - 工作台链：浏览器每 3s 轮询 `/deck-craft-studio/api/*` → `plugin/host/routes.mjs` → 经 `deps.core` 注入的同一批 `src/core` 函数（路由侧不 import `lib/`）。每个请求先过宿主准入：`ctx.connection.requestRejection` 存在（宿主 <= 0.2.2-rc.5，WebServer 不传 Peer）时调用它，不存在（>= 0.2.3-alpha.1）时要求 handler 第三参 Peer 的 `principal.kind` 为 `owner`，否则 403；通过后再执行 `sameOrigin` 纵深校验与业务处理。
 - 引擎隔离：`src/core/engine/types.ts` 是接口层，换引擎只动 `officekit.ts`。新增引擎能力先扩接口，再在 `officekit.ts` 实现，其它模块只依赖 `types.ts`。
@@ -133,7 +133,7 @@ NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --no-file-parallelism
 
 视觉改动要两条渲染链分别看：工作台 DOM 显示，与导出的 PPTX → PDF → PDFium 渲染图；两者一致才算通过。
 
-面板与工作台的改动另有一步机器测不了的验收：在宿主里跑一遍——侧栏出现「DeckCraft 工作台」页签、新会话 invoke `deck-craft-studio` 技能后 15 个工具进场、`ppt_import` 导入一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字、导出的产物能在 PowerPoint 打开。
+面板与工作台的改动另有一步机器测不了的验收：在宿主里跑一遍——侧栏出现「DeckCraft 工作台」页签、新会话 invoke `deck-craft-studio` 技能后 16 个工具进场、`ppt_import` 导入一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字、导出的产物能在 PowerPoint 打开。
 
 ## 提交与协作
 

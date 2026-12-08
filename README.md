@@ -1,4 +1,4 @@
-# DeckCraft Studio · 精演工坊
+﻿# DeckCraft Studio · 精演工坊
 
 **独立的设计与演示工作台**，不是只生成 PPT 的脚本集合。模型负责内容、设计与连续场景；你在 DSH 右侧栏里看同一份 PPTD 工程，直接改字、调页、换图、回滚，再导出可编辑的 PPTX / PDF。
 
@@ -51,7 +51,7 @@ DSH Desktop 的 `desktop` profile 由 Electron 独占，请在 **Plugins → Add
 | `ppt_import` / `ppt_patch` | 全量逆向 / 不破坏未建模部件的外科手术轻改 |
 | `ppt_open` | 在右侧栏工作台打开工程 |
 
-新增三个只读工具：第 13 个 `deck_motion_audit`（连续动效审计）、第 14 个 `deck_font_contract`（字体契约预检）、第 15 个 `ppt_wheel_recipe`（章节导航环配方）。PPTD 完整格式见 [docs/pptd-spec.md](docs/pptd-spec.md)。
+新增四个只读工具：第 13 个 `deck_motion_audit`（连续动效审计）、第 14 个 `deck_font_contract`（字体契约预检）、第 15 个 `ppt_wheel_recipe`（章节导航环配方）、第 16 个 `deck_visual_balance`（视觉平衡检查：字号阶梯/色系聚类/文字占位/三卡同构/版式节奏）。PPTD 完整格式见 [docs/pptd-spec.md](docs/pptd-spec.md)。
 
 ## 开发与维护
 

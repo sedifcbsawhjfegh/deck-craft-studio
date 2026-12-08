@@ -48,6 +48,7 @@ import { registerCreateTool } from './tools/create.js'
 import { registerWheelRecipeTool } from './tools/wheel-recipe.js'
 import { registerMotionAuditTool } from './tools/deck-motion-audit.js'
 import { registerFontContractTool } from './tools/deck-font-contract.js'
+import { registerVisualBalanceTool } from './tools/deck-visual-balance.js'
 import { registerEditTool } from './tools/edit.js'
 import { registerExportTool } from './tools/export.js'
 import { registerImportTool } from './tools/import.js'
@@ -300,6 +301,8 @@ export function apply(ctx: ApplyCtx): void {
         registerMotionAuditTool,
         // Font contract preflight (read-only: usage / source / license / embed).
         registerFontContractTool,
+        // Visual balance (read-only PPTD model: type scale / color / density / card pattern).
+        registerVisualBalanceTool,
         // Reverse / open / patch tools (raw JSON-Schema; ppt_open and the
         // open=true path of ppt_import rely on the optional bridge).
         registerImportTool,
