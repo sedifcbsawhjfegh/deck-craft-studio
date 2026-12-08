@@ -1,0 +1,95 @@
+/**
+ * ppt_wheel_recipe — 章节导航环的只读配方生成器。
+ *
+ * 不读写工程：输出可直接交给 `ppt_edit add_element` 的元素数组。
+ * 生成逻辑在 core/deckcraft/wheel-nav-recipe.ts，本工具只做参数/输出契约。
+ */
+import { buildWheelNavRecipe, WheelNavRecipeError, type WheelNavMode } from '../core/deckcraft/wheel-nav-recipe.js'
+import { renderSummary, resultSchema, toolError, type PluginToolCtx } from './shared.js'
+
+export function registerWheelRecipeTool(ctx: PluginToolCtx): (() => void) | undefined {
+  const off = ctx.tools.register({
+    name: 'ppt_wheel_recipe',
+    description:
+      '生成章节导航环的 PPTD 元素配方：N=2–8、图片扇段（p:pic + cropShape custom）、共享遮罩、中心 hub、固定竖线指针、上下渐变、首屏标签。' +
+      '只读；可把返回的 elements 逐条交给 ppt_edit add_element，或带 page 参数直接拿 ops。' +
+      '用于 3–6 节全册导航；不是决策轮盘/环形进度/装饰。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['chapters'],
+      properties: {
+        chapters: {
+          type: 'array',
+          minItems: 2,
+          maxItems: 8,
+          items: { type: 'string', minLength: 1 },
+          description: '章节名，顺序即 A/B/C/D；2–8 个'
+        },
+        activeIndex: { type: 'integer', minimum: 0, description: '当前节下标；封面忽略' },
+        mode: { type: 'string', enum: ['cover', 'section'], description: 'cover=首屏完整环；section=章节视窗' },
+        sectorImages: {
+          type: 'array',
+          items: { type: 'string', minLength: 1 },
+          description: '每个扇段的工程内图片路径；省略用 media/ring-<i>.png'
+        },
+        hubImage: { type: 'string', description: '中心 hub 图片；省略用 media/hub.png' },
+        hubMark: { type: 'string', description: '中心静态字；省略用当前节字母' },
+        page: { type: 'string', description: '可选：页文件（如 pages/02.page），用于生成可交给 ppt_edit 的 ops' }
+      }
+    },
+    output: {
+      schema: resultSchema({
+        mode: { type: 'string' },
+        sectorCount: { type: 'integer' },
+        activeIndex: { type: 'integer' },
+        rotation: { type: 'number' },
+        center: { type: 'array', items: { type: 'number' } },
+        bounds: { type: 'array', items: { type: 'number' } },
+        viewport: { type: 'array', items: { type: 'number' } },
+        elementIds: { type: 'array', items: { type: 'string' } },
+        elements: { type: 'array', items: { type: 'object', additionalProperties: true } },
+        ops: { type: 'array', items: { type: 'object', additionalProperties: true } },
+        warnings: { type: 'array', items: { type: 'string' } }
+      }),
+      render: renderSummary((r) => `章节导航环配方：${String(r.mode)} / N=${String(r.sectorCount)} / rot=${String(r.rotation)}° / ${String((r.elementIds as string[] | undefined)?.length ?? 0)} 个元素`)
+    },
+    execute: async (args) => {
+      try {
+        const mode = (args.mode as WheelNavMode | undefined) ?? 'cover'
+        const recipe = buildWheelNavRecipe({
+          chapters: args.chapters as string[],
+          mode,
+          ...(args.activeIndex !== undefined ? { activeIndex: args.activeIndex as number } : {}),
+          ...(args.sectorImages !== undefined ? { sectorImages: args.sectorImages as string[] } : {}),
+          ...(args.hubImage !== undefined ? { hubImage: args.hubImage as string } : {}),
+          ...(args.hubMark !== undefined ? { hubMark: args.hubMark as string } : {})
+        })
+        const page = typeof args.page === 'string' && args.page.trim() !== '' ? args.page : null
+        const ops = page
+          ? recipe.elements.map((element) => ({ op: 'add_element', page, element }))
+          : []
+        return {
+          ok: true,
+          mode: recipe.mode,
+          sectorCount: recipe.sectorCount,
+          activeIndex: recipe.activeIndex,
+          rotation: recipe.rotation,
+          center: recipe.center,
+          bounds: recipe.bounds,
+          viewport: recipe.viewport,
+          elementIds: recipe.elementIds,
+          elements: recipe.elements,
+          ops,
+          warnings: recipe.warnings
+        }
+      } catch (err) {
+        if (err instanceof WheelNavRecipeError) {
+          return toolError(Object.assign(new Error(err.message), { status: 400, code: err.code }))
+        }
+        return toolError(err)
+      }
+    }
+  })
+  return typeof off === 'function' ? (off as () => void) : undefined
+}

@@ -6,7 +6,7 @@
 ## 项目概览
 
 DeckCraft Studio（精演工坊）是基于 dsh-ppt-maker 2.1.0 修改的独立 DSH 插件 + 随包技能，做 PPT 的设计、生成、编辑、连续动效审计、逆向与本地导出。
-宿主半侧注册 12 个 `ppt_*` 工具、`deck_motion_audit`、`deck_font_contract` 与 webServer 路由；浏览器半侧是右侧栏「DeckCraft 工作台」标签页；`skills/ppt-maker/` 是为兼容上游资源路径保留的技能资源目录，注册技能名为 `deck-craft-studio`。
+宿主半侧注册 12 个 `ppt_*` 工具、`ppt_wheel_recipe`、`deck_motion_audit`、`deck_font_contract` 与 webServer 路由；浏览器半侧是右侧栏「DeckCraft 工作台」标签页；`skills/ppt-maker/` 是为兼容上游资源路径保留的技能资源目录，注册技能名为 `deck-craft-studio`。
 
 | 项 | 事实 |
 |---|---|
@@ -133,7 +133,7 @@ NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --no-file-parallelism
 
 视觉改动要两条渲染链分别看：工作台 DOM 显示，与导出的 PPTX → PDF → PDFium 渲染图；两者一致才算通过。
 
-面板与工作台的改动另有一步机器测不了的验收：在宿主里跑一遍——侧栏出现「DeckCraft 工作台」页签、新会话 invoke `deck-craft-studio` 技能后 14 个工具进场、`ppt_import` 导入一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字、导出的产物能在 PowerPoint 打开。
+面板与工作台的改动另有一步机器测不了的验收：在宿主里跑一遍——侧栏出现「DeckCraft 工作台」页签、新会话 invoke `deck-craft-studio` 技能后 15 个工具进场、`ppt_import` 导入一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字、导出的产物能在 PowerPoint 打开。
 
 ## 提交与协作
 

@@ -1,6 +1,6 @@
 ---
 name: deck-craft-studio
-description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、14 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
+description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、15 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
 ---
 
 # DeckCraft · 精演工坊
@@ -30,12 +30,13 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 
 ## 一、工具
 
-十四个工具全部由本插件注册，参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库。
+十五个工具全部由本插件注册，参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库。
 
 | 工具 | 用途 | 关键返回 |
 |---|---|---|
 | `ppt_themes` | 列出内置设计系统 | `themes[]`，`executable: true` 的主题能直接写入主题表 |
 | `ppt_create` | 新建工程 | `manifest.revision`（=0，之后所有写操作的基准） |
+| `ppt_wheel_recipe` | 生成章节导航环元素配方（只读；N=2–8、图片扇段、遮罩、hub、指针、渐变） | `elements[]`、`ops[]`、`rotation`、`warnings[]` |
 | `ppt_edit` | 批量原子编辑（一次一串 ops，任一失败整批不落盘） | `revision`、`warnings` |
 | `ppt_undo` / `ppt_redo` | 撤销 / 重做 | `revision` |
 | `ppt_svg` | SVG 页面轨：写 SVG 源并挂页，或立即编译早检 | `put` 返回 `ref`、`revision`；`compile` 返回 `compiled` |
@@ -151,7 +152,8 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - **自定义形状**：`shapeName: "custom"` 必须同时给 `viewBox` 与 `path`（支持 `M L H V C S Q A Z`），且 `viewBox` 宽高比等于 `bounds` 宽高比，否则会被拉伸变形。
 - **出血效果**：形状超出画布会被判出界。想要「圆被页边裁掉一角」「斜带贯穿到边」的效果，用 `custom` 路径把形状直接画成裁切后的轮廓，`bounds` 保持在画布内。
 - **线条**：`line` 必须给 `viewBox` 与 `points`（至少两点）；粗斜线用细长的 `custom` 平行四边形更可控。
-- **横向条形图**：`yAxis.type: "category"`，系列的 `encode.x` 指向数值列、`encode.y` 指向类目列。要每个类目一种颜色：每个类目建一个系列、同设 `stack: "value"`，数据行里其他系列的格子留 `null`。关图例用 `legend.show: false`，标数值用 `dataLabels.show: true`。
+- **横向条形图**：`yAxis.type: "category"`，系列的 `encode.x` 指向数值列、`encode.y` 指向类目列。要每个类目一种颜色：每个类目建一个系列、同设 `stack: "value"`，数据行里其他系列的格子留 
+ull`。关图例用 `legend.show: false`，标数值用 `dataLabels.show: true`。
 - **图表填充与逐点标签**：柱、面积、饼的系列填充可写图案；饼图的 `dataLabels.points` 能给单个切片换位置、字号与颜色——把一个点的标签用 `offset` 挪到环中心、其余点 `show: false`，就成了环中央的大字；数字长又离切片远时补 `size: {w, h}` 给足标签框，否则会逐字折行。图表的绘图区位置写 `plotLayout`。
 - **散点 / 气泡 / 雷达 / K 线**：散点、气泡每个系列各有 `encode.x`、`encode.y`（气泡再加 `size`），一张长表可用 `dataFilter: {col, value}` 按列值分成多个系列；`marker: {shape, size, fill}` 控制标记。雷达用 `encode.category` 放辐条、每个系列一列数值，`areaColor: false` 只画轮廓，数值范围写 `spokeAxis: {min, max}`。K 线用一个 `type: candlestick` 系列，`encode: {x, open?, high, low, close}`，省略 `open` 画高低收，`upBars` / `downBars` 的 `fill` 定涨跌色。这四类只能与自己同类的系列同图，混排会落成占位。雷达里后一个系列盖在前一个上面，要让只描边的系列不被填充色块挡住，把它排在填充系列之后。瀑布、热力、树图、旭日、桑基与曲面、三维图表没有原生写法，近期也没有支持计划，需要时画成 SVG 页。
 - **表格**：`rows` 是二维数组，`columnWidths`、`rowHeights` 是比例且各自加起来为 1，`rowHeights` 的项数等于行数。只要底部细横线：`border: [null, null, {style: solid, width: 1, color: "#c4bcab"}, null]`（顺序为上、右、下、左）。表格不能旋转。
@@ -175,7 +177,8 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 2. `ppt_svg action: put` 带最新 `baseRevision`，把 SVG 写到 `media/svg/<名称>.svg`。要挂页就同时传入 SVG 页的 `page`；写源与挂页一起提交，返回的 `revision` 是下一次写入的基准。
 3. `ppt_svg action: compile` 立即编译早检。
 
-SVG 画布用 deck 尺寸（同比例的 `viewBox`），字体用 deck 里声明过的字体。导出时整页编译成 DrawingML 原生形状，成品里的文字和形状依然可选中、可编辑。SVG 页不支持元素级 `update_element`，要改就改源后重新 `put`。编译失败会直接报错，不会悄悄换成占位页。首次使用报 `SvgCompilerMissing` 时，按报错给出的绝对路径运行 `node <插件包根目录>/scripts/prepare-vendor-env.mjs` 建 Python 环境（需 Python 3.10+，约 50MB；默认清华源，可用环境变量 `PIP_INDEX` 换源）。
+SVG 画布用 deck 尺寸（同比例的 `viewBox`），字体用 deck 里声明过的字体。导出时整页编译成 DrawingML 原生形状，成品里的文字和形状依然可选中、可编辑。SVG 页不支持元素级 `update_element`，要改就改源后重新 `put`。编译失败会直接报错，不会悄悄换成占位页。首次使用报 `SvgCompilerMissing` 时，按报错给出的绝对路径运行 
+ode <插件包根目录>/scripts/prepare-vendor-env.mjs` 建 Python 环境（需 Python 3.10+，约 50MB；默认清华源，可用环境变量 `PIP_INDEX` 换源）。
 
 ## 六、改已有的 PPT
 
@@ -191,7 +194,9 @@ SVG 画布用 deck 尺寸（同比例的 `viewBox`），字体用 deck 里声明
 
 ## 八、动画与备注
 
-默认不加，用户要求或用于现场演示时再加；动画用来安排信息出现的顺序。页面转场由 `export.transition` 控制（默认 `morph` 平滑：相邻页保留同名元素时做位移缩放，名字不同则整体淡入；可选 `fade`、`auto`、`none`）。Morph 优先用 1200–1800ms；`export.transitionMs` 可调，平滑想看清位移取 1500–2500。想让 Morph 生效，相邻两页必须复用同一 `elementId`，且目标页该元素不得再设入场动画。动画词表 95 个、转场 42 个见 `reference/animation-tokens.md`，完整规则见规格附录 A/B。演讲备注写在页的 `notes` 字段，同样按需添加。
+默认不加，用户要求或用于现场演示时再加；动画用来安排信息出现的顺序。页面转场由 `export.transition` 控制（默认 `morph` 平滑：相邻页保留同名元素时做位移缩放，名字不同则整体淡入；可选 `fade`、`auto`、
+one`）。Morph 优先用 1200–1800ms；`export.transitionMs` 可调，平滑想看清位移取 1500–2500。想让 Morph 生效，相邻两页必须复用同一 `elementId`，且目标页该元素不得再设入场动画。动画词表 95 个、转场 42 个见 `reference/animation-tokens.md`，完整规则见规格附录 A/B。演讲备注写在页的 
+otes` 字段，同样按需添加。
 
 ## 九、Python 逃生舱
 
