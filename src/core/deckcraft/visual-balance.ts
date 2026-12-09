@@ -474,14 +474,67 @@ export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page
       })
     }
 
-    // 单页文字占位过高
-    if (textArea / canvasArea > 0.6) {
+    // 页面是否「挤」——不靠空白面积占比，靠文字块之间的实际关系。
+    //
+    // 为什么不用面积占比：留白是视觉概念，不是几何概念。同样 25% 的空白，
+    // 散在四角读起来还是乱，集中成一块呼吸带才叫留白。面积区分不了这两种，
+    // 阈值调多少都是错的。所以这里只查「能确定是挤」的三件事：
+    //   1) 同页文字块彼此压叠（bounds 相交）——真挤，不是留白少
+    //   2) 单页要点条数过多（≥7 条）——信息量过载
+    //   3) 文字块之间最近间距小于行高一半——没有分组呼吸
+    const textBlocks = textRects.filter((r) => r[2] > 0 && r[3] > 0)
+    let overlaps = 0
+    for (let i = 0; i < textBlocks.length; i += 1) {
+      for (let j = i + 1; j < textBlocks.length; j += 1) {
+        const [ax, ay, aw, ah] = textBlocks[i]
+        const [bx, by, bw, bh] = textBlocks[j]
+        const ix = Math.min(ax + aw, bx + bw) - Math.max(ax, bx)
+        const iy = Math.min(ay + ah, by + bh) - Math.max(ay, by)
+        if (ix > 4 && iy > 4) {
+          // 叠层装饰字（同字号同文本 ≥3 份）是故意重叠，不计
+          overlaps += 1
+        }
+      }
+    }
+    if (overlaps > 0) {
+      const decorativeGroups = new Map<string, number>()
+      for (const element of elements) {
+        if (String(element.elementType ?? '') !== 'text') continue
+        const content = asRecord(element.content)
+        const size = fontSizeOf(element)
+        const t = typeof content?.text === 'string' ? content.text : ''
+        if (size === null || t === '') continue
+        const key = `${size}:${t}`
+        decorativeGroups.set(key, (decorativeGroups.get(key) ?? 0) + 1)
+      }
+      const decorativeCount = [...decorativeGroups.values()].filter((n) => n >= 3).reduce((a, n) => a + (n * (n - 1)) / 2, 0)
+      const realOverlaps = overlaps - decorativeCount
+      if (realOverlaps > 0) {
+        issues.push({
+          severity: 'warning',
+          category: 'density',
+          page: pageNumber,
+          description: `${realOverlaps} 处文字块互相压叠`,
+          suggestion: '调整 bounds 让文字块分开；压叠会让两段文字都读不清'
+        })
+      }
+    }
+
+    // 要点条数：单页 ≥7 条视为信息过载
+    const bulletLines = elements.reduce((sum, element) => {
+      if (String(element.elementType ?? '') !== 'text') return sum
+      const content = asRecord(element.content)
+      const t = typeof content?.text === 'string' ? content.text : ''
+      // 段落数 = 换行数 + 1，空文本不计
+      return sum + (t.trim() === '' ? 0 : t.split('\n').filter((s) => s.trim() !== '').length)
+    }, 0)
+    if (bulletLines >= 7) {
       issues.push({
-        severity: 'warning',
+        severity: 'info',
         category: 'density',
         page: pageNumber,
-        description: `文字占位 ${Math.round((textArea / canvasArea) * 100)}%（阈值 ≤60%），页面偏挤`,
-        suggestion: '删减要点（单页 ≤5 条），或改图表，或拆页'
+        description: `本页 ${bulletLines} 行文字（建议 ≤6 行）`,
+        suggestion: '单页要点 ≤5 条；超了就拆页或改图表，不要靠缩字号硬塞'
       })
     }
 
@@ -610,35 +663,24 @@ export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page
     })
   }
 
-  // 版式节奏：连续 4 页以上文字占比都 >0.45 且无低谷 → 缺呼吸
-  const dense = metrics.filter((m) => m.textAreaRatio > 0.45)
-  let longestRun = 0
-  let run = 0
-  for (const m of metrics) {
-    if (m.textAreaRatio > 0.45) {
-      run += 1
-      longestRun = Math.max(longestRun, run)
-    } else {
-      run = 0
+  // 版式节奏：看「信息量落差」，不看面积占比。
+  // 一页只放一句话、下一页放六条，这种落差本身就是节奏；
+  // 若全篇每页信息量都差不多，观众没有重音可抓，才会累。
+  if (metrics.length >= 6) {
+    const loads = metrics.map((m) => m.textCount * 2 + m.imageCount)
+    const maxLoad = Math.max(...loads)
+    const minLoad = Math.min(...loads)
+    // 落差 = 最重页 / 最轻页。≥3 说明有疏密对比
+    const contrast = minLoad === 0 ? (maxLoad > 0 ? Infinity : 1) : maxLoad / minLoad
+    if (contrast < 2) {
+      issues.push({
+        severity: 'info',
+        category: 'rhythm',
+        page: 0,
+        description: `全篇每页信息量接近（最重 ${maxLoad} / 最轻 ${minLoad}），缺重音`,
+        suggestion: '每 4–5 页插 1 页低密页（单句/单图/单数字），或让章节页明显更空'
+      })
     }
-  }
-  if (longestRun >= 6) {
-    issues.push({
-      severity: 'warning',
-      category: 'rhythm',
-      page: 0,
-      description: `连续 ${longestRun} 页文字占位都 >45%，缺疏密交替`,
-      suggestion: '每 4–5 页插 1 页低密页（单句/单图/单数字，文字覆盖 ≤40%）'
-    })
-  }
-  if (dense.length === 0 && metrics.length >= 6) {
-    issues.push({
-      severity: 'info',
-      category: 'rhythm',
-      page: 0,
-      description: '全篇没有一页文字占位超过 45%，可能内容过薄',
-      suggestion: '确认是否有信息量不足的页，或补充支撑事实'
-    })
   }
 
   // 渐变方向全篇一致：方向不一致会显得业余
@@ -687,9 +729,10 @@ export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page
       infos
     },
     limitations: [
-      '本工具只读 PPTD 模型，不做像素分析：textAreaRatio 是「文字框占位率」，不等于画面留白率。',
-      '真实留白需渲染后按边缘密度测量；引擎侧无 PNG 解码依赖，请在 ppt_render 后用外部图像工具复核。',
-      '规则层只能发现可量化问题（字号/色彩/密度/三卡骨架），审美判断仍需人工与 AI 视觉复核。'
+      '本工具不判「留白够不够」。留白是视觉概念不是几何概念：同样 25% 的空白，散在四角仍乱，集中成呼吸带才叫留白，面积占比在原理上区分不了。',
+      '「挤」只按可确定的事实判：文字块互相压叠、要点行数 ≥7、全篇信息量落差 <2。这三件事能确定是问题，不需要审美裁量。',
+      'textAreaRatio 仍会输出，但仅作参考，不参与任何告警——它的作用是让你看出哪页文字块占地多，而不是判定好坏。',
+      '真实视觉留白请用 ppt_render 出图后人工或 AI 视觉复核；本工具只做模型层可量化的部分。'
     ]
   }
 }

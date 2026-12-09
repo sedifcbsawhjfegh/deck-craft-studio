@@ -1,4 +1,4 @@
-﻿# DeckCraft Studio · 精演工坊
+# DeckCraft Studio · 精演工坊
 
 **独立的设计与演示工作台**，不是只生成 PPT 的脚本集合。模型负责内容、设计与连续场景；你在 DSH 右侧栏里看同一份 PPTD 工程，直接改字、调页、换图、回滚，再导出可编辑的 PPTX / PDF。
 

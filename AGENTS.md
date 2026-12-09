@@ -1,4 +1,4 @@
-﻿# AGENTS.md — DeckCraft Studio 维护契约
+# AGENTS.md — DeckCraft Studio 维护契约
 
 适用范围：本仓库全部目录。这是接手开发的第一入口；对外说明见 [README.md](README.md)。
 最后更新：2026-12-06

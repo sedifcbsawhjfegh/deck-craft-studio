@@ -52,13 +52,49 @@ describe('visual-balance', () => {
     expect(r.issues.some((i) => i.category === 'ai-cliche')).toBe(false)
   })
 
-  it('文字占位 >60% 报 density 警告', () => {
+  it('文字块互相压叠报 density 警告', () => {
     const pages = pageMap({
-      'pages/01.page': { elements: [text('a', 20, [0, 0, 900, 500])] } as Page
+      'pages/01.page': {
+        elements: [
+          { elementId: 'a', elementType: 'text', bounds: [100, 100, 300, 100], content: { text: 'A', fontSize: 20 } },
+          { elementId: 'b', elementType: 'text', bounds: [200, 150, 300, 100], content: { text: 'B', fontSize: 20 } }
+        ]
+      } as unknown as Page
     })
     const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
-    expect(r.issues.some((i) => i.category === 'density')).toBe(true)
+    expect(r.issues.some((i) => i.category === 'density' && i.description.includes('压叠'))).toBe(true)
+  })
+
+  it('文字块分开就不报 density（面积占比不再参与判定）', () => {
+    // 两块合起来占画布 60%+，但彼此分开 —— 旧规则会误报，新规则不报
+    const pages = pageMap({
+      'pages/01.page': {
+        elements: [
+          { elementId: 'a', elementType: 'text', bounds: [0, 0, 480, 400], content: { text: 'A', fontSize: 20 } },
+          { elementId: 'b', elementType: 'text', bounds: [500, 0, 460, 400], content: { text: 'B', fontSize: 20 } }
+        ]
+      } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
     expect(r.pages[0].textAreaRatio).toBeGreaterThan(0.6)
+    expect(r.issues.some((i) => i.category === 'density' && i.description.includes('压叠'))).toBe(false)
+  })
+
+  it('单页 ≥7 行文字报 density 提示', () => {
+    const many = Array.from({ length: 8 }, (_, i) => `第 ${i + 1} 条`).join('\n')
+    const pages = pageMap({
+      'pages/01.page': {
+        elements: [{ elementId: 'a', elementType: 'text', bounds: [0, 0, 400, 400], content: { text: many, fontSize: 16 } }]
+      } as unknown as Page
+    })
+    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
+    expect(r.issues.some((i) => i.category === 'density' && i.description.includes('行文字'))).toBe(true)
+  })
+
+  it('limitations 明确说明不判留白', () => {
+    const pages = pageMap({ 'pages/01.page': { elements: [text('a', 20)] } as unknown as Page })
+    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
+    expect(r.limitations.join(' ')).toContain('不判「留白够不够」')
   })
 
   it('字体族 >3 报 font-family 警告', () => {
@@ -122,25 +158,34 @@ describe('visual-balance', () => {
     expect(r.pages[0].textAreaRatio).toBeLessThan(0.3)
   })
 
-  it('连续 6 页高密度报 rhythm 警告', () => {
+  it('全篇信息量无落差报 rhythm 提示', () => {
+    // 6 页每页都是 1 个文字 + 0 图，信息量完全一致
     const paths = Array.from({ length: 6 }, (_, i) => `pages/0${i + 1}.page`)
     const entries: Record<string, Page> = {}
     for (const p of paths) {
-      entries[p] = { elements: [text('a', 20, [0, 0, 700, 400])] } as Page
+      entries[p] = { elements: [text('a', 20)] } as unknown as Page
     }
     const r = analyzeVisualBalance(deck(paths), pageMap(entries))
     expect(r.issues.some((i) => i.category === 'rhythm')).toBe(true)
   })
 
+  it('有疏密落差就不报 rhythm', () => {
+    // 5 页单文字 + 1 页 6 个元素 → 落差明显
+    const paths = Array.from({ length: 6 }, (_, i) => `pages/0${i + 1}.page`)
+    const entries: Record<string, Page> = {}
+    paths.forEach((p, idx) => {
+      entries[p] =
+        idx === 0
+          ? ({ elements: Array.from({ length: 8 }, (_, k) => text(`t${k}`, 20)) } as unknown as Page)
+          : ({ elements: [text('a', 20)] } as unknown as Page)
+    })
+    const r = analyzeVisualBalance(deck(paths), pageMap(entries))
+    expect(r.issues.some((i) => i.category === 'rhythm')).toBe(false)
+  })
+
   it('缺页报 blocker', () => {
     const r = analyzeVisualBalance(deck(['pages/09.page']), pageMap({}))
     expect(r.summary.blockers).toBe(1)
-  })
-
-  it('limitations 明确说明不做像素分析', () => {
-    const pages = pageMap({ 'pages/01.page': { elements: [text('a', 20)] } as unknown as Page })
-    const r = analyzeVisualBalance(deck(['pages/01.page']), pages)
-    expect(r.limitations.join(' ')).toContain('不做像素分析')
   })
 
   it('文字与背景对比度 <3 报 background 警告', () => {
