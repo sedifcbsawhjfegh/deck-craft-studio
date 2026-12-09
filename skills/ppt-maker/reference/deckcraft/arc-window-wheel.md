@@ -2,7 +2,7 @@
 
 同一张图在页间被"转动"着看：轮盘扇叶用 `useBgFill` 透出**页面背景层**，内洞保留压暗的**顶层图**，两层取景不同 → 扇叶读成一块折射镜而不是贴片。相邻页共用 `elementId` + `morph` 过渡 → 页间是几何插值，不是淡入淡出。
 
-机器可读资产：[`arc-window-wheel.json`](arc-window-wheel.json)（路径、预设、层栈、参数、失败模式、能力边界）。与 [`radial-chapter-wheel.md`](radial-chapter-wheel.md)（章节导航环，`ppt_wheel_recipe`）是两回事：那个是图片扇段 + 中心 hub 的导航件，这个是纯形状折射窗。
+机器可读资产：[`arc-window-wheel.json`](arc-window-wheel.json)（路径、预设、层栈、参数、失败模式、能力边界）。代码级配方：`ppt_arc_window_recipe` 工具（`src/core/deckcraft/arc-window-recipe.ts`）——给图、预设、旋转，直接产出 `background` / `elements` / `ops` 与文本环带安全校验。与 [`radial-chapter-wheel.md`](radial-chapter-wheel.md)（章节导航环，`ppt_wheel_recipe`）是两回事：那个是图片扇段 + 中心 hub 的导航件，这个是纯形状折射窗。
 
 ## 1. 解决的问题
 

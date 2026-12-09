@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 宿主 bundle 行为守卫：lib/index.js 是 tsup 产物、随包提交（`dsh plugin add` 只安装不构建）。
  * 直接装配随包的 lib/index.js（而不是 src），走一遍「技能展开 → ppt_create → 路由读工程 →
  * ppt_edit → 路由撤销」，任何一条 CoreSurface 接线缺失或改空，都会在这里变红。
@@ -93,7 +93,7 @@ describe('lib/index.js 随包宿主 bundle 的接线行为', () => {
       effect: (fn: () => void) => fn(),
     })
     for (const fn of handlers.get('tools/result') ?? []) fn({ name: 'skill', arguments: { name: 'deck-craft-studio' } }, { isError: false })
-    expect(tools.size).toBe(16)
+    expect(tools.size).toBe(17)
     await vi.waitFor(() => expect(routeHandler).toBeTypeOf('function'))
 
     const exec = { agent: { session: { id: 's-bundle' } } }

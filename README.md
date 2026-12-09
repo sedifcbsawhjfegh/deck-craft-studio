@@ -51,7 +51,7 @@ DSH Desktop 的 `desktop` profile 由 Electron 独占，请在 **Plugins → Add
 | `ppt_import` / `ppt_patch` | 全量逆向 / 不破坏未建模部件的外科手术轻改 |
 | `ppt_open` | 在右侧栏工作台打开工程 |
 
-新增四个只读工具：第 13 个 `deck_motion_audit`（连续动效审计）、第 14 个 `deck_font_contract`（字体契约预检）、第 15 个 `ppt_wheel_recipe`（章节导航环配方）、第 16 个 `deck_visual_balance`（视觉平衡检查：字号阶梯/色系聚类/文字占位/三卡同构/版式节奏）。PPTD 完整格式见 [docs/pptd-spec.md](docs/pptd-spec.md)。
+新增五个只读工具：第 13 个 `deck_motion_audit`（连续动效审计）、第 14 个 `deck_font_contract`（字体契约预检）、第 15 个 `ppt_wheel_recipe`（章节导航环配方）、第 16 个 `deck_visual_balance`（视觉平衡检查：字号阶梯/色系聚类/文字占位/三卡同构/版式节奏）、第 17 个 `ppt_arc_window_recipe`（弧形亮窗折射窗轮盘配方：背景出血 + 压暗 + useBgFill 4 扇叶 + 5 档预设 + 文本安全区）。PPTD 完整格式见 [docs/pptd-spec.md](docs/pptd-spec.md)。
 
 ## 开发与维护
 

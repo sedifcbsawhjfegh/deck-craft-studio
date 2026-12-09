@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { strFromU8, unzipSync } from 'fflate'
 import { createOfficeKitEngine } from '../src/core/engine/officekit.js'
+import { buildArcWindowRecipe } from '../src/core/deckcraft/arc-window-recipe.js'
 import type { BuildContext } from '../src/core/engine/types.js'
 import type { Page, Presentation } from '../src/core/pptd/schema.js'
 
@@ -390,5 +391,23 @@ describe('页面背景图出血 + useBgFill（SS40 轮盘机制）', () => {
     expect(xml).toMatch(/<a:ln[^>]*>/)
     expect(xml).toContain('<a:outerShdw blurRad="546100"')
     expect(warnings.some((w) => w.includes('未知填充类型'))).toBe(false)
+  })
+
+  it('弧形亮窗配方产物可直接构建：背景出血 + 顶层图 + 压暗 + 4 扇叶 useBgFill + 旋转', async () => {
+    const recipe = buildArcWindowRecipe({
+      image: 'media/bg.png',
+      preset: 'standard',
+      rotation: 135,
+      texts: [{ id: 'title', bounds: [72, 96, 380, 380] }]
+    })
+    const page = { background: recipe.background, elements: recipe.elements } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(warnings).toEqual([])
+    expect(xml).toMatch(/<a:fillRect l="0" t="-9000" r="0" b="-9000"\s*\/>/)
+    expect(xml).toContain('useBgFill="1"')
+    expect((xml.match(/<a:moveTo>/g) ?? []).length).toBe(4)
+    expect(xml).toMatch(/<a:xfrm[^>]*rot="8100000"/)
+    expect(xml).toContain('<a:outerShdw blurRad="546100"')
+    expect(recipe.textZones).toEqual([{ id: 'title', safe: true, region: 'outside' }])
   })
 })
