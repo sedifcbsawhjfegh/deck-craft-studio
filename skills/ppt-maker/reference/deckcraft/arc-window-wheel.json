@@ -31,7 +31,9 @@
       "4 片环形扇叶，r_inner = 0.25 × 宽，r_outer = 0.5 × 宽；十字缺口约 3.4° 宽，缺口中心约在 0°/90°/180°/270°（整体偏约 1.3°）。",
       "只用 M / L / C / Z，引擎 svgPathToCustomGeometry 支持；不含 A（弧）指令。",
       "viewBox 必须逐字写成 [1000, 998.9333]，它决定 <a:path w= h=> 的取值。",
-      "4 重对称 ⇒ rot mod 90 相同时外观完全一致，页间 Morph 读成「持续转 90°」。"
+      "4 重对称 ⇒ rot mod 90 相同时外观完全一致，页间 Morph 读成「持续转 90°」。",
+      "通用规律：对称周期 = 360 / N。换片数后 rot 步长按 360/N 走（N=3 → 120°、N=5 → 72°、N=6 → 60°、N=8 → 45°），已实测（见 verifiedVariants「自绘几何」）。",
+      "本路径是 SS40 模板原样几何（含缺口边缘的小倒角）。要换片数 / 内外径比 / 缺口角，用自绘生成器（见 verifiedVariants「自绘几何」的 generator），不要手改这条路径。"
     ]
   },
   "presets": {
@@ -50,7 +52,7 @@
     { "step": 5, "role": "文字", "spec": "elementType: 'text', bounds 在洞内或轮盘外", "why": "白字落进环带会不可读" }
   ],
   "params": {
-    "rotation": { "unit": "度", "rule": "rot mod 90 决定外观；相邻页让 rot 差 90 的倍数 = 读成持续旋转；差 15-30° = 读成姿态变化", "standardPages": [135, 225, 308.9, 310, 41.2, 45.9, 131.8, 225.1, 43.8, 136.6] },
+    "rotation": { "unit": "度", "rule": "对称周期 = 360 / N（N = 扇叶片数）。相邻页让 rot 差 360/N 的整数倍 = 读成持续旋转且落回同一姿态；差 15-30° = 读成姿态变化。本路径 N=4 → 周期 90°，故模板 19 页 rot mod 90 都 ≈ 45°，整册读成一个一直在转的轮盘。", "measured": "N=3/5/6/8 的 rot=0 与 rot=360/N 两页，环带均值差 ≤ 0.1（0-255 灰度），证实对称周期规律（deckcraft-wheel-own，2026-12-09）", "standardPages": [135, 225, 308.9, 310, 41.2, 45.9, 131.8, 225.1, 43.8, 136.6] },
     "backgroundFillRect": { "spec": "[left, top, right, bottom]，小数比例，负值 = 向外出血，每项绝对值 < 1", "scope": "仅 Page.background / MasterSpec.background；形状图片填充写它会告警并忽略" },
     "shadow": { "color": "#000000AB", "blur": 43, "offset": [0, 0], "mapsTo": "blurRad=546100 EMU，alpha=67000，与模板逐值一致" },
     "textSafeRule": { "spec": "文本栏任一点须满足 r < innerR - 4 或 r > outerR + 4（r = 到轮盘中心的距离）", "why": "环带（innerR..outerR）是亮扇叶，白字落进去不可读" },
@@ -129,6 +131,40 @@
         "powerpointCom": "17 页 PNG 1280×720 + CreateVideo 103.22s / 1280×720 / 30.3fps；过渡中段帧里轮盘处于中间几何位置（真插值，非淡入淡出）",
         "visualBalance": "阻断 0；唯一警告是 P13 伪立体 5 层字形的有意压叠"
       }
+    },
+    {
+      "name": "自绘几何（换片数 / 内外径比 / 缺口角，机制不变）",
+      "sample": "deckcraft-wheel-own（12 页，2026-12-09）",
+      "idea": "把轮盘从「复刻模板路径」推进到「自己画」：路径由生成器按参数算出，层栈（背景出血 → 顶层图 → 压暗 → useBgFill → rot → Morph）一字不改。证明机制与几何解耦。",
+      "generator": {
+        "module": "D:/Projects/_wheelgen.cjs",
+        "api": "ringBladePath({ N, innerRatio, outerRatio, gapDeg, phaseDeg, size, aspect }) → { viewBox, path, center, outerR, innerR, blades, symmetryDeg, params }",
+        "semantics": "N=扇叶片数；innerRatio/outerRatio 为内/外半径 ÷ viewBox 宽（模板 4 片版 = 0.25 / 0.5）；gapDeg=相邻扇叶缺口角；phaseDeg=整体偏角；size=viewBox 宽，aspect=高/宽",
+        "constraints": [
+          "只用 M / L / C / Z；圆弧按 ≤90° 分段转三次贝塞尔，k = (4/3)·tan(θ/4)",
+          "外圆取 outerRatio=0.5 时路径 bbox 正好等于 viewBox（与模板一致），形状 xfrm 才能铺满 bounds",
+          "N 为整数 ≥2；gapDeg 必须 < 360/N；innerRatio 必须 < outerRatio"
+        ],
+        "validatedAgainstTemplate": "N=4 / inner 0.25 / outer 0.5 / gap 3.4° / phase 1.3° 与模板路径比对：内半径差 0.234、外半径差 -0.197（viewBox 1000 单位，<0.03%）、平均扇叶跨度差 0.029°；模板缺口边缘带倒角，自绘为干净径向边"
+      },
+      "variants": [
+        { "page": "02", "N": 4, "innerRatio": 0.25, "gapDeg": 3.4, "note": "模板几何对照（未改动）" },
+        { "page": "03", "N": 4, "innerRatio": 0.25, "gapDeg": 3.4, "note": "自绘同参数，与 02 视觉一致" },
+        { "page": "04-05", "N": 3, "innerRatio": 0.3, "gapDeg": 4, "rot": [0, 120], "note": "对称周期 120°" },
+        { "page": "06-07", "N": 5, "innerRatio": 0.25, "gapDeg": 3, "rot": [0, 72], "note": "对称周期 72°" },
+        { "page": "08-09", "N": 6, "innerRatio": 0.35, "gapDeg": 5, "rot": [0, 60], "note": "宽环，对称周期 60°" },
+        { "page": "10-11", "N": 8, "innerRatio": 0.2, "gapDeg": 2.5, "rot": [0, 45], "note": "细环，对称周期 45°" },
+        { "page": "12", "N": 4, "innerRatio": 0.38, "gapDeg": 5, "note": "内洞更大，亮窗更靠外" }
+      ],
+      "verification": {
+        "pptCheck": "通过（195 条 warning，0 blocker）",
+        "motionAudit": "通过；共享元素对 11，Morph byObject 12，警告 0",
+        "powerpointCom": "12 页 PNG 1280×720 + CreateVideo 72.9s / 1280×720 / 30.3fps；同路径旋转对（N=3/5/6/8）的过渡中段帧显示轮盘处于中间几何位置",
+        "brightWindowRatio": "12 页环带均值 / 内洞均值 = 1.99–2.47，环带 / 轮盘外 = 1.84–2.37（0-255 灰度），机制对全部自绘几何成立",
+        "symmetryProof": "同参数两页（rot=0 与 rot=360/N）环带均值差 ≤ 0.1：N=3 65.4/65.5、N=5 67.1/67.2、N=6 61.4/61.4、N=8 72.6/72.7",
+        "templateVsOwn": "模板 67.8 / 102.0（环带均值 / p75）vs 自绘同参数 68.6 / 104.1，差异来自模板缺口倒角"
+      },
+      "caveat": "不同几何的相邻页之间，Morph 只能交叉淡入（路径顶点数不同）；同几何相邻页才是真旋转插值。所以「一个变体占连续两页」是让旋转读出来的前提。"
     }
   ]
 }
