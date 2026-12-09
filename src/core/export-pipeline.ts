@@ -394,8 +394,21 @@ export async function checkProject(cwd: string, dir: string, options: CheckOptio
   // 真实字形量测：工程用到的字体注册进 fontkit 量测器，溢出判定按真实
   // 字形宽度；建不起来（无字体可解析等）回退启发式量测，质检不因此失败。
   const measurer = await buildDeckMeasurer(pipeline.deck, pipeline.pages, { projectDir: pipeline.dir })
+  // 收集显式声明 allowOverflow 的元素名：轮盘/出血图这类刻意伸出画布的形状
+  // 不该被 out-of-canvas 一刀切阻断。
+  const overflowAllowed = new Set<string>()
+  for (const page of pipeline.pages.values()) {
+    const elements = (page as { elements?: Array<Record<string, unknown>> }).elements
+    if (!Array.isArray(elements)) continue
+    for (const element of elements) {
+      if (element && element.allowOverflow === true && typeof element.elementId === 'string') {
+        overflowAllowed.add(element.elementId)
+      }
+    }
+  }
   const review = reviewDeck(pres, {
     pages: options.pages,
+    ...(overflowAllowed.size > 0 ? { overflowAllowed } : {}),
     ...(measurer ? { measureText: measurer.measureText } : {})
   })
 

@@ -102,6 +102,12 @@ export interface ReviewOptions {
   /** Report soft-wrap findings (opt-in; body text wraps are normally fine). */
   reportSoftWraps?: boolean
   /**
+   * 允许伸出画布的元素名（PPTD `allowOverflow: true` 的元素）。
+   * 轮盘、出血图、超大装饰需要形状伸出画布；声明过的降为 warning，
+   * 未声明的仍然是 blocker——避免把真正的越界错误一起放过。
+   */
+  overflowAllowed?: ReadonlySet<string>
+  /**
    * 真实字形量测器（buildFontkitMeasurer 产物）。给了它，文字溢出判定用
    * 真实字体字形宽度；缺省退回启发式量测（reviewDeck 纯函数定位不变）。
    */
@@ -113,6 +119,7 @@ export function reviewDeck(pres: PresentationData, options: ReviewOptions = {}):
   const slides = getSlides(pres)
   const pageFilter = options.pages ? new Set(options.pages) : null
   const threshold = options.contrastThreshold ?? CONTRAST_THRESHOLD
+  const overflowAllowed = options.overflowAllowed ?? new Set<string>()
 
   // Structural sanity (whole-deck, not per-page).
   for (const v of validatePresentation(pres)) {
@@ -153,13 +160,18 @@ export function reviewDeck(pres: PresentationData, options: ReviewOptions = {}):
     if (pageFilter && !pageFilter.has(page)) return
 
     for (const shape of findShapesOutsideCanvas(slide, pres)) {
+      // 溢出可以是合法设计手法：轮盘/出血图/超大装饰需要形状伸出画布。
+      // 这类元素由作者显式声明 allowOverflow（PPTD 字段，引擎不写出到 OOXML），
+      // 质检降为 info 级提示而不是阻断——但仍会列出，避免掩盖真正的越界错误。
+      const name = getShapeName(shape)
+      const allowed = overflowAllowed.has(name)
       issues.push({
         page,
-        severity: 'blocker',
+        severity: allowed ? 'warning' : 'blocker',
         category: 'out-of-canvas',
-        elementId: getShapeName(shape),
-        description: '形状超出画布边界',
-        suggestion: '把元素移回画布内或调整 bounds'
+        elementId: name,
+        description: allowed ? '形状超出画布边界（已声明 allowOverflow，按设计允许）' : '形状超出画布边界',
+        suggestion: allowed ? '如非刻意伸出，请调整 bounds' : '把元素移回画布内或调整 bounds'
       })
     }
 

@@ -2170,6 +2170,18 @@ async function applyBackground(
     return
   }
   const fill = background as Record<string, unknown>
+  if (fill.type === 'image') {
+    // 页面背景图：<p:bg><p:bgPr><a:blipFill>。
+    // 这是 useBgFill（slideBackground 填充）能取到图的前提——
+    // 形状用 useBgFill 时取的是「页面背景」，背景是纯色就只能取到色。
+    try {
+      const bytes = await preloadImageBytes(fill.src, ctx, where)
+      setSlideBackgroundImage(slide, bytes)
+    } catch (err) {
+      ctx.warnings.push(`${where}：image 背景读取失败：${(err as Error).message}`)
+    }
+    return
+  }
   if (fill.type === 'solid') {
     const color = resolver.color(fill.color)
     if (color) setSlideBackground(slide, color)
