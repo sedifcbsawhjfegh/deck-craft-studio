@@ -512,7 +512,10 @@ function applyOp(model: ProjectModel, raw: OpRecord, index: number): string {
       const at = typeof raw.index === 'number' ? Math.max(0, Math.min(raw.index, model.deck.pages.length)) : model.deck.pages.indexOf(key as string) + 1
       model.pages.set(newKey, copy)
       model.deck.pages.splice(at, 0, newKey)
-      return `page_duplicate ${key}→${newKey}`
+      // 落位必须可见：未显式给 index 时插在源页下一位（不是末尾），
+      // 复制中间页会改变后续页序——实测报告踩过「复制完页序静默错乱」。
+      const where = typeof raw.index === 'number' ? `显式 index=${raw.index}` : '默认插在源页下一位'
+      return `page_duplicate ${key}→${newKey}（${where}，现列第 ${at + 1} 位，共 ${model.deck.pages.length} 页）`
     }
     case 'add_element': {
       const key = pageKeyOf(raw.page)

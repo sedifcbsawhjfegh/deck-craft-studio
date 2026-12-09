@@ -12,6 +12,10 @@ describe('版本历史 · 编辑说明', () => {
     expect(opLabel('update_page pages/01.page')).toBe('修改页面 · 第 1 页')
     expect(opLabel('move_page pages/01.page 0→2')).toBe('调整页序 · 第 1 页：1 → 3')
     expect(opLabel('page_duplicate pages/01.page→pages/02.page')).toBe('复制页面 · 第 1 页 → 第 2 页')
+    // 新回执带落位注释：标签保留注释（历史抽屉可见「插在哪」），页面部分照常解析
+    expect(opLabel('page_duplicate pages/02.page→pages/14.page（默认插在源页下一位，现列第 3 位，共 20 页）')).toBe(
+      '复制页面 · 第 2 页 → 第 14 页（默认插在源页下一位，现列第 3 位，共 20 页）'
+    )
     expect(opLabel('update_svg_source pages/03.page→media/svg/03-visual.svg')).toBe(
       '更新 SVG 源 · 第 3 页 · media/svg/03-visual.svg'
     )

@@ -99,6 +99,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 先定一套贯穿全篇的视觉系统，再逐页落地（见第三节）。然后：
 
 - `ppt_edit` 用 `add_page` / `add_element` / `update_element` / `update_page` 批量建页。页面参数写文件相对路径，如 `page: "pages/01.page"`。
+- `page_duplicate` 的副本默认插在**源页下一位**（不是末尾）；复制中间页会把后续页往后挤，页序在 `appliedOps` 里有回执（`现列第 N 位`），复制完用 `ppt_render` 核对页序。要放末尾带 `index`（0 起）。
 - 选了 `executable` 主题时，`deck.theme` 里已有 colors / textStyles / tableStyles，页内用 `$key` 引用（如 `style: "$title"`、`color: "$primary"`），全篇改色只需改主题表。
 - 共享装饰（品牌色条、页脚、角标）写进 `deck.masters` 母版与版式（规格 §3.4），页用 `layoutRef` 挂接，不要每页复制一遍。
 

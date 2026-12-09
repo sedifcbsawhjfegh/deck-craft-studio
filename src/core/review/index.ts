@@ -94,6 +94,19 @@ function describeTextAudit(issue: ReportedTextAudit): string {
   return `文字${axis}溢出 ${issue.overflowPx.toFixed(1)}px`
 }
 
+/**
+ * 建议要给到能直接动手的数字：溢出多少就建议加高/加宽多少（+2px 余量）。
+ * 实测报告的痛点是「文本框高度全靠手算」——量测手里明明有 overflowPx，
+ * 却只给「加大文本框」这种话，修一轮要逐个试。
+ */
+function suggestTextAudit(issue: ReportedTextAudit): string {
+  if (issue.kind === 'soft-wrap') return '缩短段落文字，或加宽文本框到能放下整行'
+  const px = Math.ceil(issue.overflowPx) + 2
+  return issue.kind === 'overflow-y'
+    ? `加高文本框约 ${px}px，或缩短文字/调小字号`
+    : `加宽文本框约 ${px}px，或缩短文字/调小字号`
+}
+
 export interface ReviewOptions {
   /** Only review these 1-based page numbers; default all. */
   pages?: number[]
@@ -151,7 +164,7 @@ export function reviewDeck(pres: PresentationData, options: ReviewOptions = {}):
       category: textAuditCategory(issue),
       ...(issue.shapeName !== null ? { elementId: issue.shapeName } : {}),
       description: describeTextAudit(issue),
-      suggestion: '缩短文字、加大文本框，或调小字号'
+      suggestion: suggestTextAudit(issue)
     })
   }
 

@@ -14,6 +14,34 @@ import { computeProjectFingerprint } from '../core/release/fingerprint.js'
 import { writeQaReport } from '../core/project/store.js'
 import { sessionIdOf, renderSummary, resultSchema, resolveSessionCwd, toolError, type PluginToolCtx } from './shared.js'
 
+/**
+ * ppt_check 的结果摘要（纯函数，供 render 与单测共用）。
+ * 实测痛点：只回计数时，修什么要自己去 manifest.json 的 qaReport 挖——
+ * 这里直接把阻断与 warning 明细带出来（各留前若干条，超出提示看 manifest）。
+ */
+export function formatCheckSummary(result: Record<string, unknown>): string {
+  type Issue = { page?: number; severity?: string; category?: string; elementId?: string; description?: string; suggestion?: string }
+  const issues = ((result.issues as Issue[] | undefined) ?? [])
+  const blockers = issues.filter((i) => i.severity === 'blocker').length
+  const ai = result.ai as { performed?: boolean } | undefined
+  const aiNote = ai === undefined ? '' : ai.performed === true ? '，AI 已审' : '，AI 降级'
+  const pages = (result as { pages?: number[] | null }).pages
+  const coverage = Array.isArray(pages) ? `，仅检第 ${pages.join('、')} 页` : '，全页覆盖'
+  const head = `质检：${result.pass === true ? '通过' : `${blockers} 个阻断`}（共 ${issues.length} 条${aiNote}${coverage}）`
+  const line = (i: Issue) => {
+    const where = i.page && i.page > 0 ? `P${i.page}` : '全篇'
+    const who = i.elementId ? ` ${i.elementId}` : ''
+    const what = i.description ?? ''
+    const how = i.suggestion ? ` → ${i.suggestion}` : ''
+    return `- [${where}] ${i.severity ?? '?'}${who}：${what}${how}`
+  }
+  const blockLines = issues.filter((i) => i.severity === 'blocker').slice(0, 30).map(line)
+  const warnLines = issues.filter((i) => i.severity !== 'blocker').slice(0, 15).map(line)
+  const rest = issues.length - blockLines.length - warnLines.length
+  const tail = rest > 0 ? `\n…另有 ${rest} 条见工程 manifest.json 的 qaReport.issues` : ''
+  return [head, ...blockLines, ...warnLines].join('\n') + tail
+}
+
 export function registerCheckTool(ctx: PluginToolCtx): (() => void) | undefined {
   const off = ctx.tools.register({
     name: 'ppt_check',
@@ -56,15 +84,7 @@ export function registerCheckTool(ctx: PluginToolCtx): (() => void) | undefined 
         ai: { type: 'object', additionalProperties: true },
         pages: { type: 'array', items: { type: 'integer' }, description: '本次只检查了这些页（1 起）；缺省表示全页' }
       }),
-      render: renderSummary((r) => {
-        const issues = (r.issues as Array<{ severity?: string }> | undefined) ?? []
-        const blockers = issues.filter((i) => i.severity === 'blocker').length
-        const ai = r.ai as { performed?: boolean } | undefined
-        const aiNote = ai === undefined ? '' : ai.performed === true ? '，AI 已审' : '，AI 降级'
-        const pages = (r as { pages?: number[] | null }).pages
-        const coverage = Array.isArray(pages) ? `，仅检第 ${pages.join('、')} 页` : '，全页覆盖'
-        return `质检：${r.pass === true ? '通过' : `${blockers} 个阻断`}（共 ${issues.length} 条${aiNote}${coverage}）`
-      })
+      render: renderSummary((r) => formatCheckSummary(r as Record<string, unknown>))
     },
     execute: async (args, exec) => {
       try {

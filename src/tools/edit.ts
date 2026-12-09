@@ -19,6 +19,7 @@ export function registerEditTool(ctx: PluginToolCtx): (() => void) | undefined {
       '对 PPTD 工程应用一组编辑 op（原子批量：任一 op 失败整批不落盘）。' +
       'op 词表：add_page / remove_page / move_page / update_page / page_duplicate / add_element / update_element / remove_element / update_svg_source' +
       '（别名 page_add=add_page、page_delete=remove_page）。' +
+      'page_duplicate 默认把副本插在**源页下一位**（不是末尾），复制中间页会改变后续页序；要放末尾请带 index（0 起）。' +
       '必须带 baseRevision 做乐观锁：与 manifest.revision 不一致返回 409 RevisionMismatch。' +
       '返回 { ok, revision, appliedOps, warnings }。',
     parameters: {
