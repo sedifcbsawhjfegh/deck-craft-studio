@@ -541,6 +541,8 @@ export interface ElementBase {
   rotation?: number
   opacity?: number
   flip?: [boolean, boolean]
+  /** Soft-edge feather radius in px (spec §5.4). Multi-layer gradients use it to hide banding. */
+  softEdge?: number
   /** Group path, outermost first (spec §6.0). */
   group?: string[]
   // reverse dialect provenance (§6.1)

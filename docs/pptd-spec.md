@@ -629,6 +629,15 @@ interface Shadow {
   offset?: [number, number];    // 默认 [0, 0]
 }
 
+/**
+ * 柔边羽化半径（px，正数）。
+ * 写在元素顶层（与 shadow 同级），导出为 OOXML `<a:softEdge rad>`。
+ * 用途：多层几何渐变（光锥、扇叶）里每层都是硬边多边形，层界会留可视台阶；
+ * 给每层加与层厚同量级的柔边后边界按高斯羽化过渡，台阶消失。
+ * 只对 shape / line / image 生效（text 走富文本管线，不支持）；不写 = 不羽化。
+ */
+type SoftEdge = number;
+
 interface ColorStop {
   position: number;             // 渐变位置，[0, 1]
   color: Color;
@@ -863,6 +872,7 @@ interface Shape extends ElementBase {
   rotation?: number;            // 默认 0
   opacity?: number;             // 默认 1；[0, 1]
   flip?: [boolean, boolean];    // 默认 [false, false]
+  softEdge?: SoftEdge;          // 默认不应用；柔边羽化半径（px），见 §5.4
   fill?: Fill;                  // 默认不应用（无填充）
   border?: Border;              // 默认不应用（无边框）
   shadow?: Shadow;              // 默认不应用
@@ -900,6 +910,7 @@ interface Line extends ElementBase {
   curve?: "sharp" | "round" | "smooth";   // 默认 "round"
   arrow?: [ArrowType | null, ArrowType | null];   // [起点, 终点]；默认 [null, null]
   border?: Border;              // 默认 {style: "solid", width: 1, color: "#000000"}
+  softEdge?: SoftEdge;          // 默认不应用；柔边羽化半径（px），见 §5.4
   shadow?: Shadow;              // 默认不应用
 }
 ```
@@ -934,6 +945,7 @@ interface Image extends ElementBase {
   rotation?: number;            // 默认 0
   opacity?: number;             // 默认 1；[0, 1]
   flip?: [boolean, boolean];    // 默认 [false, false]
+  softEdge?: SoftEdge;          // 默认不应用；柔边羽化半径（px），见 §5.4
   border?: Border;              // 默认不应用
   shadow?: Shadow;              // 默认不应用
 }

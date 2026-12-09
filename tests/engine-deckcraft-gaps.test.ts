@@ -411,3 +411,41 @@ describe('页面背景图出血 + useBgFill（SS40 轮盘机制）', () => {
     expect(recipe.textZones).toEqual([{ id: 'title', safe: true, region: 'outside' }])
   })
 })
+
+describe('softEdge 柔边羽化（多层渐变去台阶）', () => {
+  const softPage = (softEdge: unknown): Page =>
+    ({
+      elements: [
+        {
+          elementId: 'glow',
+          elementType: 'shape',
+          shapeName: 'custom',
+          viewBox: [200, 100],
+          path: 'M0,0 L200,0 L200,100 L0,100 Z',
+          bounds: [10, 10, 200, 100],
+          rotation: 0,
+          opacity: 1,
+          softEdge,
+          fill: { type: 'solid', color: '#F4F7FC' }
+        }
+      ]
+    }) as unknown as Page
+
+  it('softEdge 写成 a:softEdge rad（px→EMU）', async () => {
+    const { xml, warnings } = await slideXml(softPage(6))
+    expect(warnings).toEqual([])
+    expect(xml).toContain('<a:softEdge rad="76200"')
+  })
+
+  it('不写 softEdge 就没有 a:softEdge', async () => {
+    const { xml } = await slideXml(softPage(undefined))
+    expect(xml).not.toContain('<a:softEdge')
+  })
+
+  it('非法 softEdge（负数/NaN）不写且不炸构建', async () => {
+    const a = await slideXml(softPage(-3))
+    expect(a.xml).not.toContain('<a:softEdge')
+    const b = await slideXml(softPage(Number.NaN))
+    expect(b.xml).not.toContain('<a:softEdge')
+  })
+})

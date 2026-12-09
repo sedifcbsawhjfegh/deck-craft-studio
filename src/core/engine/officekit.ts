@@ -74,6 +74,7 @@ import {
   setShapePreset,
   setShapeRotation,
   setShapeShadow,
+  setShapeSoftEdge,
   setShapeStroke,
   setShapeStrokeArrow,
   setShapeStrokeDash,
@@ -675,6 +676,18 @@ function applyShadow(shape: SlideShapeData, shadow: Record<string, unknown> | un
   setShapeShadow(shape, { ...shadowOptionsOf(shadow, resolver), alignment: 'ctr' })
 }
 
+/**
+ * PPTD `softEdge`（px）→ OOXML `<a:softEdge rad>`。
+ *
+ * 用途：多层几何渐变（光锥、扇叶）里每一层都是硬边多边形，层与层交界会留下
+ * 可视台阶。给每层加与层厚同量级的柔边，边界按高斯羽化过渡，台阶消失。
+ * 只对形状/图片有意义；null 会清掉柔边（逆向写回时用）。
+ */
+function applySoftEdge(shape: SlideShapeData, softEdge: unknown): void {
+  if (typeof softEdge !== 'number' || !Number.isFinite(softEdge) || softEdge <= 0) return
+  setShapeSoftEdge(shape, toEmu(softEdge) as unknown as number)
+}
+
 /** PPTD Shadow → library ShadowOptions: HEX8 alpha splits into opacity, offset into distance and angle. */
 function shadowOptionsOf(shadow: Record<string, unknown>, resolver: ThemeResolver): ShadowOptions {
   const resolved = String(resolver.color(shadow.color) ?? '#000000')
@@ -966,6 +979,7 @@ function buildShape(
   applyFill(shape, element.fill as Record<string, unknown> | undefined, resolver, ctx, where)
   applyBorder(shape, element.border as Record<string, unknown> | undefined, resolver)
   applyShadow(shape, element.shadow as Record<string, unknown> | undefined, resolver)
+  applySoftEdge(shape, element.softEdge)
   applyCommonGeometry(shape, element as ElementBase, ctx, where)
   return shape
 }
@@ -1078,6 +1092,7 @@ function buildImage(
   }
   applyBorder(shape, element.border as Record<string, unknown> | undefined, resolver)
   applyShadow(shape, element.shadow as Record<string, unknown> | undefined, resolver)
+  applySoftEdge(shape, element.softEdge)
   applyCommonGeometry(shape, element as ElementBase, ctx, where)
   return shape
 }
@@ -1178,6 +1193,7 @@ function buildLine(
     if (tail && map[tail]) setShapeStrokeArrow(shape, 'tail', { type: map[tail] })
   }
   applyShadow(shape, element.shadow as Record<string, unknown> | undefined, resolver)
+  applySoftEdge(shape, element.softEdge)
   applyCommonGeometry(shape, element as ElementBase, ctx, where)
   return shape
 }
