@@ -15,6 +15,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - [reference/deckcraft/continuity-playbook.md](reference/deckcraft/continuity-playbook.md)：Morph / Shared Element Transition 分镜表与时间参数。
 - [reference/deckcraft/spatial-composition.md](reference/deckcraft/spatial-composition.md)：空间构图流程。先诊断"平"的 6 种病，再选 6 种空间策略（贯穿背景/形状取景/曲线跨层/伪立体/视差推进/异形遮罩），落到参数；附引擎能力边界与三个静默失败陷阱。**版式"平淡"时必读**。
 - [reference/deckcraft/visual-quality-playbook.md](reference/deckcraft/visual-quality-playbook.md)：视觉质量手册（12 章）。图文关系/信息层级/网格对齐/色彩/数据可视化/版式节奏/中文排版/失败模式/动效原则，每条五要素（问题·场景·时机·参数·失败表现）+ 能力边界表。**做任何页面前按需查**。
+- [reference/deckcraft/motion-effects-playbook.md](reference/deckcraft/motion-effects-playbook.md)：高级动效手册——开门/体积光锥/曲线跨层/视差推进/页内 build 五种场景动效的实测配方（参数、验收数字、失败表现），附 Morph 只插值 xfrm、withPrevious 组内绝对 delay、HEX8 静默丢弃三条引擎语义。**要页内/页间高级动效时读**。
 - [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)：章节导航环的用途/定位、几何参数、图片扇段实现、检查与降级。
 - [reference/deckcraft/arc-window-wheel.md](reference/deckcraft/arc-window-wheel.md)：弧形亮窗（4 扇叶 `useBgFill` 折射窗 + 背景出血 + 跨页旋转）。层栈、5 个尺寸预设、文字安全判据、旋转读法、10 条失败表现与能力边界；机器可读资产 [arc-window-wheel.json](reference/deckcraft/arc-window-wheel.json)。**整册共用 1–3 张图、要做页间连续感时读**。
 - [reference/deckcraft/wheel-mechanisms.md](reference/deckcraft/wheel-mechanisms.md)：轮盘两套机制内化——折射窗（useBgFill）vs 内容盘（图片扇段）的同几何换填充量化矩阵、通透感配方、主题→填充决策规则、Morph 内容取向实测。**选机制、被问"通透感"时读**。
