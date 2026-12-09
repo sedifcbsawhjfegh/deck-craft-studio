@@ -17,6 +17,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - [reference/deckcraft/visual-quality-playbook.md](reference/deckcraft/visual-quality-playbook.md)：视觉质量手册（12 章）。图文关系/信息层级/网格对齐/色彩/数据可视化/版式节奏/中文排版/失败模式/动效原则，每条五要素（问题·场景·时机·参数·失败表现）+ 能力边界表。**做任何页面前按需查**。
 - [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)：章节导航环的用途/定位、几何参数、图片扇段实现、检查与降级。
 - [reference/deckcraft/arc-window-wheel.md](reference/deckcraft/arc-window-wheel.md)：弧形亮窗（4 扇叶 `useBgFill` 折射窗 + 背景出血 + 跨页旋转）。层栈、5 个尺寸预设、文字安全判据、旋转读法、10 条失败表现与能力边界；机器可读资产 [arc-window-wheel.json](reference/deckcraft/arc-window-wheel.json)。**整册共用 1–3 张图、要做页间连续感时读**。
+- [reference/deckcraft/wheel-mechanisms.md](reference/deckcraft/wheel-mechanisms.md)：轮盘两套机制内化——折射窗（useBgFill）vs 内容盘（图片扇段）的同几何换填充量化矩阵、通透感配方、主题→填充决策规则、Morph 内容取向实测。**选机制、被问"通透感"时读**。
 - [reference/deckcraft/quality-gate.md](reference/deckcraft/quality-gate.md)：静态、PPTX 结构、实际放映三重验收。
 
 **版式硬约束**：每页一个视觉主角；禁止三列等宽圆角卡片海；主标题、正文、注释有明显层级；版式服务内容（比较用对照、流程用路径、数据用真实比例图表）；可编辑优先，不整页贴图；不堆无意义渐变、玻璃拟态、英文装饰词。

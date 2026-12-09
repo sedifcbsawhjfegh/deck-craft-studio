@@ -1,6 +1,7 @@
 {
   "name": "arc-window-wheel",
-  "version": "1.0",
+  "version": "1.1",
+  "companion": "wheel-mechanisms.md — 折射窗 vs 内容盘两套机制的对照、量化矩阵与决策规则（2026-12-09）",
   "positioning": {
     "type": "arc-window-refraction",
     "solves": "整册每页一张大图 + 文字，画面读成「换壁纸」；弧形亮窗让同一张图在页间被转动着看，页间是几何插值（Morph byObject），不是淡入淡出。",
@@ -56,7 +57,18 @@
     "backgroundFillRect": { "spec": "[left, top, right, bottom]，小数比例，负值 = 向外出血，每项绝对值 < 1", "scope": "仅 Page.background / MasterSpec.background；形状图片填充写它会告警并忽略" },
     "shadow": { "color": "#000000AB", "blur": 43, "offset": [0, 0], "mapsTo": "blurRad=546100 EMU，alpha=67000，与模板逐值一致" },
     "textSafeRule": { "spec": "文本栏任一点须满足 r < innerR - 4 或 r > outerR + 4（r = 到轮盘中心的距离）", "why": "环带（innerR..outerR）是亮扇叶，白字落进去不可读" },
-    "morph": { "spec": "相邻页共用 elementId（wheel-1 / page-pic / page-veil / page-title）+ export.transition: 'morph' + 目标页这些元素不带入场动画", "why": "否则 deck_motion_audit 报 duplicate-entrance blocker" }
+    "morph": { "spec": "相邻页共用 elementId（wheel-1 / page-pic / page-veil / page-title）+ export.transition: 'morph' + 目标页这些元素不带入场动画", "why": "否则 deck_motion_audit 报 duplicate-entrance blocker" },
+    "contentOrientation": { "atRest": "useBgFill 内容锚定形状包围盒，正立不随 rotation 转（wheel-rot-test 网格实测）", "duringMorph": "窗内内容随形状旋转（帧 frames3/f0047.png：页面线不动、窗内线倾斜），落定重新正立", "designRule": "45–90° 步进页间 Morph 最稳；不要大角度连续快转（内容拧动抢戏）", "vsNavDisc": "image+cropShape 内容盘的内容始终随盘转——语义是导航器不是窗，见 wheel-mechanisms.md" }
+  },
+  "fillOptions": {
+    "note": "同一几何（居中 460pt 环）只换填充的实测（wheel-fill-lab 32 页，PowerPoint PNG；lift=环带均值−环外均值，contS=环带std÷环外std）。完整矩阵与决策规则见 wheel-mechanisms.md",
+    "refract": { "fill": "{type:'slideBackground'} + shadow", "lift": 84.1, "contS": 2.12, "verdict": "通透感最强：亮窗+内容全保留；阴影贡献浮起不贡献亮度（无阴影 lift 85.0）" },
+    "refractWithBorder": { "fill": "{type:'slideBackground'} + 1.5pt 描边 + shadow", "lift": 84.7, "contS": 2.06, "verdict": "描边与 useBgFill 可共存，窗+轮廓同时成立" },
+    "strongRefraction": { "fill": "{type:'slideBackground'}，背景 fillRect 出血 25%", "lift": 75.9, "contS": 1.89, "verdict": "出血量=折射强度旋钮：取景差拉大、亮度略降" },
+    "contentDisc": { "fill": "image + cropShape 扇段（wheel-nav-recipe 机制）", "lift": 65.3, "contS": 2.11, "verdict": "内容最丰富，但随盘转——语义是导航器" },
+    "frosted": { "fill": "solid 白 16% / radial 渐变", "lift": "33.1 / 63.3", "contS": "0.63 / 0.68", "verdict": "提亮但把内容洗掉，只用于环带内容无关紧要时" },
+    "wireframe": { "fill": "{type:'none'} + 1.5–2pt 描边 + shadow", "lift": 8.9, "contS": 0.89, "verdict": "纯几何骨架；纯色底唯一可靠解（纯色底 useBgFill lift −4.9 机制失效）" },
+    "veilIsTheSource": { "variant": "b4 模板几何但去掉压暗层", "lift": -20.6, "verdict": "亮窗反转成暗窗——压暗层是亮窗感的主要来源，必须在轮盘下层" }
   },
   "failureModes": [
     { "symptom": "扇叶不透图，整块变黑或变白", "cause": "页面背景不是 image（solid 时 useBgFill 只取到纯色）", "fix": "background.type = 'image'" },
