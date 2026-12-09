@@ -82,6 +82,12 @@ function fillIssues(fill: unknown, path: string): Issue[] {
   if (fill.type === 'image' && !nonEmptyString(fill.src)) {
     return [blocker(ERROR_CODES.SchemaError, 'image 填充必须有 src', where)]
   }
+  if (fill.type === 'image' && fill.fillRect !== undefined) {
+    const rect = fill.fillRect
+    if (!Array.isArray(rect) || rect.length !== 4 || !rect.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1)) {
+      return [blocker(ERROR_CODES.SchemaError, 'image 填充的 fillRect 须为 4 个绝对值 < 1 的数字 [left, top, right, bottom]（仅页面背景生效）', where)]
+    }
+  }
   return []
 }
 

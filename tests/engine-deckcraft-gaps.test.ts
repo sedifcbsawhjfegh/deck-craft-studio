@@ -300,3 +300,71 @@ describe('图标包', () => {
     expect(warnings.some((w) => w.includes('不在离线图标包') && w.includes('build-icon-pack'))).toBe(true)
   })
 })
+
+describe('页面背景图出血 + useBgFill（SS40 轮盘机制）', () => {
+  const wheelPage = (background: unknown): Page =>
+    ({
+      background,
+      elements: [
+        {
+          elementId: 'blade',
+          elementType: 'shape',
+          shapeName: 'custom',
+          viewBox: [5522.696, 5516.805],
+          path: 'M4141.571,2777.452 L5522.696,2777.452 L5511.051,3023.399 Z',
+          bounds: [498.4, -331, 1161.2, 1160],
+          rotation: 135,
+          fill: { type: 'slideBackground' },
+          shadow: { color: '#000000AB', blur: 43, offset: [0, 0] }
+        }
+      ]
+    }) as unknown as Page
+
+  it('background.fillRect 写进 a:stretch/a:fillRect，负值即出血', async () => {
+    const { xml, warnings } = await slideXml(wheelPage({ type: 'image', src: 'media/bg.png', fillRect: [0, -0.09, 0, -0.09] }))
+    expect(xml).toContain('<p:bg>')
+    expect(xml).toMatch(/<a:fillRect l="0" t="-9000" r="0" b="-9000"\s*\/>/)
+    expect(warnings.some((w) => w.includes('fillRect'))).toBe(false)
+  })
+
+  it('缺 fillRect 时保持默认铺满（不写 l/t/r/b）', async () => {
+    const { xml } = await slideXml(wheelPage({ type: 'image', src: 'media/bg.png' }))
+    expect(xml).toMatch(/<a:fillRect\s*\/>/)
+  })
+
+  it('非法 fillRect 告警并退回默认铺满，不炸构建', async () => {
+    const { xml, warnings } = await slideXml(wheelPage({ type: 'image', src: 'media/bg.png', fillRect: [0, -9, 0] }))
+    expect(xml).toMatch(/<a:fillRect\s*\/>/)
+    expect(warnings.some((w) => w.includes('background.fillRect'))).toBe(true)
+  })
+
+  it('扇叶用 useBgFill 取页面背景，且 4 条子路径落进同一个 a:path', async () => {
+    const page = wheelPage({ type: 'image', src: 'media/bg.png' })
+    const blade = (page.elements as unknown as Record<string, unknown>[])[0]
+    blade.path =
+      'M4141.571,2777.452 L5522.696,2777.452 L5511.051,3023.399 Z M0,2777.452 L1381.125,2777.452 L1386.497,2890.901 Z'
+    const { xml } = await slideXml(page)
+    expect(xml).toContain('useBgFill="1"')
+    expect(xml).toMatch(/<a:path w="5522696" h="5516805">/)
+    expect((xml.match(/<a:path /g) ?? []).length).toBe(1)
+    expect((xml.match(/<a:moveTo>/g) ?? []).length).toBe(2)
+    expect(xml).toMatch(/<a:xfrm[^>]*rot="8100000"/)
+    expect(xml).toContain('<a:outerShdw blurRad="546100"')
+  })
+
+  it('形状的 image 填充写 fillRect 只告警不生效', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'p',
+          elementType: 'shape',
+          shapeName: 'rect',
+          bounds: [0, 0, 100, 100],
+          fill: { type: 'image', src: 'media/p.png', fillRect: [0, -0.09, 0, -0.09] }
+        }
+      ]
+    } as unknown as Page
+    const { warnings } = await slideXml(page)
+    expect(warnings.some((w) => w.includes('fillRect 只对页面背景'))).toBe(true)
+  })
+})

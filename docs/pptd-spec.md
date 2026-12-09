@@ -672,6 +672,15 @@ interface ImageFill {
   fit?: "fill" | "contain" | "cover";  // 默认 "cover"
   crop?: ImageCrop;             // 裁剪必先应用（渲染次序：crop → fit）
   opacity?: number;             // [0, 1]，默认 1
+  /**
+   * 仅页面背景（§4.1 `Page.background`、§3.4 `MasterSpec.background`）生效：
+   * 写入 `<a:stretch><a:fillRect l t r b>`，四元数组 [left, top, right, bottom]，
+   * 小数比例（0.09 = 9%），负值 = 向外出血；每项绝对值须 < 1。
+   * 缺省 = 铺满画布（`<a:fillRect/>`）。形状上的 image 填充写它会被忽略并告警。
+   * 用途：让 `useBgFill`（§6.2 `fill.type: "slideBackground"`）透出的背景层与顶层
+   * 图片取景不同，轮盘/扇叶因此读成折射镜而不是贴片。
+   */
+  fillRect?: [number, number, number, number];
 }
 
 interface PatternFill {
@@ -684,7 +693,12 @@ interface PatternFill {
   background: Color;            // 图案底色
 }
 
-type Fill = SolidFill | GradientFill | PatternFill | ImageFill;
+/** 形状专用：用「它背后的页面背景」填充（OOXML `useBgFill`）。不是透明填充——背景是纯色就只取到色。 */
+interface SlideBackgroundFill {
+  type: "slideBackground";
+}
+
+type Fill = SolidFill | GradientFill | PatternFill | ImageFill | SlideBackgroundFill;
 ```
 
 另有两个共享类型，供 §7 动画与 §2.3 R2 逆向颜色复用：

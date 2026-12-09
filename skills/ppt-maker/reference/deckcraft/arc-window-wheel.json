@@ -1,0 +1,94 @@
+{
+  "name": "arc-window-wheel",
+  "version": "1.0",
+  "positioning": {
+    "type": "arc-window-refraction",
+    "solves": "整册每页一张大图 + 文字，画面读成「换壁纸」；弧形亮窗让同一张图在页间被转动着看，页间是几何插值（Morph byObject），不是淡入淡出。",
+    "useWhen": [
+      "整册共用 1-3 张图（品牌/产品/城市/风光/工程现场）",
+      "需要页间连续感，且相邻页共用同一批 elementId",
+      "章节页要强识别，或封面→目录需要一次强过渡",
+      "正文文字能落在暗区（轮盘内洞 r<innerR，或轮盘外 r>outerR）"
+    ],
+    "avoid": [
+      "数据密集页（表格/图表需要整幅可读画面）",
+      "只有 1 页的独立单张",
+      "页面背景是纯色（useBgFill 只会取到纯色，扇叶读成色块）",
+      "需要真 3D 透视或镜头推拉（只有 2D a:xfrm rot）",
+      "正文必须铺满轮盘环带所在区域（白字压亮扇叶会不可读）"
+    ]
+  },
+  "geometry": {
+    "viewBox": [1000, 998.9333],
+    "path": "M749.918 502.916 L1000 502.916 L997.891 547.45 C975.345 784.328 787.586 973.035 551.139 997.048 L516.097 998.817 L516.097 748.735 L525.569 748.257 C643.793 736.251 737.673 641.897 748.946 523.458 Z M0 502.916 L250.082 502.916 L251.054 523.458 C262.327 641.897 356.207 736.251 474.431 748.257 L486.202 748.851 L486.202 998.933 L448.861 997.048 C212.414 973.035 24.655 784.328 2.109 547.45 Z M516.097 0.116 L551.139 1.885 C787.586 25.898 975.345 214.606 997.891 451.483 L998.911 473.021 L748.595 473.021 L745.607 452.126 C725.047 344.822 635.912 261.882 525.569 250.676 L516.097 250.198 Z M486.202 0 L486.202 250.082 L474.431 250.676 C364.089 261.882 274.953 344.822 254.393 452.126 L251.405 473.021 L1.089 473.021 L2.109 451.483 C24.655 214.606 212.414 25.898 448.861 1.885 Z",
+    "subpaths": 4,
+    "symmetry": 4,
+    "innerRatio": 0.25,
+    "outerRatio": 0.5,
+    "gapDeg": 3.4,
+    "source": "SS40 模板 slide4 的 <a:custGeom><a:path w=\"5522696\" h=\"5516805\">（36 个子节点 / 4 条子路径），按 viewBox 归一化",
+    "notes": [
+      "4 片环形扇叶，r_inner = 0.25 × 宽，r_outer = 0.5 × 宽；十字缺口约 3.4° 宽，缺口中心约在 0°/90°/180°/270°（整体偏约 1.3°）。",
+      "只用 M / L / C / Z，引擎 svgPathToCustomGeometry 支持；不含 A（弧）指令。",
+      "viewBox 必须逐字写成 [1000, 998.9333]，它决定 <a:path w= h=> 的取值。",
+      "4 重对称 ⇒ rot mod 90 相同时外观完全一致，页间 Morph 读成「持续转 90°」。"
+    ]
+  },
+  "presets": {
+    "canvas": [960, 540],
+    "standard": { "bounds": [498.4, -331, 1161.2, 1160], "center": [1079, 249], "outerR": 580.6, "innerR": 290.3, "effect": "扇叶压在右半屏，内洞在画布外；左栏文字安全" },
+    "shrunk": { "bounds": [263.5, 179.3, 455.3, 454.8], "center": [491.1, 406.7], "outerR": 227.65, "innerR": 113.8, "effect": "外径 < 画布半对角 550.7，四叶全见；左栏必须收窄到 x<263" },
+    "mid": { "bounds": [528.4, -337, 1161.2, 1160], "center": [1109, 243], "outerR": 580.6, "innerR": 290.3, "effect": "比 standard 右移 30pt，扇叶更靠右" },
+    "giant": { "bounds": [-438.3, -647.3, 1836.5, 1834.6], "center": [480, 270], "outerR": 918.25, "innerR": 459.1, "effect": "内洞覆盖画布中部，四角露出亮弧；文本栏须整体在洞内（y 60..480）" },
+    "closing": { "bounds": [-407, -616, 1773.9, 1772], "center": [480, 270], "outerR": 886.95, "innerR": 443.5, "effect": "比 giant 小一圈；文本栏须右移到 x≥84 才完全在洞内" }
+  },
+  "layerStack": [
+    { "step": 1, "role": "页面背景（被折射的那一层）", "spec": "background: { type: 'image', src, fillRect: [0, -0.09, 0, -0.09] }", "why": "useBgFill 取的就是它；负出血让它与顶层图取景不同，扇叶才读成折射镜" },
+    { "step": 2, "role": "顶层满幅图", "spec": "elementType: 'image', bounds: [-4.2, 0, 968.3, 540], fit: { mode: 'cover' }, crop: { top: 0.06731, bottom: 0.06731 }, allowOverflow: true", "why": "略大于画布 + 上下对称裁 6.7%，避开边缘采样带" },
+    { "step": 3, "role": "压暗层", "spec": "elementType: 'shape', shapeName: 'rect', bounds: [-4.17, 0, 964.2, 540], fill: { type: 'gradient', angle: 180, stops: [{ position: 0, color: '#00000024' }, { position: 1, color: '#000000F0' }] }, allowOverflow: true", "why": "左暗右亮，给左栏文字兜底；必须在轮盘下层" },
+    { "step": 4, "role": "轮盘", "spec": "elementType: 'shape', shapeName: 'custom', viewBox: [1000, 998.9333], path: <geometry.path>, bounds, rotation, fill: { type: 'slideBackground' }, shadow: { color: '#000000AB', blur: 43, offset: [0, 0] }, allowOverflow: true", "why": "扇叶透出背景层，洞里仍是压暗的顶层图；blur 43pt / alpha 67% 给出厚度" },
+    { "step": 5, "role": "文字", "spec": "elementType: 'text', bounds 在洞内或轮盘外", "why": "白字落进环带会不可读" }
+  ],
+  "params": {
+    "rotation": { "unit": "度", "rule": "rot mod 90 决定外观；相邻页让 rot 差 90 的倍数 = 读成持续旋转；差 15-30° = 读成姿态变化", "standardPages": [135, 225, 308.9, 310, 41.2, 45.9, 131.8, 225.1, 43.8, 136.6] },
+    "backgroundFillRect": { "spec": "[left, top, right, bottom]，小数比例，负值 = 向外出血，每项绝对值 < 1", "scope": "仅 Page.background / MasterSpec.background；形状图片填充写它会告警并忽略" },
+    "shadow": { "color": "#000000AB", "blur": 43, "offset": [0, 0], "mapsTo": "blurRad=546100 EMU，alpha=67000，与模板逐值一致" },
+    "textSafeRule": { "spec": "文本栏任一点须满足 r < innerR - 4 或 r > outerR + 4（r = 到轮盘中心的距离）", "why": "环带（innerR..outerR）是亮扇叶，白字落进去不可读" },
+    "morph": { "spec": "相邻页共用 elementId（wheel-1 / page-pic / page-veil / page-title）+ export.transition: 'morph' + 目标页这些元素不带入场动画", "why": "否则 deck_motion_audit 报 duplicate-entrance blocker" }
+  },
+  "failureModes": [
+    { "symptom": "扇叶不透图，整块变黑或变白", "cause": "页面背景不是 image（solid 时 useBgFill 只取到纯色）", "fix": "background.type = 'image'" },
+    { "symptom": "扇叶透出的画面和顶层图完全一样，读成贴片", "cause": "没写背景出血", "fix": "background.fillRect = [0, -0.09, 0, -0.09]" },
+    { "symptom": "白字看不见（导出后才发现）", "cause": "文本栏落在环带内", "fix": "收窄或右移文本栏，判据 r < innerR - 4 或 r > outerR + 4" },
+    { "symptom": "巨轮页左下角文字被亮弧切断", "cause": "文本栏左下角出洞", "fix": "整栏右移（giant/closing 预设需 x ≥ 84）" },
+    { "symptom": "构建报 unrecognized color: #050912B8", "cause": "solid 填充写了 HEX8 alpha", "fix": "6 位色 + 元素级 opacity（渐变色标才支持 HEX8）" },
+    { "symptom": "deck_motion_audit 报 duplicate-entrance blocker", "cause": "同名元素在目标页带入场动画", "fix": "目标页 animations: [] 或换 elementId" },
+    { "symptom": "页间切换像换壁纸，看不出旋转", "cause": "相邻页 rot 差不是 90 的倍数", "fix": "让 rot mod 90 相同（持续旋转）或差 15-30°（姿态变化）" },
+    { "symptom": "轮盘被裁掉一半", "cause": "巨轮出血画布但没允许溢出", "fix": "allowOverflow: true" },
+    { "symptom": "导出 PPTX > 100MB", "cause": "背景与顶层图用了 4K 原图", "fix": "缩到 2400px 宽（JPEG q90）" }
+  ],
+  "capabilityBoundary": {
+    "supported": [
+      "useBgFill（fill.type = 'slideBackground'）——取页面背景层",
+      "页面背景出血 fillRect（写入 <a:stretch><a:fillRect l t r b>）",
+      "形状自定义几何（shapeName: 'custom' + viewBox + path，M/L/C/Z）",
+      "轮盘 2D 旋转（a:xfrm rot）+ 阴影（outerShdw blurRad/alpha）",
+      "跨页 Morph byObject（同 elementId + morph 过渡）",
+      "LibreOffice 预览与 PowerPoint 都能正确渲染 useBgFill（已实测）"
+    ],
+    "unsupported": [
+      "useBgFill 取「任意下层元素」——只能取页面背景；多层折射要把图放进 background",
+      "形状图片填充的 fillRect——只告警不生效",
+      "路径 A（弧）指令——只用 M/L/C/Z",
+      "真 3D 透视 / 镜头推拉（scene3d 生成不支持）",
+      "WPS 对 custGeom + useBgFill 的渲染——未实测"
+    ]
+  },
+  "verification": {
+    "sample": "wheel-ss40-1to1（19 页）",
+    "pptCheck": "通过（461 条 warning，0 blocker）",
+    "motionAudit": "通过；共享元素对 18，Morph byObject 19，警告 0",
+    "powerpointCom": "19 页 PNG 1280×720 + CreateVideo 98.37s / 1280×720 / 30.3fps",
+    "libreofficePreview": "ppt_render 的 .previews/page-07.png 同样正确渲染扇叶透背景"
+  }
+}

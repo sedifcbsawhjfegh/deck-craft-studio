@@ -88,6 +88,7 @@ import {
   setSlideBackgroundPatternFill,
   setShapePatternFill,
   setSlideBackgroundImage,
+  setSlideBackgroundImageFillLayout,
   setSlideHidden,
   setSlideLayout,
   setSlideLayoutName,
@@ -604,6 +605,9 @@ function applyFill(
   } else if (type === 'image') {
     // Synchronous fill application can't await — media bytes are preloaded by the caller.
     const bytes = (fill as { __bytes?: Uint8Array }).__bytes
+    if (fill.fillRect !== undefined) {
+      ctx.warnings.push(`${where}：fillRect 只对页面背景（Page.background）生效，形状图片填充已忽略`)
+    }
     if (bytes) {
       setShapeImageFill(shape, bytes)
     } else {
@@ -2177,7 +2181,11 @@ async function applyBackground(
     try {
       const bytes = await preloadImageBytes(fill.src, ctx, where)
       setSlideBackgroundImage(slide, bytes)
+      applyBackgroundFillRect(slide, fill, ctx, where)
     } catch (err) {
+      // 素材缺失/路径非法必须终止构建并指出相对路径（与元素图片、形状填充同一契约，
+      // 见 tests/project-media.test.ts）；只有非素材类失败才降级成警告。
+      if (err instanceof MediaLoadError) throw err
       ctx.warnings.push(`${where}：image 背景读取失败：${(err as Error).message}`)
     }
     return
@@ -2196,11 +2204,34 @@ async function applyBackground(
     const options = patternOptionsOf(fill, resolver)
     if (options) setSlideBackgroundPatternFill(slide, options)
     else ctx.warnings.push(`${where}：图案背景缺 preset、foreground 或 background`)
-  } else if (fill.type === 'image') {
-    const bytes = await preloadImageBytes(fill.src, ctx, where)
-    setSlideBackgroundImage(slide, bytes)
   } else {
     ctx.warnings.push(`${where}：未知背景类型 ${String(fill.type)}`)
+  }
+}
+
+/**
+ * 背景图出血：PPTD `background.fillRect = [left, top, right, bottom]`（小数比例，
+ * 负值 = 向外出血）写进 `<a:stretch><a:fillRect l t r b>`。
+ * 轮盘/扇叶（useBgFill）透出的就是这一层，负出血让「透出的背景」与顶层图片
+ * 呈现不同取景，形状因此读成一块折射镜而不是一块贴片。
+ */
+function applyBackgroundFillRect(
+  slide: SlideData,
+  fill: Record<string, unknown>,
+  ctx: BuildContext,
+  where: string
+): void {
+  const rect = fill.fillRect
+  if (rect === undefined) return
+  if (!Array.isArray(rect) || rect.length !== 4 || !rect.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1)) {
+    ctx.warnings.push(`${where}：background.fillRect 须为 4 个绝对值 < 1 的数字 [left, top, right, bottom]，已忽略`)
+    return
+  }
+  const [left, top, right, bottom] = rect as [number, number, number, number]
+  try {
+    setSlideBackgroundImageFillLayout(slide, { mode: 'stretch', left, top, right, bottom, rotateWithShape: true })
+  } catch (err) {
+    ctx.warnings.push(`${where}：background.fillRect 写入失败：${(err as Error).message}`)
   }
 }
 

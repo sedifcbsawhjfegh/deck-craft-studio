@@ -16,6 +16,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - [reference/deckcraft/spatial-composition.md](reference/deckcraft/spatial-composition.md)：空间构图流程。先诊断"平"的 6 种病，再选 6 种空间策略（贯穿背景/形状取景/曲线跨层/伪立体/视差推进/异形遮罩），落到参数；附引擎能力边界与三个静默失败陷阱。**版式"平淡"时必读**。
 - [reference/deckcraft/visual-quality-playbook.md](reference/deckcraft/visual-quality-playbook.md)：视觉质量手册（12 章）。图文关系/信息层级/网格对齐/色彩/数据可视化/版式节奏/中文排版/失败模式/动效原则，每条五要素（问题·场景·时机·参数·失败表现）+ 能力边界表。**做任何页面前按需查**。
 - [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)：章节导航环的用途/定位、几何参数、图片扇段实现、检查与降级。
+- [reference/deckcraft/arc-window-wheel.md](reference/deckcraft/arc-window-wheel.md)：弧形亮窗（4 扇叶 `useBgFill` 折射窗 + 背景出血 + 跨页旋转）。层栈、5 个尺寸预设、文字安全判据、旋转读法、10 条失败表现与能力边界；机器可读资产 [arc-window-wheel.json](reference/deckcraft/arc-window-wheel.json)。**整册共用 1–3 张图、要做页间连续感时读**。
 - [reference/deckcraft/quality-gate.md](reference/deckcraft/quality-gate.md)：静态、PPTX 结构、实际放映三重验收。
 
 **版式硬约束**：每页一个视觉主角；禁止三列等宽圆角卡片海；主标题、正文、注释有明显层级；版式服务内容（比较用对照、流程用路径、数据用真实比例图表）；可编辑优先，不整页贴图；不堆无意义渐变、玻璃拟态、英文装饰词。
@@ -37,6 +38,8 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - 每次导出后必须跑 `deck_motion_audit pptx="<成品路径>"`；`pass:false` 时先改再交付。静态 PNG 不能证明动画完成。
 
 **章节轮盘定位**：只有“全册 3–6 个清晰章节、需要持续导航”时才用**章节导航环**；首屏完整环，章节页左视窗露当前节 + 相邻节各一部分，切节整环转（`rot_i=-360×i/N`），同节多页轮盘不动。它不是决策/抽奖轮盘，也不是数据比例图；2 节用进度条，>6 节用侧边目录。四个扇段用 `elementType: image` + `cropShape`（不要用 `shape.fill.image`，否则 rot 丢失），指针固定竖线，进度 N/M 同源。完整范式、参数、检查清单与已知鬼影限制见 [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)。
+
+**弧形亮窗定位**（详见 [arc-window-wheel.md](reference/deckcraft/arc-window-wheel.md)）：整册共用 1–3 张图、要页间连续感时用**弧形亮窗**——`shapeName: custom` + `viewBox: [1000, 998.9333]` + 4 扇叶 `path`，`fill: { type: slideBackground }` 透出**页面背景层**，背景写 `fillRect: [0, -0.09, 0, -0.09]` 出血让两层取景不同。层栈固定为 背景 → 顶层图 → 压暗 → 轮盘 → 文字，压暗必须在轮盘下层。**硬约束：文本栏任一点须满足 `r < innerR - 4` 或 `r > outerR + 4`**，落进环带就是白字压亮扇叶、导出后看不见；巨轮预设（内洞覆盖画布中部）要把文本栏右移到 x ≥ 84。轮盘 4 重对称，`rot mod 90` 相同则外观一致——相邻页差 90 的倍数读成持续旋转，差 15–30° 读成姿态变化。目标页的共用元素不能带入场动画（否则 `duplicate-entrance` blocker）。它与章节导航环无关：那个是图片扇段 + 中心 hub 的导航件。
 
 **动效层级**：轮盘是载体，连续性不是它自带的。层 0 先定“哪个对象跨页延续”，层 1 用同 `elementId` + Morph + 目标页无入场实现强衔接，层 2 才是页内 build/`spin`。章节导航环必须走层 1；决策轮盘的页内 `spin` 只属于层 2，不能冒充章节转场；同一对象一次只做一个主运动。判断口径见 [radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md#11-与连续动效--强衔接的关系)。
 
