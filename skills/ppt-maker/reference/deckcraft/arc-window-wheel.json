@@ -90,5 +90,45 @@
     "motionAudit": "通过；共享元素对 18，Morph byObject 19，警告 0",
     "powerpointCom": "19 页 PNG 1280×720 + CreateVideo 98.37s / 1280×720 / 30.3fps",
     "libreofficePreview": "ppt_render 的 .previews/page-07.png 同样正确渲染扇叶透背景"
-  }
+  },
+  "verifiedVariants": [
+    {
+      "name": "章节罗盘（结构页巨轮 + 数据页角标）",
+      "sample": "deckcraft-hugong-wheel（17 页，2026-12-09）",
+      "idea": "全册每一页都放 wheel-1，保证相邻页可 Morph 插值；封面/目录/章节页/收尾用 standard / mid / giant / closing 巨轮，数据页用右上角小罗盘。数据页不铺满轮盘，因此不触发 positioning.avoid 的「数据密集页」禁区——前提是压暗层近不透明、正文不落环带。",
+      "spec": {
+        "dataPageDial": {
+          "bounds": [870, -22, 116, 115.9],
+          "center": [928, 36],
+          "outerR": 58,
+          "innerR": 29,
+          "note": "候选角位（右上/右下/左下/下中/右中）里挑第一个与任何内容元素都不相交的位置；正文栏加宽到不产生孤字行"
+        },
+        "dataPageVeil": {
+          "stops": [
+            { "position": 0, "color": "#0E1A2BFA" },
+            { "position": 1, "color": "#0E1A2BF5" }
+          ],
+          "why": "近不透明：正文可读，亮窗只留给角标罗盘"
+        },
+        "structPageVeil": {
+          "stops": [
+            { "position": 0, "color": "#0E1A2BF7" },
+            { "position": 0.5, "color": "#0E1A2BF2" },
+            { "position": 1, "color": "#0E1A2BE6" }
+          ],
+          "why": "整页压暗，亮窗只留给扇叶；章节文字居中落在内洞"
+        },
+        "rotation": "rot = 章节姿态 + 90° × 页序；章节姿态按章取 0 / 22.5 / 45 / 67.5（章内持续旋转，章界换姿态），收尾回到 0",
+        "centerText": "content.align: ['center', 'middle'] 可用（src/core/engine/types.ts:33、src/core/engine/officekit.ts:369），章节页居中排版靠它",
+        "safetyAssert": "生成脚本对每个文本框做 17×17 网格采样，任一点 r 落在 (innerR-4, outerR+4) 即中止生成"
+      },
+      "verification": {
+        "pptCheck": "通过（494 条 warning，0 blocker）",
+        "motionAudit": "通过；共享元素对 16，Morph byObject 17，警告 0",
+        "powerpointCom": "17 页 PNG 1280×720 + CreateVideo 103.22s / 1280×720 / 30.3fps；过渡中段帧里轮盘处于中间几何位置（真插值，非淡入淡出）",
+        "visualBalance": "阻断 0；唯一警告是 P13 伪立体 5 层字形的有意压叠"
+      }
+    }
+  ]
 }
