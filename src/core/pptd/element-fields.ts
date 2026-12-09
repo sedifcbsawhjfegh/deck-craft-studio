@@ -41,7 +41,7 @@ function ratioIssues(field: string, value: unknown, path: string): Issue[] {
   return []
 }
 
-const FILL_TYPES = new Set(['solid', 'gradient', 'pattern', 'image', 'slideBackground'])
+const FILL_TYPES = new Set(['solid', 'gradient', 'pattern', 'image', 'slideBackground', 'none'])
 
 /** ECMA-376 ST_PresetPatternVal tokens accepted by PatternFill.preset (spec §5). */
 export const PATTERN_PRESETS: ReadonlySet<string> = new Set([

@@ -698,7 +698,15 @@ interface SlideBackgroundFill {
   type: "slideBackground";
 }
 
-type Fill = SolidFill | GradientFill | PatternFill | ImageFill | SlideBackgroundFill;
+/**
+ * 形状专用：无填充（OOXML `<a:noFill/>`）。描边与阴影照常生效——
+ * 「只有轮廓的环形/扇叶」必须用它，缺省不写 fill 会落库的默认实心填充。
+ */
+interface NoFill {
+  type: "none";
+}
+
+type Fill = SolidFill | GradientFill | PatternFill | ImageFill | SlideBackgroundFill | NoFill;
 ```
 
 另有两个共享类型，供 §7 动画与 §2.3 R2 逆向颜色复用：

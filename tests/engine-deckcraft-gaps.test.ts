@@ -367,4 +367,28 @@ describe('页面背景图出血 + useBgFill（SS40 轮盘机制）', () => {
     const { warnings } = await slideXml(page)
     expect(warnings.some((w) => w.includes('fillRect 只对页面背景'))).toBe(true)
   })
+
+  it('fill.type=none 落 a:noFill，描边与阴影照常保留（只有轮廓的扇叶）', async () => {
+    const page = {
+      elements: [
+        {
+          elementId: 'outline',
+          elementType: 'shape',
+          shapeName: 'custom',
+          viewBox: [1000, 1000],
+          path: 'M500,0 L1000,500 L500,1000 L0,500 Z',
+          bounds: [400, 60, 440, 440],
+          fill: { type: 'none' },
+          border: { color: '#E0A24A', width: 2 },
+          shadow: { color: '#000000AB', blur: 43, offset: [0, 0] }
+        }
+      ]
+    } as unknown as Page
+    const { xml, warnings } = await slideXml(page)
+    expect(xml).toContain('<a:noFill/>')
+    expect(xml).not.toContain('useBgFill="1"')
+    expect(xml).toMatch(/<a:ln[^>]*>/)
+    expect(xml).toContain('<a:outerShdw blurRad="546100"')
+    expect(warnings.some((w) => w.includes('未知填充类型'))).toBe(false)
+  })
 })

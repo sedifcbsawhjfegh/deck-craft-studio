@@ -596,6 +596,10 @@ function applyFill(
     const options = patternOptionsOf(fill, resolver)
     if (!options) { ctx.warnings.push(`${where}：pattern 填充缺 preset、foreground 或 background`); return }
     setShapePatternFill(shape, options)
+  } else if (type === 'none') {
+    // 无填充：只有轮廓的形状（描边 + 阴影）必须显式写它；
+    // 省略 fill 会落库的默认实心填充，而不是 noFill。
+    setShapeNoFill(shape)
   } else if (type === 'slideBackground') {
     // useBgFill：形状用它「背后」的页面背景来填充。
     // 这是轮盘/扇叶效果的核心——扇叶与背景图完全同源同位，
