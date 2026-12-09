@@ -41,7 +41,7 @@ function ratioIssues(field: string, value: unknown, path: string): Issue[] {
   return []
 }
 
-const FILL_TYPES = new Set(['solid', 'gradient', 'pattern', 'image'])
+const FILL_TYPES = new Set(['solid', 'gradient', 'pattern', 'image', 'slideBackground'])
 
 /** ECMA-376 ST_PresetPatternVal tokens accepted by PatternFill.preset (spec §5). */
 export const PATTERN_PRESETS: ReadonlySet<string> = new Set([
@@ -63,7 +63,7 @@ function fillIssues(fill: unknown, path: string): Issue[] {
   const where = `${path}#fill`
   if (!isRecord(fill) || typeof fill.type !== 'string' || !FILL_TYPES.has(fill.type)) {
     const hint = typeof fill === 'string' ? `（写成 {type: "solid", color: ${JSON.stringify(fill)}}）` : ''
-    return [blocker(ERROR_CODES.SchemaError, `fill 须为对象且 type 为 solid / gradient / pattern / image${hint}`, where)]
+    return [blocker(ERROR_CODES.SchemaError, `fill 须为对象且 type 为 solid / gradient / pattern / image / slideBackground${hint}`, where)]
   }
   if (fill.type === 'solid' && !nonEmptyString(fill.color)) {
     return [blocker(ERROR_CODES.SchemaError, 'solid 填充必须有 color', where)]

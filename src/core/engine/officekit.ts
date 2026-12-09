@@ -63,6 +63,7 @@ import {
   setShapeBounds,
   setShapeCustomGeometry,
   setShapeFill,
+  setShapeSlideBackgroundFill,
   setShapeFlip,
   setShapeGradientFill,
   setShapeImageCrop,
@@ -594,6 +595,12 @@ function applyFill(
     const options = patternOptionsOf(fill, resolver)
     if (!options) { ctx.warnings.push(`${where}：pattern 填充缺 preset、foreground 或 background`); return }
     setShapePatternFill(shape, options)
+  } else if (type === 'slideBackground') {
+    // useBgFill：形状用它「背后」的页面背景来填充。
+    // 这是轮盘/扇叶效果的核心——扇叶与背景图完全同源同位，
+    // 看起来像「背景被切开」，而不是「贴了一个形状」。
+    // 注意：不是透明填充；只有普通形状支持，图片/文本会抛错。
+    setShapeSlideBackgroundFill(shape)
   } else if (type === 'image') {
     // Synchronous fill application can't await — media bytes are preloaded by the caller.
     const bytes = (fill as { __bytes?: Uint8Array }).__bytes
