@@ -15,7 +15,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - [reference/deckcraft/continuity-playbook.md](reference/deckcraft/continuity-playbook.md)：Morph / Shared Element Transition 分镜表与时间参数。
 - [reference/deckcraft/spatial-composition.md](reference/deckcraft/spatial-composition.md)：空间构图流程。先诊断"平"的 6 种病，再选 6 种空间策略（贯穿背景/形状取景/曲线跨层/伪立体/视差推进/异形遮罩），落到参数；附引擎能力边界与三个静默失败陷阱。**版式"平淡"时必读**。
 - [reference/deckcraft/visual-quality-playbook.md](reference/deckcraft/visual-quality-playbook.md)：视觉质量手册（12 章）。图文关系/信息层级/网格对齐/色彩/数据可视化/版式节奏/中文排版/失败模式/动效原则，每条五要素（问题·场景·时机·参数·失败表现）+ 能力边界表。**做任何页面前按需查**。
-- [reference/deckcraft/motion-effects-playbook.md](reference/deckcraft/motion-effects-playbook.md)：高级动效手册——开门/体积光锥/曲线跨层/视差推进/页内 build 五种场景动效的实测配方（参数、验收数字、失败表现），附 Morph 只插值 xfrm、withPrevious 组内绝对 delay、HEX8 静默丢弃三条引擎语义。**要页内/页间高级动效时读**。
+- [reference/deckcraft/motion-effects-playbook.md](reference/deckcraft/motion-effects-playbook.md)：高级动效手册（v2 复刻级）——开门/体积光锥/曲线跨层/视差推进/页内 build 五种场景动效的视觉目标、适用场景、实测配方、验收判据与失败表现，附 Morph 只插值 xfrm、withPrevious 组内绝对 delay、目标页共用元素禁入场、HEX8 静默丢弃四条引擎语义与交付前六步验收清单。参考实现脚本见 [scripts/motion/](scripts/motion/README.md)。**要页内/页间高级动效时读**。
 - [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)：章节导航环的用途/定位、几何参数、图片扇段实现、检查与降级。
 - [reference/deckcraft/arc-window-wheel.md](reference/deckcraft/arc-window-wheel.md)：弧形亮窗（4 扇叶 `useBgFill` 折射窗 + 背景出血 + 跨页旋转）。层栈、5 个尺寸预设、文字安全判据、旋转读法、10 条失败表现与能力边界；机器可读资产 [arc-window-wheel.json](reference/deckcraft/arc-window-wheel.json)。**整册共用 1–3 张图、要做页间连续感时读**。
 - [reference/deckcraft/wheel-mechanisms.md](reference/deckcraft/wheel-mechanisms.md)：轮盘两套机制内化——折射窗（useBgFill）vs 内容盘（图片扇段）的同几何换填充量化矩阵、通透感配方、主题→填充决策规则、Morph 内容取向实测。**选机制、被问"通透感"时读**。
@@ -28,7 +28,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - 禁止"全矩形边界"：图文页至少一处边界用曲线/弧/斜切/撕纸（`cropShape custom`）。
 - 禁止"同层"：元素要写清属于 Z0 背景 / Z1 结构 / Z2 主体 / Z3 前景哪一层；写不清就是同层病没治。
 - 投影**最后加**（第 6 步），且同页同角度；透明度写进 `color` 的 HEX8 末两位。
-- 跨页要有视差时，各层缩放比必须不同（Z1≈1.18 / Z2≈1.40 / Z3≈1.75），**满幅 Z0 不参与视差**（放大会触发 `out-of-canvas` 阻断）。
+- 跨页要有视差时，各层缩放比必须不同：三层结构用 Z1≈1.18 / Z2≈1.40 / Z3≈1.75；六层实拍分层用 1.05→2.55 递增且相邻差 ≥0.18（见 [motion-effects-playbook.md §4](reference/deckcraft/motion-effects-playbook.md)），**满幅 Z0 不参与视差**（放大会触发 `out-of-canvas` 阻断）。
 - 两条引擎红线不可承诺：**动作路径 `animMotion` 不支持**，**三维旋转 `scene3d` 只能读不能写**。需要时用 Morph 视差 / 多层错位叠层替代。
 - 渐变透明度、色标位置、投影透明度这三个字段写错会**静默丢字段且质检照过**：色标用 `position`（不是 `offset`，取值 **0–1** 不是 0–100）、透明度用 8 位 HEX（不是 `opacity`）。检查顺序：`manifest.exportReport.buildWarnings` → 解压看 XML → 渲染图，三步缺一漏。
 - **背景的任务是被忽略**：背景对比度必须低于内容；渐变**全篇方向一致**；图片底必须加蒙版（深图暗蒙版、浅图亮蒙版，3–5 成）；图片按比例裁切**不得拉伸**。交付前跑 `deck_visual_balance` 会直接报 `background` / `gradient` / `image-distort`。

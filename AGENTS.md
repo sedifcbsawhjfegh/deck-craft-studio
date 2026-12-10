@@ -89,6 +89,7 @@ Windows PowerShell 里先设环境变量，再跑第二句：`$env:NODE_OPTIONS=
 | 改质检 | 规则层 `src/core/review/index.ts`，AI 层 `src/core/review/ai.ts`，字体许可 `src/core/review/fontLicense.ts` |
 | 改连续动效审计 | 核心规则 `src/core/deckcraft/motion-audit.ts`；工具契约 `src/tools/deck-motion-audit.ts`；测试 `tests/deck-motion-audit.test.ts` |
 | 改弧形亮窗（折射窗轮盘）配方 | `src/core/deckcraft/arc-window-recipe.ts`（工具 `src/tools/arc-window-recipe.ts`）；常量与 `skills/ppt-maker/reference/deckcraft/arc-window-wheel.json` 逐值对拍，防漂移测试 `tests/arc-window-recipe.test.ts` |
+| 改动效参考渲染器（开门/光锥/曲线/视差/光轴） | `skills/ppt-maker/scripts/motion/`（九个 numpy+Pillow 渲染器 + README 索引），配方在 `skills/ppt-maker/reference/deckcraft/motion-effects-playbook.md` |
 | 改字体契约 | `src/core/fonts/contract.ts`（用量/来源/许可/可嵌入性）；工具 `src/tools/deck-font-contract.ts`；测试 `tests/font-contract.test.ts` |
 | 改 LaTeX 公式 | `src/core/engine/formula.ts`（LaTeX → MathML → OMML → `MathNodeSpec`）；引擎接线在 `officekit.ts` 的 `splitFormulas`；测试 `tests/formula.test.ts` |
 | 改图标包 | `src/core/engine/icons.ts`（查询/几何/等比适配）+ 生成物 `icon-data.ts`；名单与生成脚本 `scripts/build-icon-pack.mjs`（`--check` 校验）；测试 `tests/icons.test.ts` |
