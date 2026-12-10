@@ -1,6 +1,6 @@
 # 动效参考渲染器（scripts/motion）
 
-这九个脚本是「五线动效样板」的**参考实现**，从已验证样板里抽出来的最终版本。它们不是通用 CLI——每个文件头的常量就是旋钮，按目标画面改常量即可复用。配方、参数、验收判据与失败表现见
+这十一个脚本是「五线动效样板」的**参考实现**，从已验证样板里抽出来的最终版本。它们不是通用 CLI——每个文件头的常量就是旋钮，按目标画面改常量即可复用。配方、参数、验收判据与失败表现见
 [reference/deckcraft/motion-effects-playbook.md](../../reference/deckcraft/motion-effects-playbook.md)。
 
 > 为什么要预渲染 PNG：引擎的 Morph 只插值 xfrm（位置/尺寸/旋转），**不插值路径顶点**；透视形变、体积光、逐层视差这些「形状本身在变」的效果，只能先把每帧画出来，再靠页内定格接力或跨页 Morph 驱动。
@@ -18,7 +18,9 @@
 | ③ 曲线跨层·抠图 | `curve_seg.py` | 照片 + `u2netp.onnx` | `seg_hikers.png`（人物 alpha） | 模型路径 |
 | ③ 曲线跨层·光带几何 | `road.py` | 控制点 | 光带路径/描边（被下一脚本 import） | `CTRL` 控制点、`HW` 带宽 |
 | ③ 曲线跨层·分层总装 | `build_curve_layers.py` | `seg_hikers.png` | `subject_front/back.png`、`road_*.png`、`contact_shadow.png`、`sheen.png` | `CTRL`、`WARM/MID/COOL`、`HW`、`TAPER` |
+| ③ 曲线跨层·光线穿插(v3) | `render_occlusion_weave.py` | `subject_front_v/back_v.png` | `subject_composite.png`、`light_back.png`、`light_front.png`、`bg_occlusion.png` | `PX/PY` 主体放置、前后光线 `off/sigma/strength/color` 表 |
 | ④ 视差分层 | `build_parallax_layers.py` | `base.jpg`（16:9 基准帧） | 6 层 RGBA（sky/far/mass/mid/near/fore） | `PTS` 各层分界折线、`W/H` |
+| ④ 视差锚点(v3) | `parallax_anchors.py` | 无（纯计算） | 各页各层 bounds JSON | `anchor` 表 (fx,fy)、缩放 `c`、限幅余量 12 |
 | ⑤ 页内 build 光轴 | `render_light_axis.py` | 无 | `axis-NN.png` 序列（默认 24 帧） | `X0/X1` 轴起止、`Y`、`N`、`BG/CORE/WARM` |
 
 ## 2. 典型流水线
@@ -34,8 +36,8 @@
 |---|---|---|
 | ① 开门 | `D:\Projects\door-v2` | 门缝 3→27px 单调；XML delays 80→1200ms |
 | ② 光锥 | `D:\Projects\cone-v2` | 连续衰减无台阶；`deck_motion_audit` 通过（共享对 2 / byObject 3） |
-| ③ 曲线跨层 | `D:\Projects\curve-v2` | 前暖 meanL≈112 / 后冷≈65；审计通过（修 duplicate-entrance 后） |
-| ④ 视差 | `D:\Projects\parallax-v2` | 6 层级速 1.05→2.55；审计通过（共享对 3 / byObject 4） |
+| ③ 曲线跨层 | `D:\Projects\curve-v2` | v3：光带前遮后透真正穿身（`render_occlusion_weave.py`）；躯干放大实锤；审计通过 |
+| ④ 视差 | `D:\Projects\parallax-v2` | v3：逐层锚点+位移加强（`parallax_anchors.py`），前景末两页掠出画外；审计通过 |
 | ⑤ 页内 build | `D:\Projects\build-v2` | 三拍 0/900/1900ms；XML delays 与设计逐值一致 |
 
 ## 4. 通用铁律（踩过的坑）
@@ -44,3 +46,5 @@
 2. **solid 填充不吃 HEX8 透明度**（如 `#FFFFFF99`）——元素静默丢弃，只有 `buildWarnings` 有记录；用 6 位色 + 元素级 `opacity`。
 3. **MP4 时长会被 PowerPoint 导出器拉伸**——编排真值看 `p:timing` XML，MP4 只证明「动画确实发生且顺序对」。
 4. **定格帧是位图**——放大超过 100% 会看到像素边缘，960×540 画布内播放无碍。
+5. **局部 mask 不能直接乘全幅光场**——尺寸不同报 broadcast 错；先 paste 进全幅零阵再乘（`render_occlusion_weave.py` 的 `mask_full`）。
+6. **裁切光场必须用全局放置坐标**——误用主体局部 bbox 会裁到全透明区，产物 alpha=0 且质检照过、COM 上身上无光；用 `field[PY+bbox1:PY+bbox3, PX+bbox0:PX+bbox2]`。
