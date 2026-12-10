@@ -90,6 +90,7 @@ Windows PowerShell 里先设环境变量，再跑第二句：`$env:NODE_OPTIONS=
 | 改连续动效审计 | 核心规则 `src/core/deckcraft/motion-audit.ts`；工具契约 `src/tools/deck-motion-audit.ts`；测试 `tests/deck-motion-audit.test.ts` |
 | 改弧形亮窗（折射窗轮盘）配方 | `src/core/deckcraft/arc-window-recipe.ts`（工具 `src/tools/arc-window-recipe.ts`）；常量与 `skills/ppt-maker/reference/deckcraft/arc-window-wheel.json` 逐值对拍，防漂移测试 `tests/arc-window-recipe.test.ts` |
 | 改动效参考渲染器（开门/光锥/曲线/视差/光轴） | `skills/ppt-maker/scripts/motion/`（九个 numpy+Pillow 渲染器 + README 索引），配方在 `skills/ppt-maker/reference/deckcraft/motion-effects-playbook.md` |
+| 改预览保真策略（LibreOffice 失真特性表 / PowerPoint 实渲自动升级） | `src/core/render/fidelity.ts`（扫描 + 实测表）、`src/core/render/powerpoint-com.ts`（COM 桥）、工具 `src/tools/render.ts`；测试 `tests/render-fidelity.test.ts` |
 | 改字体契约 | `src/core/fonts/contract.ts`（用量/来源/许可/可嵌入性）；工具 `src/tools/deck-font-contract.ts`；测试 `tests/font-contract.test.ts` |
 | 改 LaTeX 公式 | `src/core/engine/formula.ts`（LaTeX → MathML → OMML → `MathNodeSpec`）；引擎接线在 `officekit.ts` 的 `splitFormulas`；测试 `tests/formula.test.ts` |
 | 改图标包 | `src/core/engine/icons.ts`（查询/几何/等比适配）+ 生成物 `icon-data.ts`；名单与生成脚本 `scripts/build-icon-pack.mjs`（`--check` 校验）；测试 `tests/icons.test.ts` |
@@ -162,6 +163,7 @@ NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --no-file-parallelism
 | `src/core/engine/chart-patch.ts` | 引擎库不支持图案填充与逐点标签框的 XML 字段，靠保存后的 zip 内 chart XML 后处理补上；`c15:layout` 的扩展 URI 与 `c:extLst` 包裹写错时，渲染无任何变化也不报错（LibreOffice 实测） | 改后跑 `tests/chart-pattern-labels.test.ts`，并渲染含图案/环形图的语料页人工比对 |
 | `src/core/engine/icon-data.ts` | 生成物：手改会被 `--check` 判漂移；图标数据是 Font Awesome Free（CC BY 4.0），必须保留署名 | 改名单只改 `scripts/build-icon-pack.mjs`，重生成并跑 `node scripts/build-icon-pack.mjs --check` 与 `tests/icons.test.ts` |
 | `src/core/engine/formula.ts` | `temml` / `mathml2omml` 是**外部运行期依赖**（tsup 不内联），漏进 dependencies 会让安装后 import 失败；公式真实排版只有 PowerPoint/WPS 能证明，LibreOffice 显示线性兜底 | 改后跑 `tests/formula.test.ts`，并导出 PPTX 用 PowerPoint COM 导一张页图核对 |
+| `src/core/render/powerpoint-com.ts` | PowerPoint COM 只有 Windows + 装了 PowerPoint 可用；WPS 抢注 `PowerPoint.Application` 注册表、或宿主沙箱禁止子进程 piped stdio 时会失败 | 失败必须抛 `PowerPointUnavailableError`，由 `ppt_render` 降级到 LibreOffice 并**如实告警**，不得静默假装保真；改后跑 `tests/render-fidelity.test.ts` 与 `DECK_RENDER_INTEGRATION=1 npx vitest run tests/render-fidelity-integration.test.ts` |
 | `src/core/export-pipeline.ts` 的渲染临时根 | 有些 Windows 环境子进程只被放行工作区写入，LibreOffice 在 TEMP 里写 PDF 报 `0x507 / Access`；`renderPptxImages` / `convertPptxToPdf` 按 TEMP → 工作区 → 工程 → 状态目录自动回退 | 测试环境由 `tests/setup-env.ts` 固定 `DECK_CRAFT_TEMP_DIR` 到仓库内；删改回退链要跑 `tests/tools-e2e.test.ts` 与 `scripts/smoke-isolated.mjs` |
 
 ## 出错怎么办

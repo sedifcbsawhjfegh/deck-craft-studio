@@ -60,7 +60,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 | `ppt_edit` | 批量原子编辑（一次一串 ops，任一失败整批不落盘） | `revision`、`warnings` |
 | `ppt_undo` / `ppt_redo` | 撤销 / 重做 | `revision` |
 | `ppt_svg` | SVG 页面轨：写 SVG 源并挂页，或立即编译早检 | `put` 返回 `ref`、`revision`；`compile` 返回 `compiled` |
-| `ppt_render` | 构建最终 pptx 并光栅化成每页 PNG | `images[].absolutePath` |
+| `ppt_render` | 构建最终 pptx 并光栅化成每页 PNG；`engine` 选 auto（默认，风险页自动升级 PowerPoint 实渲）/ libreoffice / powerpoint / compare | `images[].absolutePath`、`images[].renderer`、`fidelity` |
 | `ppt_check` | 规则质检（`ai: true` 追加 AI 视觉建议） | `pass`、`issues[]` |
 | `ppt_export` | 导出 .pptx，可同时出 PDF（质检门禁 + 字体嵌入 + 回读校验） | `path`、`pdf`、`sha256` |
 | `ppt_import` | 把既有 .pptx 全量逆向成 PPTD 工程 | `dir`、`report` |
@@ -79,6 +79,8 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - **径向渐变**：`fill.gradientType: "radial"` 按同心圆落盘，形状、边框与页面背景都支持。
 
 视觉改动照旧用 `ppt_render` 出图自查；公式与图标要在导出后的 PPTX 里复核（LibreOffice 预览会把公式显示为线性兜底文本）。
+
+**预览保真（0.2 起）**：`ppt_render` 默认 `engine:"auto"`——先用保真扫描挑出 LibreOffice 会失真的特性（**pattern 图案填充 13.5%、image cropShape 5.7%、softEdge 5.3%、文字渐变 3.0%、边框渐变 2.9%、lineHeight 3.4%、GIF 1.0%**，均为两条渲染链实测差异），这些页若本机装了 PowerPoint 就改用其 COM 实渲，其余页继续走快速的 libreoffice-kit。返回值里 `images[].renderer` 标明每页实际用了哪条链，`fidelity.summary` 一句话说明哪些页不可信。无 PowerPoint 的环境会整体降级并**如实告警**，不会假装保真——此时这些页的预览只作布局参考。用 `engine:"compare"` 可两条链都跑、返回 `externalImages` 对拍。
 
 **乐观锁**：`ppt_edit`、`ppt_undo`、`ppt_redo`、每次 `ppt_svg action: put` 都必须带 `baseRevision`，值取**上一次写操作返回的 `revision`**（`ppt_create` 之后是 0）。成功变更后 `manifest.revision` 递增；用返回值，不要从历史组推算。`historyCursor` 单独标识当前撤销组，同组编辑可以一起撤销。打开 2.0.4 工程时只读，首次成功变更时记录游标。返回 409 说明工程在你之后被改过（多半是用户在工作台里动了手），409 的 `error.detail.expected` 就是当前修订号；先弄清对方改了什么再改，不要盲目重试。
 
