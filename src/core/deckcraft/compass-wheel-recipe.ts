@@ -208,7 +208,7 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
   const fontFamily = options.fontFamily ?? 'Microsoft YaHei'
   const style = options.style ?? 'compass'
   assert(style === 'compass' || style === 'mechanical', "style 须为 'compass' 或 'mechanical'")
-  const palette = options.palette ?? ['#6F8DA8', '#587691', '#48637C', '#7C99B2']
+  const palette = options.palette ?? ['#6F8DA8', '#5E9A94', '#A0855F', '#8E8FB4']
   if (style === 'mechanical') {
     assert(Array.isArray(palette) && palette.length >= 2 && palette.every((c) => /^#[0-9A-Fa-f]{6}$/.test(c)), 'palette 须为至少 2 个 6 位 HEX')
   }
