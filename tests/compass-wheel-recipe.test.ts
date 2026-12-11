@@ -182,8 +182,48 @@ describe('dial 风格：刻度按章分弧，整弧刚性旋转', () => {
     expect(arcsOf(r0).map((a: any) => a.fill.color)).toEqual(colors)
   })
 
+  it('dial 轮毂主字默认深墨（盘面纸白），hubMarkColor 可覆盖；mechanical 仍纸白', () => {
+    const dial = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'dial', mode: 'chapter', activeIndex: 0 })
+    expect((dial.elements.find((e: any) => e.elementId === 'wheel-hub-mark') as any).content.color).toBe('#2A3440')
+    const mech = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'mechanical', mode: 'chapter', activeIndex: 0 })
+    expect((mech.elements.find((e: any) => e.elementId === 'wheel-hub-mark') as any).content.color).toBe('#F6F4EF')
+    const over = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'dial', mode: 'chapter', activeIndex: 0, hubMarkColor: '#A9803A' })
+    expect((over.elements.find((e: any) => e.elementId === 'wheel-hub-mark') as any).content.color).toBe('#A9803A')
+  })
+
   it('小盘（compact）也能出，弧路径非空', () => {
     const small = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'dial', mode: 'chapter', activeIndex: 2, placement: 'compact' })
     expect(arcsOf(small).every((a: any) => String(a.path).length > 40)).toBe(true)
+  })
+
+  it('themePack 换配色；显式 accent 优先于主题包', () => {
+    const tech = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'mechanical', mode: 'chapter', activeIndex: 0, themePack: 'tech' })
+    const active = tech.elements.find((e: any) => e.elementId === 'wheel-sector-0') as any
+    expect(active.fill.stops[0].color).toBe('#38BDC8')
+    const civic = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'dial', mode: 'chapter', activeIndex: 0, themePack: 'civic' })
+    expect((civic.elements.find((e: any) => e.elementId === 'wheel-arc-0') as any).fill.color).toBe('#C4453C')
+    const override = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'mechanical', mode: 'chapter', activeIndex: 0, themePack: 'tech', accent: '#123456' })
+    expect((override.elements.find((e: any) => e.elementId === 'wheel-sector-0') as any).fill.stops[0].color).toBe('#123456')
+  })
+
+  it('intraStepDeg：扇面与指针同转一个角度；超界夹逼并告警；非 chapter 忽略', () => {
+    const base = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'mechanical', mode: 'chapter', activeIndex: 1 })
+    const micro = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'mechanical', mode: 'chapter', activeIndex: 1, intraStepDeg: 6 })
+    const sectorBase = base.elements.find((e: any) => e.elementId === 'wheel-sector-1') as any
+    const sectorMicro = micro.elements.find((e: any) => e.elementId === 'wheel-sector-1') as any
+    expect(sectorMicro.rotation - sectorBase.rotation).toBeCloseTo(6, 6)
+    const pointerBase = base.elements.find((e: any) => e.elementId === 'wheel-pointer') as any
+    const pointerMicro = micro.elements.find((e: any) => e.elementId === 'wheel-pointer') as any
+    expect(pointerMicro.rotation - pointerBase.rotation).toBeCloseTo(6, 6)
+    const dialBase = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'dial', mode: 'chapter', activeIndex: 1 })
+    const dialMicro = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'dial', mode: 'chapter', activeIndex: 1, intraStepDeg: 6 })
+    const dpBase = dialBase.elements.find((e: any) => e.elementId === 'wheel-pointer') as any
+    const dpMicro = dialMicro.elements.find((e: any) => e.elementId === 'wheel-pointer') as any
+    expect(dpMicro.rotation - dpBase.rotation).toBeCloseTo(6, 6)
+    expect(dpMicro.bounds).not.toEqual(dpBase.bounds)
+    const clamped = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'mechanical', mode: 'chapter', activeIndex: 1, intraStepDeg: 80 })
+    expect(clamped.warnings.join('\n')).toContain('夹逼')
+    const ignored = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'mechanical', mode: 'cover', intraStepDeg: 6 })
+    expect(ignored.warnings.join('\n')).toContain('只在 chapter 模式生效')
   })
 })

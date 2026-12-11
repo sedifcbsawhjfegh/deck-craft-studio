@@ -79,6 +79,7 @@ export function registerCompassWheelRecipeTool(ctx: PluginToolCtx): (() => void)
         accent: { type: 'string', description: '强调色 6 位 HEX，默认 #C9A24A' },
         theme: { type: 'string', enum: ['light', 'dark'], description: '页面底色明暗，默认 light' },
         hubMark: { type: 'string', description: 'hub 主字；缺省两位章号，cover 为首章名前 4 字，end 为「结」' },
+        hubMarkColor: { type: 'string', description: 'hub 主字/副行颜色（6 位 HEX）；缺省 dial 深墨、其余纸白' },
         showName: { type: 'boolean', description: 'hub 副行显示章名，默认 true' },
         pulse: { type: 'boolean', description: '该页进入新章时置 true，轮缘放大做脉冲' },
         gapDeg: { type: 'number', description: '扇叶间缝隙（度），默认 3' },
@@ -89,6 +90,8 @@ export function registerCompassWheelRecipeTool(ctx: PluginToolCtx): (() => void)
           description: '视觉风格，默认 mechanical（四色扇面 + 实心表圈 + 内嵌三角指针，扇面更厚）；compass=单色扇面 + 空心轮缘；dial=细刻度仪表（36 根刻度按章分弧，章界整体转一格，无扇面）'
         },
         palette: { type: 'array', items: { type: 'string' }, description: 'mechanical 的四色扇面调色板（6 位 HEX），按扇叶序号循环' },
+        themePack: { type: 'string', enum: ['academic', 'tech', 'civic'], description: '配色主题包：academic 黄铜+青灰（默认）/ tech 青蓝 / civic 政务红；显式 accent、palette 优先' },
+        intraStepDeg: { type: 'number', description: '章内微转角度（度），只在 chapter 模式生效，夹逼到 ±扇面角×35%；指针同步转，指向不变' },
         fontFamily: { type: 'string', description: '默认 Microsoft YaHei' },
         texts: {
           type: 'array',
@@ -140,6 +143,8 @@ export function registerCompassWheelRecipeTool(ctx: PluginToolCtx): (() => void)
           ...(args.pointer !== undefined ? { pointer: args.pointer as boolean } : {}),
           style: (args.style as 'compass' | 'mechanical' | 'dial' | undefined) ?? 'mechanical',
           ...(args.palette !== undefined ? { palette: args.palette as string[] } : {}),
+          ...(args.themePack !== undefined ? { themePack: args.themePack as 'academic' | 'tech' | 'civic' } : {}),
+          ...(args.intraStepDeg !== undefined ? { intraStepDeg: args.intraStepDeg as number } : {}),
           ...(args.fontFamily !== undefined ? { fontFamily: args.fontFamily as string } : {})
         }
         const plan = args.plan as Array<{ page: string; chapter: string; placement?: CompassPlacement }> | undefined
@@ -182,6 +187,7 @@ export function registerCompassWheelRecipeTool(ctx: PluginToolCtx): (() => void)
             ? { bounds: args.bounds as [number, number, number, number] }
             : {}),
           ...(args.hubMark !== undefined ? { hubMark: args.hubMark as string } : {}),
+          ...(args.hubMarkColor !== undefined ? { hubMarkColor: args.hubMarkColor as string } : {}),
           ...(args.pulse !== undefined ? { pulse: args.pulse as boolean } : {}),
           ...(args.texts !== undefined ? { texts: args.texts as Array<{ id: string; bounds: [number, number, number, number] }> } : {})
         })

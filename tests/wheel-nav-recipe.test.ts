@@ -101,4 +101,13 @@ describe('buildWheelNavRecipe', () => {
     expect(ids.indexOf('wheel-fade-top')).toBe(7)
     expect(ids.indexOf('wheel-fade-bottom')).toBe(8)
   })
+
+  it('hubMarkColor 透传到中心字；缺省奶油白', () => {
+    const light = buildWheelNavRecipe({ chapters: ['A', 'B', 'C', 'D'], mode: 'section', activeIndex: 1, hubMarkColor: '#A9803A' })
+    const mark = light.elements.find((e) => e.elementId === 'wheel-hub-mark') as any
+    expect(mark.content.color).toBe('#A9803A')
+    const def = buildWheelNavRecipe({ chapters: ['A', 'B', 'C', 'D'], mode: 'section', activeIndex: 1 })
+    const defMark = def.elements.find((e) => e.elementId === 'wheel-hub-mark') as any
+    expect(defMark.content.color).toBe('#F8F1E3')
+  })
 })

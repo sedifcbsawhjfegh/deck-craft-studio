@@ -35,6 +35,7 @@ export function registerWheelRecipeTool(ctx: PluginToolCtx): (() => void) | unde
         },
         hubImage: { type: 'string', description: '中心 hub 图片；省略用 media/hub.png' },
         hubMark: { type: 'string', description: '中心静态字；省略用当前节字母' },
+        hubMarkColor: { type: 'string', description: '中心字颜色 6 位 HEX；默认奶油白配深色 hub 图，浅色 hub 图须传深色' },
         page: { type: 'string', description: '可选：页文件（如 pages/02.page），用于生成可交给 ppt_edit 的 ops' }
       }
     },
@@ -63,7 +64,8 @@ export function registerWheelRecipeTool(ctx: PluginToolCtx): (() => void) | unde
           ...(args.activeIndex !== undefined ? { activeIndex: args.activeIndex as number } : {}),
           ...(args.sectorImages !== undefined ? { sectorImages: args.sectorImages as string[] } : {}),
           ...(args.hubImage !== undefined ? { hubImage: args.hubImage as string } : {}),
-          ...(args.hubMark !== undefined ? { hubMark: args.hubMark as string } : {})
+          ...(args.hubMark !== undefined ? { hubMark: args.hubMark as string } : {}),
+          ...(args.hubMarkColor !== undefined ? { hubMarkColor: args.hubMarkColor as string } : {})
         })
         const page = typeof args.page === 'string' && args.page.trim() !== '' ? args.page : null
         const ops = page

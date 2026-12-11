@@ -55,6 +55,8 @@ export interface MotionShapeAudit {
   subpaths: number
   /** 水平/垂直对齐（PPTD 的 content.align；PPTX 的 algn/anchor）。 */
   alignKey: string
+  /** 字号（pt）：区分轮毂大字与洞内正文。 */
+  fontSize: number
 }
 
 type AuditPage = MotionPageAudit & { shapes: MotionShapeAudit[] }
@@ -153,9 +155,13 @@ function sourceShapes(page: Page): MotionShapeAudit[] {
       ? `custom|${JSON.stringify(element?.viewBox ?? null)}|${path}`
       : `${String(element?.shapeName ?? element?.elementType ?? '')}|${bounds[2]}x${bounds[3]}`
     const fill = element?.fill
-    const fillKey = fill && typeof fill === 'object'
-      ? `${String((fill as Record<string, unknown>).type ?? '')}:${String((fill as Record<string, unknown>).color ?? (fill as Record<string, unknown>).src ?? '')}`
-      : 'default'
+    const fillType = fill && typeof fill === 'object' ? String((fill as Record<string, unknown>).type ?? '') : ''
+    // PPTD 的 slideBackground 与 OOXML 的 useBgFill 是同一件事，统一记号，折射窗豁免才两边都生效
+    const fillKey = fillType === 'slideBackground'
+      ? 'useBgFill'
+      : fill && typeof fill === 'object'
+        ? `${fillType}:${String((fill as Record<string, unknown>).color ?? (fill as Record<string, unknown>).src ?? '')}`
+        : 'default'
     const opacity = finite(element?.opacity) ? element.opacity : 1
     out.push({
       elementId: id,
@@ -165,7 +171,8 @@ function sourceShapes(page: Page): MotionShapeAudit[] {
       geometryKey,
       fillKey: `${fillKey}@${opacity}`,
       subpaths: (path.match(/M/g) ?? []).length,
-      alignKey: Array.isArray(element?.content?.align) ? `${element.content.align[0]}/${element.content.align[1]}` : ''
+      alignKey: Array.isArray(element?.content?.align) ? `${element.content.align[0]}/${element.content.align[1]}` : '',
+      fontSize: finite(element?.content?.fontSize) ? element.content.fontSize : 0
     })
   }
   return out
@@ -289,18 +296,24 @@ function pptxShape(node: any): MotionShapeAudit | null {
     geometryKey = `custom|${size}|${subpaths}`
   }
   let fillKey = 'default'
+  // p:pic 的 blipFill 是 p:spPr 的兄弟节点，不在 spPr 里：图片扇段必须从 pic 自身找填充
+  const fillParent = node.localName === 'pic' ? node : spPr
   for (const localName of ['solidFill', 'gradFill', 'blipFill', 'noFill', 'pattFill']) {
-    const fillNode = spPr ? directChild(spPr, localName) : undefined
+    const fillNode = fillParent ? directChild(fillParent, localName) : undefined
     if (!fillNode) continue
     const color = firstElement(fillNode, 'srgbClr')?.getAttribute?.('val') ?? ''
     const alpha = firstElement(fillNode, 'alpha')?.getAttribute?.('val') ?? '100000'
-    fillKey = `${localName}:${color}:${Math.round(Number(alpha) / 1000) / 100}`
+    // 图片扇段的「颜色」是它嵌的那张图：不同 rId 就是不同扇面，不能算同色
+    const embed = localName === 'blipFill' ? (firstElement(fillNode, 'blip')?.getAttribute?.('r:embed') ?? '') : ''
+    fillKey = `${localName}:${color}:${embed}:${Math.round(Number(alpha) / 1000) / 100}`
     break
   }
+  // useBgFill 是 p:sp 的属性而非填充节点：折射亮窗靠它取背景，四重对称是设计意图，不算「不表达进度」
+  if (node.getAttribute?.('useBgFill') === '1') fillKey = 'useBgFill'
   const bodyPr = txBody ? directChild(txBody, 'bodyPr') : undefined
   const pPr = txBody ? firstElement(txBody, 'pPr') : undefined
   const alignKey = `${pPr?.getAttribute?.('algn') ?? ''}/${bodyPr?.getAttribute?.('anchor') ?? ''}`
-  return { elementId: name, rotation: Number.isFinite(rot) ? rot / 60000 : 0, bounds, text, geometryKey, fillKey, subpaths, alignKey }
+  return { elementId: name, rotation: Number.isFinite(rot) ? rot / 60000 : 0, bounds, text, geometryKey, fillKey, subpaths, alignKey, fontSize: Number(firstElement(txBody, 'rPr')?.getAttribute?.('sz') ?? firstElement(txBody, 'defRPr')?.getAttribute?.('sz') ?? 0) / 100 }
 }
 
 function pptxPages(files: Record<string, Uint8Array>): AuditPage[] {
@@ -551,7 +564,7 @@ function designIssues(pages: AuditPage[]): MotionAuditIssue[] {
     }
     if (sectors.length === 0) return
 
-    const wheelShapes = to.shapes.filter((shape) => !shape.text && (sectors.includes(shape) || WHEEL_NAME.test(shape.elementId)))
+    const wheelShapes = to.shapes.filter((shape) => !shape.text && (sectors.includes(shape) || WHEEL_NAME.test(shape.elementId)) && !/fade|mask/.test(shape.elementId))
     const wheel = unionBounds(wheelShapes)
     const [cx, cy] = rectCenter(wheel)
     const size = Math.min(wheel[2], wheel[3])
@@ -567,7 +580,7 @@ function designIssues(pages: AuditPage[]): MotionAuditIssue[] {
     const decimals = Math.round(degrees * 10) / 10
 
     if (from && wholeSteps) {
-      const identical = new Set(sectors.map((sector) => sector.fillKey)).size === 1
+      const identical = new Set(sectors.map((sector) => sector.fillKey)).size === 1 && !String(sectors[0]?.fillKey ?? '').startsWith('useBgFill')
       if (identical) {
         issues.push({
           severity: 'warning',
@@ -601,10 +614,13 @@ function designIssues(pages: AuditPage[]): MotionAuditIssue[] {
       // 轮毂文字可以占满轮毂（配方轮毂直径约 0.45d），阈值取 0.40d 才不会把中心字误判成正文。
       return b[0] >= cx - size * 0.4 && b[0] + b[2] <= cx + size * 0.4 && b[1] >= cy - size * 0.4 && b[1] + b[3] <= cy + size * 0.4
     }
-    const hubTexts = to.shapes.filter((shape) => shape.text && insideHub(shape))
+    // 环带上的章节字母（wheel-label-*）是导航环的标注，既不是正文也不是轮毂中心字
+    const isRingLabel = (id: string): boolean => /^wheel-label-/.test(id)
+    // 洞内大字才是轮毂中心字；洞内的小字正文是 giant 预设的合法安全区，不该被当成「中心字没居中」
+    const hubTexts = to.shapes.filter((shape) => shape.text && insideHub(shape) && !isRingLabel(shape.elementId) && shape.fontSize >= size * 0.03)
     const hubSet = new Set(hubTexts.map((shape) => shape.elementId))
     for (const text of to.shapes.filter((shape) => shape.text)) {
-      if (hubSet.has(text.elementId)) continue
+      if (hubSet.has(text.elementId) || isRingLabel(text.elementId) || insideHub(text)) continue
       const gap = rectCircleGap(text.bounds, cx, cy, ringR)
       if (gap >= MIN_TEXT_GAP) continue
       issues.push({

@@ -60,6 +60,9 @@
 | `pulse` | false | 进入新章那一页：轮缘放大 12%、描边加粗 |
 | `pointer` | true | 正上方指针；没有章节语义的场合才关掉 |
 | `accent` | `#C9A24A` | 当前章扇叶与轮缘的颜色（6 位 HEX） |
+| `themePack` | 无 | 配色主题包：`academic`（金 #C9A24A / 深金 #8E6B14）/ `tech`（青 #38BDC8 / 深青 #1E7F8C）/ `civic`（朱 #C4453C / 深朱 #8E2F28）。显式 `accent` / `palette` 优先于主题包 |
+| `intraStepDeg` | 0 | 章内微转：chapter 模式下本页在当前章姿态上再转的度数，夹逼 ±(扇叶角×0.35)，让章内页也有连续转动而不越到下一章；指针随轮盘同转，审计不报「指针没有指向对象」 |
+| `hubMarkColor` | 随 style | 轮毂主字/副行颜色；dial 默认深墨 `#2A3440`（盘面纸白），mechanical/compass 默认纸白；导航环配纸白底时传深墨或强调色 |
 | `theme` | `light` | `light`（浅底深扇叶）/ `dark`（深底白扇叶） |
 | `hubMark` | 章号 `01`… | 轮毂主字；封面默认取第一章前 4 字，结尾为「结」 |
 | `showName` | true | 轮毂副行显示章名 |
@@ -89,12 +92,34 @@
 
 ## 风格：dial（细刻度仪表）
 
-来源：一次零上下文实测里自发长出来的刻度盘形态，已固化成第三个 style，参数逐值取自那份产物。
+来源：一次零上下文实测里自发长出来的刻度盘形态；第一版逐刻度做元素被用户否掉（「刻度没有顺时针转动，而是直线从 1 平滑到 2」），第二版改成整弧刚性旋转后固化。
 
-- 形态：36 根细刻度（`wheel-tick-00..35`）按章分成 n 段弧；当前章那一弧用 accent 且刻度更长（0.078d），下一弧中等（0.058d），其余短而暗（0.042d）。没有扇面、没有实心表圈。
-- 结构件：`wheel-halo-0/1`（两层深色底）、`wheel-rim`（1pt 描边圆）、`wheel-hub` + `wheel-hub-ring`（描边圆，非实心）、`wheel-cursor`（当前弧末端的白点）、`wheel-pointer`（顶部小三角，可用 pointer:false 关掉）。
-- 转动语义：**章界整体退一格**，基准角 = 305 − (360/n)×activeIndex（n=3 → 305/185/65）；章内各页基准角不变，所以章内是静的、换章才「咔」一下。封面/结尾固定 185。
-- 刻度几何：中心半径 0.433d，宽 max(1.2, 0.0055d)，位置角 = 自身 rotation − 90°。
-- 适用：学术、严肃、克制题材；内容页用 `placement:'compact'` 缩成小盘，章页/封面用 sidebar 或 custom 大盘。
-- 与 mechanical 的取舍：要「一直转、色彩推进」用 mechanical；要「刻度、章界步进、安静」用 dial。
-- 已验证样板：`D:\Projects\dial-sample`（6 页，ppt_check 通过、Morph byObject 6、共享元素对 5、警告 0，PowerPoint 实渲 6 页 + MP4）。
+- 形态：**n 段弧 `wheel-arc-0..n-1`，每段是一个 custGeom**，该弧的刻度（`ticksPerArc = max(3, round(36/n))` 根）作为它的子路径。刻度中心半径 0.433d、宽 max(1.2, 0.0055d)、长 0.062d。没有扇面、没有实心表圈。
+- 结构件：`wheel-halo-0/1`（两层深色底）、`wheel-rim`（1pt 描边圆）、`wheel-hub` + `wheel-hub-ring`（描边圆）、`wheel-pointer`（顶部小三角，pointer:false 可关）。**没有 cursor**。
+- 转动语义：**整弧刚性旋转**，四段弧共用 `rotation = activeIndex × 360/n`（顺时针）；颜色按章固定（arcColors 循环），透明度表进度：当前 1 / 已读 0.62 / 未读 0.34。指针固定顶部，当前章那段弧恒停在指针下。封面 rotation 0，结尾 (n−1)×360/n。
+- **为什么不能逐刻度做元素**：Morph 对多个小元素逐个插值位置，走的是弦线而不是圆弧——看起来是「1 平滑滑到 2」，不是转动。刚性旋转必须「单个形状 + 整体 rotation」。
+- 审计配合：`deck_motion_audit` 的扇叶识别认 `arc` 前缀，且多形状弧组优先于「单个多子路径形状」，否则一段弧的 12 根刻度子路径会被误认成整轮。
+- 适用：学术、严肃、克制题材；内容页 `placement:'compact'` 小盘，章页/封面 sidebar 或 custom 大盘。
+- 与 mechanical 的取舍：要「四色扇面、一直转、色彩推进」用 mechanical；要「刻度、章界步进、安静」用 dial。
+
+## 已验证样板索引
+
+| 风格 | 工程 | 页数 | 验证 |
+|---|---|---|---|
+| dial | `D:\Projects\dial-sample` | 6 | ppt_check 0 blocker；源码审计 0 警告；COM 6 页 + MP4；`transition2.png` 四帧确认整弧刚性旋转 |
+| mechanical | `D:\Projects\wheel-mechanical-sample` | 8 | ppt_check 0 blocker；COM 8 页 + MP4；`transition.png` 四帧确认扇面刚性旋转 |
+| compass | `D:\Projects\wheel-compass-sample` | 8 | 同上；`wheel_zoom.png` 核对金/灰/蓝三层对比 |
+| arc-window | `D:\Projects\wheel-arc-sample` | 6 | 折射亮窗 useBgFill；四重对称转 90° 不报「不表达进度」；洞内左栏正文安全 |
+| wheel-nav | `D:\Projects\wheel-nav-sample` | 6 | 图片扇段导航环；环带字母纸白+阴影可读；审计 0 警告 |
+| 画廊（全款式） | `D:\Projects\wheel-gallery` | 16 | 五种款式同册对照，含 themePack / intraStepDeg / hubMarkColor 实例；审计 0 警告 |
+| SS40 1:1 复刻 | `D:\Projects\wheel-ss40-1to1` | 19 | 几何逐项取自模板；封面文字收窄到轮盘左外侧后审计 0 警告 |
+
+生成器：`D:\Projects\_gen-dial-sample.mjs`、`D:\Projects\_gen-mech-sample.mjs <style>`、`D:\Projects\_gen-gallery.mjs`、`D:\Projects\_gen-wheel.cjs`（直接 import 核心 .ts，Node 24 原生剥类型；先 `ppt_create` 建空工程再跑）。
+
+## 通宵增强（2026-12-12 固化）
+
+- **themePack**：三套主题包一次换全轮配色，避免每册手调 HEX；显式 accent/palette 仍优先，便于单点覆盖。
+- **intraStepDeg**：章内微转。只换章才转的罗盘在长章里会「停住」；微转让章内页也有连续转动，夹逼 ±0.35 扇叶角保证不越章；指针同转，进度语义不破坏。
+- **hubMarkColor**：轮毂字色随盘面明暗自动取反（dial 纸白盘 → 深墨字），也可显式覆盖；修掉「纸白字压纸白盘」的不可读缺陷。
+- **wheel-halo 出血声明**：光晕边缘 alpha 0，sidebar 贴左必然出血，配方直接写 `allowOverflow: true`，质检只给 warning 不阻断。
+- **审计配合**：`deck_motion_audit` 的轮毂判定改为「洞内且字号 ≥ 轮径×3%」——giant 折射窗洞内的左栏正文是合法安全区，不再被误报「中心字没居中」；环带字母 `wheel-label-*` 与渐隐/遮罩层一律豁免正文与轮心检查。

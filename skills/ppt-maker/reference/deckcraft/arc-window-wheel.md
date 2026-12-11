@@ -104,6 +104,7 @@ const hits = (x, y, w, h) => { /* 8×8 采样任一点 inRing 即 true */ }
 - `deck.pptd` 的 `export.transition: 'morph'`。
 - **目标页的共用元素不能带入场动画**，否则 `deck_motion_audit` 报 `duplicate-entrance` blocker。
 - 审计用 `deck_motion_audit pptx=`（`dir=` 模式看不到 OOXML 真相）。
+- 折射窗的审计语义：`useBgFill` 扇叶是**四重对称的亮窗**，转 90° 的整数倍是设计意图（窗在照片上扫过），审计不报「轮盘不表达进度」；洞（`r < innerR`）里的左栏正文是合法安全区，审计按「洞内且字号 ≥ 轮径×3%」才认轮毂中心字，不会把正文误报成「中心字没居中」。
 
 ## 5. 失败表现
 

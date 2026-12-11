@@ -197,6 +197,24 @@ describe('motion-design 轮盘设计规则（指针指向 / 转角语义 / 文�
     expect(report.pairs[0]?.sharedElementIds).toContain('wheel-arc-0')
   })
 
+  it('章内微转（intraStepDeg）：指针随轮盘同转 → 不报「指针没有指向对象」', async () => {
+    const first = await recipeElements({ activeIndex: 1, intraStepDeg: 0 })
+    const second = await recipeElements({ activeIndex: 1, intraStepDeg: 6 })
+    const body = { elementId: 'body', elementType: 'text', bounds: [348, 60, 540, 380], content: { text: '正文', fontSize: 18 } }
+    await writeWheelProject([[...first, body], [...second, body]])
+    const report = await auditMotionProject(cwd, { dir: '.' })
+    expect(design(report)).toEqual([])
+  })
+
+  it('折射亮窗（useBgFill）转 90° 不报「不表达进度」：四重对称是设计意图', async () => {
+    const { buildArcWindowRecipe } = await import('../src/core/deckcraft/arc-window-recipe.js')
+    const first = buildArcWindowRecipe({ image: 'media/a.jpg', rotation: 0 }).elements as any[]
+    const second = buildArcWindowRecipe({ image: 'media/a.jpg', rotation: 90 }).elements as any[]
+    await writeWheelProject([first, second])
+    const report = await auditMotionProject(cwd, { dir: '.' })
+    expect(design(report)).toEqual([])
+  })
+
   it('正文贴轮盘 + 轮毂主字偏心 → 两条独立警告', async () => {
     const elements = await recipeElements({ activeIndex: 0 })
     const shifted = elements.map((element) =>

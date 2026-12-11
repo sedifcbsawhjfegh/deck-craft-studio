@@ -42,6 +42,8 @@ export interface CompassWheelOptions {
   theme?: CompassTheme
   /** hub 主字；缺省为两位章号（chapter/end）或首章名前 4 字（cover）。 */
   hubMark?: string
+  /** hub 主字/副行颜色；缺省 dial 用深墨（盘面是纸白）、其余用纸白（轮毂是深色）。 */
+  hubMarkColor?: string
   /** hub 副行是否显示章名，默认 true。 */
   showName?: boolean
   /** 轮缘脉冲（进入新章的那一页置 true）。 */
@@ -58,6 +60,10 @@ export interface CompassWheelOptions {
   style?: 'compass' | 'mechanical' | 'dial'
   /** mechanical 的四色扇面调色板（6 位 HEX），按扇叶序号循环；缺省为四档冷钢色。 */
   palette?: string[]
+  /** 配色主题包：academic（默认，黄铜+青灰）/ tech（青蓝）/ civic（政务红）。显式 accent/palette 优先于主题包。 */
+  themePack?: 'academic' | 'tech' | 'civic'
+  /** 章内微转角度（度）：只在 chapter 模式生效，夹逼到 ±扇面角×35%；指针同步转同样的角度，指向关系不变。 */
+  intraStepDeg?: number
   /** 待安全校验的正文文本框。 */
   texts?: CompassTextBox[]
   fontFamily?: string
@@ -97,6 +103,28 @@ export function normalize360(deg: number): number {
   const normalized = value < 0 ? value + 360 : value
   return normalized === 0 ? 0 : normalized
 }
+
+/** 配色主题包：accent / 扇面循环色 / dial 弧尾色 / 渐变收尾色。显式 accent、palette 优先。 */
+const THEME_PACKS = {
+  academic: {
+    accent: '#C9A24A',
+    palette: ['#6F8DA8', '#5E9A94', '#A0855F', '#8E8FB4'],
+    arcTail: ['#5E9A94', '#6F8DA8', '#8E8FB4', '#A0855F', '#7E8B98', '#9A7FA8', '#6E9A6E'],
+    gradEnd: '#8E6B14'
+  },
+  tech: {
+    accent: '#38BDC8',
+    palette: ['#2E6E8E', '#3E8E7E', '#4A6FA5', '#5E7EA8'],
+    arcTail: ['#3E8E7E', '#2E6E8E', '#5E7EA8', '#4A6FA5', '#4E8E9E', '#6E7EA8', '#3E9E8E'],
+    gradEnd: '#1E7F8C'
+  },
+  civic: {
+    accent: '#C4453C',
+    palette: ['#8E4A44', '#A8655E', '#7E5A56', '#9A7068'],
+    arcTail: ['#A8655E', '#8E4A44', '#9A7068', '#7E5A56', '#8E6A62', '#A87E76', '#9E5A52'],
+    gradEnd: '#8E2F28'
+  }
+} as const
 
 export function compassSectorAngle(chapterCount: number): number {
   assert(Number.isInteger(chapterCount) && chapterCount >= 2 && chapterCount <= 8, 'chapters 数量须为 2–8')
@@ -201,7 +229,10 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
   assert(Number.isInteger(activeIndex) && activeIndex >= 0 && activeIndex < n, `activeIndex 须为 0–${n - 1}`)
   const theme: CompassTheme = options.theme ?? 'light'
   assert(theme === 'light' || theme === 'dark', 'theme 须为 light 或 dark')
-  const accent = options.accent ?? '#C9A24A'
+  const packName = options.themePack ?? 'academic'
+  assert(packName === 'academic' || packName === 'tech' || packName === 'civic', "themePack 须为 'academic'、'tech' 或 'civic'")
+  const pack = THEME_PACKS[packName]
+  const accent = options.accent ?? pack.accent
   assert(/^#[0-9A-Fa-f]{6}$/.test(accent), 'accent 须为 6 位 HEX（如 #C9A24A）')
   const gapDeg = options.gapDeg ?? 3
   assert(Number.isFinite(gapDeg) && gapDeg >= 0 && gapDeg < 360 / n - 4, 'gapDeg 须在 0 与扇叶角−4 之间')
@@ -209,7 +240,7 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
   const style = options.style ?? 'compass'
   assert(style === 'compass' || style === 'mechanical' || style === 'dial', "style 须为 'compass'、'mechanical' 或 'dial'")
   const isDial = style === 'dial'
-  const palette = options.palette ?? ['#6F8DA8', '#5E9A94', '#A0855F', '#8E8FB4']
+  const palette = options.palette ?? [...pack.palette]
   if (style === 'mechanical') {
     assert(Array.isArray(palette) && palette.length >= 2 && palette.every((c) => /^#[0-9A-Fa-f]{6}$/.test(c)), 'palette 须为至少 2 个 6 位 HEX')
   }
@@ -249,9 +280,26 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
   const innerR = round(diameter * (style === 'mechanical' ? 0.22 : 0.27))
   const hubR = round(diameter * (isDial ? 0.262 : style === 'mechanical' ? 0.225 : 0.29))
   const span = compassSectorAngle(n)
-  const rotation = isDial
+  const baseRotation = isDial
     ? (mode === 'cover' ? 0 : (mode === 'end' ? n - 1 : activeIndex) * (360 / n))
     : mode === 'cover' ? 0 : mode === 'end' ? compassWheelRotation(n, n - 1) : compassWheelRotation(n, activeIndex)
+  // 章内微转：让同一章的多页不死静。指针随轮盘一起转同样的角度，指向关系不变。
+  const intraLimit = span * 0.35
+  const intraRaw = options.intraStepDeg ?? 0
+  assert(typeof intraRaw === 'number' && Number.isFinite(intraRaw), 'intraStepDeg 须为有限数字')
+  const intra = mode === 'chapter' ? Math.max(-intraLimit, Math.min(intraLimit, intraRaw)) : 0
+  if (options.intraStepDeg !== undefined && mode !== 'chapter') warnings.push('intraStepDeg 只在 chapter 模式生效，已忽略')
+  if (options.intraStepDeg !== undefined && mode === 'chapter' && Math.abs(intraRaw) > intraLimit) warnings.push(`intraStepDeg 超出 ±${round(intraLimit)}°（扇面角的 35%），已夹逼`)
+  const rotation = baseRotation + intra
+  const spinPointer = (b: [number, number, number, number], rot: number): { bounds: [number, number, number, number]; rotation: number } => {
+    if (!intra) return { bounds: b, rotation: rot }
+    const rad = (intra * Math.PI) / 180
+    const dx = b[0] + b[2] / 2 - cx
+    const dy = b[1] + b[3] / 2 - cy
+    const nx = cx + dx * Math.cos(rad) - dy * Math.sin(rad)
+    const ny = cy + dx * Math.sin(rad) + dy * Math.cos(rad)
+    return { bounds: [round(nx - b[2] / 2), round(ny - b[3] / 2), b[2], b[3]], rotation: rot + intra }
+  }
   const pulse = options.pulse === true && mode === 'chapter' && activeIndex > 0
   if (options.pulse === true && mode !== 'chapter') warnings.push('pulse 只在 chapter 模式生效，已忽略')
   if (options.pulse === true && mode === 'chapter' && activeIndex === 0) warnings.push('首章没有「进入新章」事件，pulse 已忽略')
@@ -278,8 +326,8 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
     const rimColor = dark ? '#2C3B45' : '#B9C2CB'
     const hubLineColor = dark ? '#38454F' : '#9AA6B2'
     const hubRingColor = dark ? '#6B5A34' : '#A98C46'
-    const arcColors = [accent, '#5E9A94', '#6F8DA8', '#8E8FB4', '#A0855F', '#7E8B98', '#9A7FA8', '#6E9A6E']
-    const dialRotation = mode === 'cover' ? 0 : (mode === 'end' ? n - 1 : activeIndex) * stepDeg
+    const arcColors = [accent, ...pack.arcTail]
+    const dialRotation = rotation
     elements.push({
       elementId: 'wheel-halo-0',
       elementType: 'shape',
@@ -372,12 +420,13 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
     if (options.pointer !== false) {
       const pw = round(diameter * 0.045)
       const ph = round(diameter * 0.028)
+      const spun = spinPointer([round(cx - pw / 2), round(cy - diameter / 2 - 4), pw, ph], 180)
       elements.push({
         elementId: 'wheel-pointer',
         elementType: 'shape',
         shapeName: 'triangle',
-        bounds: [round(cx - pw / 2), round(cy - diameter / 2 - 4), pw, ph],
-        rotation: 180,
+        bounds: spun.bounds,
+        rotation: spun.rotation,
         allowOverflow: overflow,
         fill: { type: 'solid', color: accent }
       })
@@ -391,7 +440,8 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
     shapeName: 'ellipse',
     bounds: [round(cx - diameter / 2 - 26), round(cy - diameter / 2 - 26), diameter + 52, diameter + 52],
     rotation: 0,
-    allowOverflow: overflow,
+    // 光晕边缘 alpha 已归零，出血是设计意图：sidebar 贴左时 halo 必然伸出画布
+    allowOverflow: true,
     fill: {
       type: 'gradient',
       gradientType: 'radial',
@@ -418,7 +468,7 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
       fill:
         style === 'mechanical'
           ? state === 'active'
-            ? { type: 'gradient', angle: 135, stops: [{ position: 0, color: accent }, { position: 0.6, color: accent }, { position: 1, color: '#8E6B14' }] }
+            ? { type: 'gradient', angle: 135, stops: [{ position: 0, color: accent }, { position: 0.6, color: accent }, { position: 1, color: pack.gradEnd }] }
             : { type: 'solid', color: palette[index % palette.length] }
           : { type: 'solid', color: state === 'active' ? accent : base },
       opacity:
@@ -505,11 +555,11 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
       viewBox: [diameter, diameter],
       path: `M${c},${round(c - diameter * 0.44)} L${c + half},2 L${c - half},2 Z`,
       bounds: square,
-      rotation: 0,
+      rotation: intra,
       allowOverflow: overflow,
       fill:
         style === 'mechanical'
-          ? { type: 'gradient', angle: 90, stops: [{ position: 0, color: accent }, { position: 1, color: '#8E6B14' }] }
+          ? { type: 'gradient', angle: 90, stops: [{ position: 0, color: accent }, { position: 1, color: pack.gradEnd }] }
           : { type: 'solid', color: theme === 'light' ? '#102745' : '#F6F4EF' },
       shadow: { color: '#00000059', blur: round(diameter * 0.025), offset: [0, 2] }
     })
@@ -517,6 +567,7 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
   }
 
   const mark = options.hubMark ?? (mode === 'cover' ? Array.from(chapters[0] ?? '').slice(0, 4).join('') : mode === 'end' ? '结' : String(activeIndex + 1).padStart(2, '0'))
+  const hubInk = options.hubMarkColor ?? (isDial ? '#2A3440' : paper)
   const markLength = Array.from(mark).length
   const markSize = markLength <= 2 ? 0.19 : markLength === 3 ? 0.15 : markLength === 4 ? 0.115 : 0.09
   if (markLength > 6) warnings.push(`hubMark「${mark}」超过 6 字，轮毂里会显得挤`)
@@ -539,7 +590,7 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
       text: mark,
       fontSize: round(diameter * markSize),
       bold: true,
-      color: paper,
+      color: hubInk,
       fontFamily,
       padding: [0, 0, 0, 0],
       align: ['center', 'middle']
@@ -559,7 +610,7 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
       content: {
         text: shown,
         fontSize: subFont,
-        color: paper,
+        color: hubInk,
         fontFamily,
         padding: [0, 0, 0, 0],
         align: ['center', 'middle']

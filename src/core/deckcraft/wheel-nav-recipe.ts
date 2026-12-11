@@ -26,6 +26,8 @@ export interface WheelNavRecipeOptions {
   hubImage?: string
   /** 中心静态字（默认当前节字母）。 */
   hubMark?: string
+  /** 中心字颜色：默认奶油白（配深色 hub 图）；浅色 hub 图请传深色系，否则字看不见。 */
+  hubMarkColor?: string
   /** 纸色，遮罩/渐变用。 */
   paperColor?: string
 }
@@ -117,7 +119,8 @@ function textElement(
   fontSize: number,
   color: string,
   fontFamily = '微软雅黑',
-  align: [string, string] = ['center', 'top']
+  align: [string, string] = ['center', 'top'],
+  shadow?: { color: string; blur: number; offset: [number, number] }
 ): Record<string, unknown> {
   return {
     elementId,
@@ -129,7 +132,8 @@ function textElement(
       color,
       fontFamily,
       padding: [0, 0, 0, 0],
-      align
+      align,
+      ...(shadow ? { shadow } : {})
     }
   }
 }
@@ -219,7 +223,7 @@ export function buildWheelNavRecipe(options: WheelNavRecipeOptions): WheelNavRec
       mode === 'cover' ? [440, 280, 80, 40] : [200, 240, 80, 60],
       mark,
       mode === 'cover' ? 20 : 44,
-      '#F8F1E3',
+      options.hubMarkColor ?? '#F8F1E3',
       'Times New Roman',
       ['center', 'middle']
     )
@@ -252,9 +256,10 @@ export function buildWheelNavRecipe(options: WheelNavRecipeOptions): WheelNavRec
           [Math.round(x - 20), Math.round(y - 10), 40, 20],
           String.fromCharCode(65 + i),
           18,
-          '#1F2937',
+          '#F8F1E3',
           'Times New Roman',
-          ['center', 'top']
+          ['center', 'middle'],
+          { color: '#00000099', blur: 4, offset: [0, 1] }
         )
       )
     }
