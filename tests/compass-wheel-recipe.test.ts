@@ -146,3 +146,37 @@ describe('mechanical 风格：默认参数即可落到深色稿', () => {
     expect(() => buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'mechanical', palette: ['red', '#112233'] })).toThrow(CompassWheelRecipeError)
   })
 })
+
+describe('dial 风格：细刻度仪表，章界转一格', () => {
+  const dial = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'dial', mode: 'chapter', activeIndex: 0, theme: 'dark' })
+
+  it('36 根刻度 + 轮缘 + 游标 + 指针，且不生成扇面/表圈', () => {
+    const ticks = dial.elements.filter((element: any) => String(element.elementId).startsWith('wheel-tick-'))
+    expect(ticks).toHaveLength(36)
+    expect(dial.elementIds).toContain('wheel-rim')
+    expect(dial.elementIds).toContain('wheel-cursor')
+    expect(dial.elementIds).toContain('wheel-pointer')
+    expect(dial.elementIds.filter((id: string) => id.startsWith('wheel-sector-'))).toHaveLength(0)
+    expect(dial.elementIds).not.toContain('wheel-bezel')
+  })
+
+  it('章界整体转一格：每进一章基准角退 360/n', () => {
+    const bases = [0, 1, 2, 3].map((i) => buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'dial', mode: 'chapter', activeIndex: i }).rotation)
+    expect(bases).toEqual([305, 215, 125, 35])
+  })
+
+  it('当前章那一弧用强调色且刻度更长，其余更短更暗', () => {
+    const ticks = dial.elements.filter((element: any) => String(element.elementId).startsWith('wheel-tick-')) as any[]
+    const rest = ticks.slice(9)
+    const active = ticks.slice(0, 9)
+    expect(active.every((t: any) => t.fill.color === '#C9A24A')).toBe(true)
+    expect(active.every((t: any) => t.bounds[3] > rest[0].bounds[3])).toBe(true)
+    expect(rest.every((t: any) => t.fill.color !== '#C9A24A')).toBe(true)
+  })
+
+  it('小盘（compact）也能出，刻度宽度不低于 1.2pt', () => {
+    const small = buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'dial', mode: 'chapter', activeIndex: 2, placement: 'compact' })
+    const ticks = small.elements.filter((element: any) => String(element.elementId).startsWith('wheel-tick-'))
+    expect(ticks.every((t: any) => t.bounds[2] >= 1.2)).toBe(true)
+  })
+})

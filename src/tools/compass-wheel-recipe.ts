@@ -58,7 +58,7 @@ export function registerCompassWheelRecipeTool(ctx: PluginToolCtx): (() => void)
       '轮盘只在换章时转一个扇叶角的整数倍，所以指针永远指着当前章；进入新章那页轮缘放大 12% 做一次脉冲；' +
       '自动给出正文安全区 textZone 并校验传入的 texts。' +
       '默认 style=mechanical：四色扇面 + 实心表圈 + 内嵌三角指针 + 更厚的扇面，单页默认参数即可直接落到深色稿；' +
-      'style=compass 为单色扇面 + 空心轮缘的轻量版。' +
+      'style=compass 为单色扇面 + 空心轮缘的轻量版；style=dial 为细刻度仪表（36 根刻度按章分弧，章界整体转一格，适合学术/严肃题材）。' +
       '给 chapters + mode/activeIndex 出单页元素；给 plan（每页属于哪一章）出整册排程与可交给 ppt_edit 的 ops。' +
       '只读，用于纯色底的章节进度指示；照片底的弧形亮窗折射轮盘用 ppt_arc_window_recipe，图片扇段导航环用 ppt_wheel_recipe。' +
       '做完后跑 deck_motion_audit，motion-design 规则会复核指针指向、转角是否表达进度、正文是否贴轮盘、中心字是否居中。',
@@ -85,8 +85,8 @@ export function registerCompassWheelRecipeTool(ctx: PluginToolCtx): (() => void)
         pointer: { type: 'boolean', description: '是否生成指针，默认 true' },
         style: {
           type: 'string',
-          enum: ['compass', 'mechanical'],
-          description: '视觉风格，默认 mechanical（四色扇面 + 实心表圈 + 内嵌三角指针，扇面更厚）；compass=单色扇面 + 空心轮缘'
+          enum: ['compass', 'mechanical', 'dial'],
+          description: '视觉风格，默认 mechanical（四色扇面 + 实心表圈 + 内嵌三角指针，扇面更厚）；compass=单色扇面 + 空心轮缘；dial=细刻度仪表（36 根刻度按章分弧，章界整体转一格，无扇面）'
         },
         palette: { type: 'array', items: { type: 'string' }, description: 'mechanical 的四色扇面调色板（6 位 HEX），按扇叶序号循环' },
         fontFamily: { type: 'string', description: '默认 Microsoft YaHei' },
@@ -138,7 +138,7 @@ export function registerCompassWheelRecipeTool(ctx: PluginToolCtx): (() => void)
           ...(args.showName !== undefined ? { showName: args.showName as boolean } : {}),
           ...(args.gapDeg !== undefined ? { gapDeg: args.gapDeg as number } : {}),
           ...(args.pointer !== undefined ? { pointer: args.pointer as boolean } : {}),
-          style: (args.style as 'compass' | 'mechanical' | undefined) ?? 'mechanical',
+          style: (args.style as 'compass' | 'mechanical' | 'dial' | undefined) ?? 'mechanical',
           ...(args.palette !== undefined ? { palette: args.palette as string[] } : {}),
           ...(args.fontFamily !== undefined ? { fontFamily: args.fontFamily as string } : {})
         }

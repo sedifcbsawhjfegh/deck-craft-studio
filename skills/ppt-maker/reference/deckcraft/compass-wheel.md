@@ -86,3 +86,15 @@
 - 两种风格元素 id 与语义一致，Morph 仍按对象插值；指针永远指向当前章。
 - 单页默认参数（只给 chapters + activeIndex）即可直接落到深色稿，不需要再手写表圈与指针。
 
+
+## 风格：dial（细刻度仪表）
+
+来源：一次零上下文实测里自发长出来的刻度盘形态，已固化成第三个 style，参数逐值取自那份产物。
+
+- 形态：36 根细刻度（`wheel-tick-00..35`）按章分成 n 段弧；当前章那一弧用 accent 且刻度更长（0.078d），下一弧中等（0.058d），其余短而暗（0.042d）。没有扇面、没有实心表圈。
+- 结构件：`wheel-halo-0/1`（两层深色底）、`wheel-rim`（1pt 描边圆）、`wheel-hub` + `wheel-hub-ring`（描边圆，非实心）、`wheel-cursor`（当前弧末端的白点）、`wheel-pointer`（顶部小三角，可用 pointer:false 关掉）。
+- 转动语义：**章界整体退一格**，基准角 = 305 − (360/n)×activeIndex（n=3 → 305/185/65）；章内各页基准角不变，所以章内是静的、换章才「咔」一下。封面/结尾固定 185。
+- 刻度几何：中心半径 0.433d，宽 max(1.2, 0.0055d)，位置角 = 自身 rotation − 90°。
+- 适用：学术、严肃、克制题材；内容页用 `placement:'compact'` 缩成小盘，章页/封面用 sidebar 或 custom 大盘。
+- 与 mechanical 的取舍：要「一直转、色彩推进」用 mechanical；要「刻度、章界步进、安静」用 dial。
+- 已验证样板：`D:\Projects\dial-sample`（6 页，ppt_check 通过、Morph byObject 6、共享元素对 5、警告 0，PowerPoint 实渲 6 页 + MP4）。

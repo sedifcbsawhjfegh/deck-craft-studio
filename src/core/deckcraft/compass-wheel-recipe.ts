@@ -55,7 +55,7 @@ export interface CompassWheelOptions {
    * mechanical = 机械表盘：四色扇面、更厚的扇面（内径 0.22d）、实心表圈、内嵌三角指针。
    * 两种风格的元素 id 与语义一致（指针仍指向当前章），只是观感不同。
    */
-  style?: 'compass' | 'mechanical'
+  style?: 'compass' | 'mechanical' | 'dial'
   /** mechanical 的四色扇面调色板（6 位 HEX），按扇叶序号循环；缺省为四档冷钢色。 */
   palette?: string[]
   /** 待安全校验的正文文本框。 */
@@ -207,7 +207,8 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
   assert(Number.isFinite(gapDeg) && gapDeg >= 0 && gapDeg < 360 / n - 4, 'gapDeg 须在 0 与扇叶角−4 之间')
   const fontFamily = options.fontFamily ?? 'Microsoft YaHei'
   const style = options.style ?? 'compass'
-  assert(style === 'compass' || style === 'mechanical', "style 须为 'compass' 或 'mechanical'")
+  assert(style === 'compass' || style === 'mechanical' || style === 'dial', "style 须为 'compass'、'mechanical' 或 'dial'")
+  const isDial = style === 'dial'
   const palette = options.palette ?? ['#6F8DA8', '#5E9A94', '#A0855F', '#8E8FB4']
   if (style === 'mechanical') {
     assert(Array.isArray(palette) && palette.length >= 2 && palette.every((c) => /^#[0-9A-Fa-f]{6}$/.test(c)), 'palette 须为至少 2 个 6 位 HEX')
@@ -246,9 +247,11 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
 
   const outerR = round(diameter * 0.46)
   const innerR = round(diameter * (style === 'mechanical' ? 0.22 : 0.27))
-  const hubR = round(diameter * (style === 'mechanical' ? 0.225 : 0.29))
+  const hubR = round(diameter * (isDial ? 0.262 : style === 'mechanical' ? 0.225 : 0.29))
   const span = compassSectorAngle(n)
-  const rotation = mode === 'cover' ? 0 : mode === 'end' ? compassWheelRotation(n, n - 1) : compassWheelRotation(n, activeIndex)
+  const rotation = isDial
+    ? (mode === 'chapter' ? normalize360(305 - (360 / n) * activeIndex) : 185)
+    : mode === 'cover' ? 0 : mode === 'end' ? compassWheelRotation(n, n - 1) : compassWheelRotation(n, activeIndex)
   const pulse = options.pulse === true && mode === 'chapter' && activeIndex > 0
   if (options.pulse === true && mode !== 'chapter') warnings.push('pulse 只在 chapter 模式生效，已忽略')
   if (options.pulse === true && mode === 'chapter' && activeIndex === 0) warnings.push('首章没有「进入新章」事件，pulse 已忽略')
@@ -261,6 +264,116 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
 
   const elements: Array<Record<string, unknown>> = []
 
+  if (isDial) {
+    // dial：细刻度仪表（36 根刻度按章分弧），章界整体转一格，内容页可缩成小盘。
+    const dialBase = mode === 'chapter' ? normalize360(305 - (360 / n) * activeIndex) : 185
+    const ticksPerArc = Math.max(3, Math.round(36 / n))
+    const tickCount = ticksPerArc * n
+    const stepDeg = 360 / tickCount
+    const tickR = diameter * 0.433
+    const tickW = Math.max(1.2, round(diameter * 0.0055))
+    const dark = theme === 'dark'
+    const rimColor = dark ? '#2C3B45' : '#B9C2CB'
+    const hubLineColor = dark ? '#38454F' : '#9AA6B2'
+    const hubRingColor = dark ? '#6B5A34' : '#A98C46'
+    const dimTick = dark ? '#33424C' : '#C4CCD4'
+    const nextTick = dark ? '#A5883F' : '#C9A24A'
+    const activeArc = mode === 'end' ? n - 1 : activeIndex
+    elements.push({
+      elementId: 'wheel-halo-0',
+      elementType: 'shape',
+      shapeName: 'ellipse',
+      bounds: [round(cx - diameter * 0.53), round(cy - diameter * 0.53), round(diameter * 1.06), round(diameter * 1.06)],
+      rotation: 0,
+      allowOverflow: overflow,
+      fill: { type: 'solid', color: dark ? '#101B25' : '#EDF1F5' }
+    })
+    elements.push({
+      elementId: 'wheel-halo-1',
+      elementType: 'shape',
+      shapeName: 'ellipse',
+      bounds: [round(cx - diameter * 0.512), round(cy - diameter * 0.512), round(diameter * 1.024), round(diameter * 1.024)],
+      rotation: 0,
+      allowOverflow: overflow,
+      fill: { type: 'solid', color: dark ? '#0D1721' : '#E4EAF0' }
+    })
+    elements.push({
+      elementId: 'wheel-rim',
+      elementType: 'shape',
+      shapeName: 'ellipse',
+      bounds: square,
+      rotation: 0,
+      allowOverflow: overflow,
+      fill: { type: 'none' },
+      border: { color: rimColor, width: 1 }
+    })
+    for (let i = 0; i < tickCount; i += 1) {
+      const arc = Math.floor(i / ticksPerArc)
+      const state = arc === activeArc ? 'active' : arc === (activeArc + 1) % n ? 'next' : 'dim'
+      const rot = normalize360(dialBase + i * stepDeg)
+      const phi = ((rot - 90) * Math.PI) / 180
+      const len = round(diameter * (state === 'active' ? 0.078 : state === 'next' ? 0.058 : 0.042))
+      const px = cx + tickR * Math.cos(phi)
+      const py = cy + tickR * Math.sin(phi)
+      elements.push({
+        elementId: `wheel-tick-${String(i).padStart(2, '0')}`,
+        elementType: 'shape',
+        shapeName: 'rect',
+        bounds: [round(px - tickW / 2), round(py - len / 2), tickW, len],
+        rotation: rot,
+        allowOverflow: overflow,
+        fill: { type: 'solid', color: state === 'active' ? accent : state === 'next' ? nextTick : dimTick }
+      })
+    }
+    const cursorPhi = ((dialBase - 90 + ticksPerArc * stepDeg) * Math.PI) / 180
+    const dot = round(diameter * 0.024)
+    elements.push({
+      elementId: 'wheel-cursor',
+      elementType: 'shape',
+      shapeName: 'ellipse',
+      bounds: [round(cx + diameter * 0.5 * Math.cos(cursorPhi) - dot / 2), round(cy + diameter * 0.5 * Math.sin(cursorPhi) - dot / 2), dot, dot],
+      rotation: 0,
+      allowOverflow: overflow,
+      fill: { type: 'solid', color: paper }
+    })
+    const dialHubR = round(diameter * 0.262)
+    elements.push({
+      elementId: 'wheel-hub',
+      elementType: 'shape',
+      shapeName: 'ellipse',
+      bounds: [round(cx - dialHubR), round(cy - dialHubR), dialHubR * 2, dialHubR * 2],
+      rotation: 0,
+      allowOverflow: overflow,
+      fill: { type: 'none' },
+      border: { color: hubLineColor, width: 1 }
+    })
+    const dialRingR = round(diameter * 0.2437 * (pulse ? 1.12 : 1))
+    elements.push({
+      elementId: 'wheel-hub-ring',
+      elementType: 'shape',
+      shapeName: 'ellipse',
+      bounds: [round(cx - dialRingR), round(cy - dialRingR), dialRingR * 2, dialRingR * 2],
+      rotation: 0,
+      allowOverflow: overflow,
+      fill: { type: 'none' },
+      border: { color: hubRingColor, width: pulse ? 1.5 : 0.75 }
+    })
+    if (options.pointer !== false) {
+      const pw = round(diameter * 0.045)
+      const ph = round(diameter * 0.028)
+      elements.push({
+        elementId: 'wheel-pointer',
+        elementType: 'shape',
+        shapeName: 'triangle',
+        bounds: [round(cx - pw / 2), round(cy - diameter / 2 - 4), pw, ph],
+        rotation: 180,
+        allowOverflow: overflow,
+        fill: { type: 'solid', color: accent }
+      })
+    }
+  }
+
+  if (!isDial) {
   elements.push({
     elementId: 'wheel-halo',
     elementType: 'shape',
@@ -390,15 +503,25 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
       shadow: { color: '#00000059', blur: round(diameter * 0.025), offset: [0, 2] }
     })
   }
+  }
 
   const mark = options.hubMark ?? (mode === 'cover' ? Array.from(chapters[0] ?? '').slice(0, 4).join('') : mode === 'end' ? '结' : String(activeIndex + 1).padStart(2, '0'))
   const markLength = Array.from(mark).length
   const markSize = markLength <= 2 ? 0.19 : markLength === 3 ? 0.15 : markLength === 4 ? 0.115 : 0.09
   if (markLength > 6) warnings.push(`hubMark「${mark}」超过 6 字，轮毂里会显得挤`)
+  const showName = options.showName !== false
+  // 主字框要容得下行高（字号 ×1.28），副行紧贴其下；整组（主字+副行）关于轮心上下对称，
+  // 同时主字自身中心离轮心不超过 10pt（动效审计的居中判据）
+  const markH = round(diameter * markSize * 1.45)
+  const subFont = Math.max(8, Math.min(13, round(diameter * 0.045)))
+  const subH = Math.min(20, round(subFont * 1.5))
+  const hubGap = 0
+  const groupH = markH + (showName ? hubGap + subH : 0)
+  const markY = cy - groupH / 2
   elements.push({
     elementId: 'wheel-hub-mark',
     elementType: 'text',
-    bounds: [round(cx - diameter * 0.3), round(cy - diameter * 0.16), round(diameter * 0.6), round(diameter * 0.21)],
+    bounds: [round(cx - diameter * 0.3), markY, round(diameter * 0.6), markH],
     rotation: 0,
     allowOverflow: overflow,
     content: {
@@ -419,12 +542,12 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
     elements.push({
       elementId: 'wheel-hub-sub',
       elementType: 'text',
-      bounds: [round(cx - diameter * 0.3), round(cy + diameter * 0.06), round(diameter * 0.6), round(diameter * 0.1)],
+      bounds: [round(cx - diameter * 0.3), cy + groupH / 2 - subH, round(diameter * 0.6), subH],
       rotation: 0,
       allowOverflow: overflow,
       content: {
         text: shown,
-        fontSize: Math.max(9, round(diameter * 0.052)),
+        fontSize: subFont,
         color: paper,
         fontFamily,
         padding: [0, 0, 0, 0],
