@@ -250,7 +250,7 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
   const hubR = round(diameter * (isDial ? 0.262 : style === 'mechanical' ? 0.225 : 0.29))
   const span = compassSectorAngle(n)
   const rotation = isDial
-    ? (mode === 'chapter' ? normalize360(305 - (360 / n) * activeIndex) : 185)
+    ? (mode === 'cover' ? 0 : (mode === 'end' ? n - 1 : activeIndex) * (360 / n))
     : mode === 'cover' ? 0 : mode === 'end' ? compassWheelRotation(n, n - 1) : compassWheelRotation(n, activeIndex)
   const pulse = options.pulse === true && mode === 'chapter' && activeIndex > 0
   if (options.pulse === true && mode !== 'chapter') warnings.push('pulse 只在 chapter 模式生效，已忽略')
@@ -265,20 +265,21 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
   const elements: Array<Record<string, unknown>> = []
 
   if (isDial) {
-    // dial：细刻度仪表（36 根刻度按章分弧），章界整体转一格，内容页可缩成小盘。
-    const dialBase = mode === 'chapter' ? normalize360(305 - (360 / n) * activeIndex) : 185
+    // dial：刻度按章分成 n 段弧，**每段弧是一个自定义几何形状**（若干根刻度作为子路径）。
+    // 整段弧绕轮心刚性旋转：Morph 只插值 xfrm 的 rotation；若逐根刻度各自成元素，
+    // Morph 会把每根刻度的位置按直线（弦）插值，看起来是平移而不是转动。
+    const stepDeg = 360 / n
     const ticksPerArc = Math.max(3, Math.round(36 / n))
-    const tickCount = ticksPerArc * n
-    const stepDeg = 360 / tickCount
+    const tickStep = stepDeg / ticksPerArc
     const tickR = diameter * 0.433
     const tickW = Math.max(1.2, round(diameter * 0.0055))
+    const tickL = round(diameter * 0.062)
     const dark = theme === 'dark'
     const rimColor = dark ? '#2C3B45' : '#B9C2CB'
     const hubLineColor = dark ? '#38454F' : '#9AA6B2'
     const hubRingColor = dark ? '#6B5A34' : '#A98C46'
-    const dimTick = dark ? '#33424C' : '#C4CCD4'
-    const nextTick = dark ? '#A5883F' : '#C9A24A'
-    const activeArc = mode === 'end' ? n - 1 : activeIndex
+    const arcColors = [accent, '#5E9A94', '#6F8DA8', '#8E8FB4', '#A0855F', '#7E8B98', '#9A7FA8', '#6E9A6E']
+    const dialRotation = mode === 'cover' ? 0 : (mode === 'end' ? n - 1 : activeIndex) * stepDeg
     elements.push({
       elementId: 'wheel-halo-0',
       elementType: 'shape',
@@ -307,35 +308,45 @@ export function buildCompassWheelRecipe(options: CompassWheelOptions): CompassWh
       fill: { type: 'none' },
       border: { color: rimColor, width: 1 }
     })
-    for (let i = 0; i < tickCount; i += 1) {
-      const arc = Math.floor(i / ticksPerArc)
-      const state = arc === activeArc ? 'active' : arc === (activeArc + 1) % n ? 'next' : 'dim'
-      const rot = normalize360(dialBase + i * stepDeg)
-      const phi = ((rot - 90) * Math.PI) / 180
-      const len = round(diameter * (state === 'active' ? 0.078 : state === 'next' ? 0.058 : 0.042))
-      const px = cx + tickR * Math.cos(phi)
-      const py = cy + tickR * Math.sin(phi)
+    const c0 = diameter / 2
+    const arcPath = (i: number): string => {
+      let d = ''
+      for (let j = 0; j < ticksPerArc; j += 1) {
+        const deg = stepDeg / 2 - (j + 0.5) * tickStep - i * stepDeg
+        const phi = ((deg - 90) * Math.PI) / 180
+        const ux = Math.cos(phi)
+        const uy = Math.sin(phi)
+        const vx = -Math.sin(phi)
+        const vy = Math.cos(phi)
+        const px = c0 + tickR * ux
+        const py = c0 + tickR * uy
+        const hl = tickL / 2
+        const hw = tickW / 2
+        const pts: Array<[number, number]> = [
+          [px + hl * ux + hw * vx, py + hl * uy + hw * vy],
+          [px + hl * ux - hw * vx, py + hl * uy - hw * vy],
+          [px - hl * ux - hw * vx, py - hl * uy - hw * vy],
+          [px - hl * ux + hw * vx, py - hl * uy + hw * vy]
+        ]
+        d += `M${round(pts[0][0])},${round(pts[0][1])} L${round(pts[1][0])},${round(pts[1][1])} L${round(pts[2][0])},${round(pts[2][1])} L${round(pts[3][0])},${round(pts[3][1])} Z `
+      }
+      return d.trim()
+    }
+    for (let i = 0; i < n; i += 1) {
+      const state = mode === 'cover' ? (i === 0 ? 'active' : 'upcoming') : mode === 'end' ? (i === n - 1 ? 'active' : 'done') : i === activeIndex ? 'active' : i < activeIndex ? 'done' : 'upcoming'
       elements.push({
-        elementId: `wheel-tick-${String(i).padStart(2, '0')}`,
+        elementId: `wheel-arc-${i}`,
         elementType: 'shape',
-        shapeName: 'rect',
-        bounds: [round(px - tickW / 2), round(py - len / 2), tickW, len],
-        rotation: rot,
+        shapeName: 'custom',
+        viewBox: [diameter, diameter],
+        path: arcPath(i),
+        bounds: square,
+        rotation: dialRotation,
         allowOverflow: overflow,
-        fill: { type: 'solid', color: state === 'active' ? accent : state === 'next' ? nextTick : dimTick }
+        fill: { type: 'solid', color: arcColors[i % arcColors.length] },
+        opacity: state === 'active' ? 1 : state === 'done' ? 0.62 : 0.34
       })
     }
-    const cursorPhi = ((dialBase - 90 + ticksPerArc * stepDeg) * Math.PI) / 180
-    const dot = round(diameter * 0.024)
-    elements.push({
-      elementId: 'wheel-cursor',
-      elementType: 'shape',
-      shapeName: 'ellipse',
-      bounds: [round(cx + diameter * 0.5 * Math.cos(cursorPhi) - dot / 2), round(cy + diameter * 0.5 * Math.sin(cursorPhi) - dot / 2), dot, dot],
-      rotation: 0,
-      allowOverflow: overflow,
-      fill: { type: 'solid', color: paper }
-    })
     const dialHubR = round(diameter * 0.262)
     elements.push({
       elementId: 'wheel-hub',

@@ -525,7 +525,7 @@ function designIssues(pages: AuditPage[]): MotionAuditIssue[] {
     const groups = new Map<string, MotionShapeAudit[]>()
     for (const shape of to.shapes) {
       if (shape.text) continue
-      const match = /^(.*(?:sector|blade|segment|petal))[-_](\d+)$/i.exec(shape.elementId)
+      const match = /^(.*(?:sector|blade|segment|petal|arc))[-_](\d+)$/i.exec(shape.elementId)
       if (!match) continue
       const key = `${match[1]}|${shape.bounds.join(',')}`
       groups.set(key, [...(groups.get(key) ?? []), shape])
@@ -535,13 +535,18 @@ function designIssues(pages: AuditPage[]): MotionAuditIssue[] {
     }
     let sectors: MotionShapeAudit[] = []
     let period = 360
+    let bestRank = -1
     for (const members of groups.values()) {
       const order = members.length > 1 ? members.length : members[0]?.subpaths ?? 0
       if (order < 2) continue
       const area = members[0]?.bounds[2] ?? 0
-      if (area >= (sectors[0]?.bounds[2] ?? 0)) {
+      // 真正的扇叶组（多个同前缀形状）优先于「单个多子路径形状」：
+      // dial 的一段弧自身就有 12 根刻度子路径，若按 solo 认成整轮，对称周期与配色都会算错
+      const rank = members.length > 1 ? 1 : 0
+      if (rank > bestRank || (rank === bestRank && area >= (sectors[0]?.bounds[2] ?? 0))) {
         sectors = members
         period = 360 / order
+        bestRank = rank
       }
     }
     if (sectors.length === 0) return

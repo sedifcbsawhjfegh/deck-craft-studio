@@ -187,6 +187,16 @@ describe('motion-design 轮盘设计规则（指针指向 / 转角语义 / 文�
     expect(report.pairs[0]?.sharedElementIds).toContain('wheel-pointer')
   })
 
+  it('dial 整弧刚性旋转：弧组按 4 段算周期，配色各异 → 不误报「不表达进度」', async () => {
+    const first = await recipeElements({ style: 'dial', activeIndex: 0, theme: 'dark' })
+    const second = await recipeElements({ style: 'dial', activeIndex: 1, theme: 'dark' })
+    const body = { elementId: 'body', elementType: 'text', bounds: [348, 60, 540, 380], content: { text: '正文', fontSize: 18 } }
+    await writeWheelProject([[...first, body], [...second, body]])
+    const report = await auditMotionProject(cwd, { dir: '.' })
+    expect(design(report)).toEqual([])
+    expect(report.pairs[0]?.sharedElementIds).toContain('wheel-arc-0')
+  })
+
   it('正文贴轮盘 + 轮毂主字偏心 → 两条独立警告', async () => {
     const elements = await recipeElements({ activeIndex: 0 })
     const shifted = elements.map((element) =>
