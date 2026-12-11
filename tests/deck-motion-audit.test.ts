@@ -130,3 +130,73 @@ describe('deck_motion_audit', () => {
     await expect(auditMotionProject(cwd, {})).rejects.toMatchObject({ code: 'InvalidArgument' })
   })
 })
+
+describe('motion-design 轮盘设计规则（指针指向 / 转角语义 / 文字间距 / 中心字）', () => {
+  const CHAPTERS = ['问题', '证据', '对策']
+
+  async function recipeElements(options: Record<string, unknown>): Promise<any[]> {
+    const { buildCompassWheelRecipe } = await import('../src/core/deckcraft/compass-wheel-recipe.js')
+    return buildCompassWheelRecipe({ chapters: CHAPTERS, ...options }).elements as any[]
+  }
+
+  async function writeWheelProject(pageElements: any[][]): Promise<void> {
+    const YAML = await import('yaml')
+    await mkdir(path.join(cwd, 'pages'), { recursive: true })
+    await writeFile(
+      path.join(cwd, 'deck.pptd'),
+      ['schema: 2', 'profile: generate', 'title: wheel', 'size: [960, 540]', 'export:', '  transition: morph', '  animations: auto', 'pages:', ...pageElements.map((_, index) => `  - pages/0${index + 1}.page`), ''].join('\n')
+    )
+    for (let index = 0; index < pageElements.length; index += 1) {
+      await writeFile(path.join(cwd, `pages/0${index + 1}.page`), YAML.stringify({ elements: pageElements[index] }, { lineWidth: 0 }))
+    }
+    await writeFile(path.join(cwd, 'manifest.json'), JSON.stringify({ revision: 0, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', designSystem: null, theme: null, checksum: 'fixture' }))
+  }
+
+  function design(report: Awaited<ReturnType<typeof auditMotionProject>>): string[] {
+    return report.issues.filter((issue) => issue.category === 'motion-design').map((issue) => `${issue.elementId}: ${issue.description}`)
+  }
+
+  it('同色扇叶转整数倍对称角 → 轮盘不表达进度', async () => {
+    const first = await recipeElements({ mode: 'cover' })
+    const second = (await recipeElements({ mode: 'cover' })).map((element) =>
+      element.elementId.startsWith('wheel-sector-') ? { ...element, rotation: 120 } : element
+    )
+    await writeWheelProject([first, second])
+    const report = await auditMotionProject(cwd, { dir: '.' })
+    expect(design(report).join('\n')).toContain('不表达进度')
+    expect(report.pass).toBe(true)
+  })
+
+  it('指针不动而轮盘转非整数倍角 → 指针没有指向对象', async () => {
+    const first = await recipeElements({ activeIndex: 0 })
+    const second = (await recipeElements({ activeIndex: 0 })).map((element) =>
+      element.elementId.startsWith('wheel-sector-') ? { ...element, rotation: 50 } : element
+    )
+    await writeWheelProject([first, second])
+    const report = await auditMotionProject(cwd, { dir: '.' })
+    expect(design(report).join('\n')).toContain('没有指向对象')
+  })
+
+  it('配方排程（章章递进 + 正文在 textZone）不产生 motion-design 警告', async () => {
+    const first = await recipeElements({ activeIndex: 0 })
+    const second = await recipeElements({ activeIndex: 1 })
+    const body = { elementId: 'body', elementType: 'text', bounds: [348, 60, 540, 380], content: { text: '正文', fontSize: 18 } }
+    await writeWheelProject([[...first, body], [...second, body]])
+    const report = await auditMotionProject(cwd, { dir: '.' })
+    expect(design(report)).toEqual([])
+    expect(report.pairs[0]?.sharedElementIds).toContain('wheel-pointer')
+  })
+
+  it('正文贴轮盘 + 轮毂主字偏心 → 两条独立警告', async () => {
+    const elements = await recipeElements({ activeIndex: 0 })
+    const shifted = elements.map((element) =>
+      element.elementId === 'wheel-hub-mark' ? { ...element, bounds: [element.bounds[0] + 40, element.bounds[1], element.bounds[2], element.bounds[3]] } : element
+    )
+    shifted.push({ elementId: 'body', elementType: 'text', bounds: [240, 200, 200, 120], content: { text: '贴轮盘的正文', fontSize: 18 } })
+    await writeWheelProject([shifted])
+    const report = await auditMotionProject(cwd, { dir: '.' })
+    const text = design(report).join('\n')
+    expect(text).toContain('距轮盘外沿')
+    expect(text).toContain('偏离轮心')
+  })
+})

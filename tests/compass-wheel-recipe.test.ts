@@ -1,0 +1,148 @@
+/**
+ * 章节罗盘配方：把「轮盘 = 装饰」改成「轮盘 = 可读的状态指示」的硬约束。
+ *
+ * 守的是用户反复批评的三件事：指针没有指向对象、转角不表达进度、正文贴轮盘。
+ * 纯几何/数据测试，不渲染；渲染验收由 proportionality-wheel-v3 样板与
+ * deck_motion_audit 的 motion-design 规则负责。
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  buildCompassWheelRecipe,
+  buildCompassSchedule,
+  compassSectorAngle,
+  compassWheelRotation,
+  CompassWheelRecipeError,
+  normalize360
+} from '../src/core/deckcraft/compass-wheel-recipe.js'
+
+const CHAPTERS = ['问题', '证据', '对策', '结论']
+
+describe('compass wheel 几何与排程', () => {
+  it('当前章扇叶永远停在正上方的指针下（2–8 章全枚举）', () => {
+    for (let n = 2; n <= 8; n += 1) {
+      for (let active = 0; active < n; active += 1) {
+        const rotation = compassWheelRotation(n, active)
+        const span = compassSectorAngle(n)
+        const sectorCenter = 270 + span * active
+        expect(normalize360(sectorCenter + rotation)).toBe(270)
+      }
+    }
+  })
+
+  it('相邻同章只转一档，进入新章转到该章，回卷与跳章给 warning', () => {
+    const { slots, warnings } = buildCompassSchedule(CHAPTERS, [
+      { page: '01', chapter: 'cover' },
+      { page: '02', chapter: 0 },
+      { page: '03', chapter: 0 },
+      { page: '04', chapter: 2 },
+      { page: '05', chapter: 0 },
+      { page: '06', chapter: 'end' }
+    ])
+    expect(slots.map((slot) => slot.rotation)).toEqual([0, 0, 0, 180, 0, 90])
+    expect(slots.map((slot) => slot.pulse)).toEqual([false, false, false, true, false, false])
+        expect(slots[3]?.delta).toBe(180)
+    expect(warnings).toHaveLength(2)
+    expect(warnings.join('\n')).toContain('直接跳到')
+    expect(warnings.join('\n')).toContain('回卷')
+  })
+
+  it('扇叶数量 = 章节数，elementId 跨页稳定，轮毂字居中', () => {
+    const recipe: any = buildCompassWheelRecipe({ chapters: CHAPTERS, mode: 'chapter', activeIndex: 1 })
+    expect(recipe.chapterCount).toBe(4)
+    expect(recipe.elements.filter((element) => element.elementId.startsWith('wheel-sector-')).map((element) => element.elementId)).toEqual([
+      'wheel-sector-0',
+      'wheel-sector-1',
+      'wheel-sector-2',
+      'wheel-sector-3'
+    ])
+    expect(recipe.elements.every((element) => typeof element.allowOverflow === 'boolean')).toBe(true)
+    const hub = recipe.elements.find((element) => element.elementId === 'wheel-hub-mark')
+    expect(hub?.content?.align).toEqual(['center', 'middle'])
+    expect(hub?.content?.text).toBe('02')
+    // 主数字在上、章名副行在下，整块以轮心为中心
+    const sub = recipe.elements.find((element: any) => element.elementId === 'wheel-hub-sub')
+    const top = Math.min(hub.bounds[1], sub.bounds[1])
+    const bottom = Math.max(hub.bounds[1] + hub.bounds[3], sub.bounds[1] + sub.bounds[3])
+    expect((hub.bounds[0] + hub.bounds[2] / 2)).toBeCloseTo(recipe.center[0], 6)
+    expect((top + bottom) / 2).toBeCloseTo(recipe.center[1], 6)
+    const pointer = recipe.elements.find((element) => element.elementId === 'wheel-pointer')
+    expect(pointer?.rotation).toBe(0)
+    expect(pointer?.bounds?.[2]).toBeCloseTo(recipe.bounds?.[2] ?? 0, 6)
+  })
+
+  it('当前/已读/未读三态明暗；封面全浅、结尾全已读', () => {
+    const read = (mode: 'cover' | 'chapter' | 'end', activeIndex?: number): string[] => {
+      const recipe: any = buildCompassWheelRecipe({ chapters: CHAPTERS, mode, ...(activeIndex !== undefined ? { activeIndex } : {}) })
+      return recipe.elements
+        .filter((element) => element.elementId.startsWith('wheel-sector-'))
+        .map((element) => `${(element.fill as { color: string }).color}@${element.opacity}`)
+    }
+    const section = read('chapter', 1)
+    expect(section[1]).not.toBe(section[0])
+    expect(section[0]).not.toBe(section[2])
+    expect(new Set(read('cover')).size).toBe(1)
+    expect(new Set(read('end')).size).toBe(1)
+  })
+
+  it('pulse 放大轮缘、加亮描边，但不放大扇叶', () => {
+    const plain: any = buildCompassWheelRecipe({ chapters: CHAPTERS, activeIndex: 1 })
+    const pulse: any = buildCompassWheelRecipe({ chapters: CHAPTERS, activeIndex: 1, pulse: true })
+    const ring = (recipe: typeof plain): number => recipe.elements.find((element) => element.elementId === 'wheel-hub-ring')?.bounds?.[2] ?? 0
+    expect(ring(pulse)).toBeGreaterThan(ring(plain))
+    expect(plain.elements.find((element) => element.elementId === 'wheel-sector-0')?.bounds).toEqual(
+      pulse.elements.find((element) => element.elementId === 'wheel-sector-0')?.bounds
+    )
+  })
+
+  it('textZone 避开轮盘并留 44pt；贴轮盘的正文进 textWarnings，轮毂内的字豁免', () => {
+    const recipe: any = buildCompassWheelRecipe({ chapters: CHAPTERS, activeIndex: 0 })
+    const zone = recipe.textZone as number[]
+    expect(zone[0]! - (recipe.bounds[0] + recipe.bounds[2])).toBeCloseTo(44, 1)
+    const withText: any = buildCompassWheelRecipe({
+      chapters: CHAPTERS,
+      mode: 'chapter' as const,
+      activeIndex: 0,
+      texts: [
+        { id: 'body-ok', bounds: zone as [number, number, number, number] },
+        { id: 'body-bad', bounds: [200, 200, 200, 120] },
+        { id: 'hub-text', bounds: [recipe.center[0]! - 20, recipe.center[1]! - 20, 40, 40] }
+      ]
+    })
+    expect(withText.textWarnings.map((warning) => warning.id)).toEqual(['body-bad'])
+    expect(withText.textWarnings[0]?.gap).toBeLessThan(12)
+  })
+
+  it('backdrop 出血档位给大块文字区；custom 非正方形报错', () => {
+    const recipe: any = buildCompassWheelRecipe({ chapters: CHAPTERS, placement: 'backdrop' })
+    expect(recipe.bounds?.[2]).toBe(560)
+    expect(recipe.textZone).toEqual([48, 36, 392, 468])
+    expect(recipe.elements.find((element) => element.elementId === 'wheel-halo')?.bounds?.[1]).toBeLessThan(540)
+    expect(() => buildCompassWheelRecipe({ chapters: CHAPTERS, placement: 'custom', bounds: [0, 0, 300, 200] })).toThrow(CompassWheelRecipeError)
+    expect(() => buildCompassWheelRecipe({ chapters: ['a'], mode: 'chapter' })).toThrow(CompassWheelRecipeError)
+  })
+})
+
+describe('mechanical 风格：默认参数即可落到深色稿', () => {
+  const recipe: any = buildCompassWheelRecipe({ chapters: CHAPTERS, mode: 'chapter', activeIndex: 1, style: 'mechanical' })
+
+  it('四色扇面 + 实心表圈 + 内嵌指针都在', () => {
+    expect(recipe.elementIds).toContain('wheel-bezel')
+    expect(recipe.elementIds).toContain('wheel-pointer')
+    const sectors = recipe.elements.filter((element: any) => String(element.elementId).startsWith('wheel-sector-'))
+    expect(sectors).toHaveLength(4)
+    expect(sectors[0].fill).toEqual({ type: 'solid', color: '#6F8DA8' })
+    expect(sectors[1].fill.type).toBe('gradient')
+    const bezel = recipe.elements.find((element: any) => element.elementId === 'wheel-bezel')
+    expect(bezel.path.split('A')).toHaveLength(5)
+  })
+
+  it('指针仍指向当前章：扇面中心角 + rotation 落在 270（正上方）', () => {
+    const centerDeg = 270 + 90 * 1
+    const landed = ((centerDeg + recipe.rotation) % 360 + 360) % 360
+    expect(landed).toBe(270)
+  })
+
+  it('palette 非 6 位 HEX 时报错', () => {
+    expect(() => buildCompassWheelRecipe({ chapters: CHAPTERS, style: 'mechanical', palette: ['red', '#112233'] })).toThrow(CompassWheelRecipeError)
+  })
+})

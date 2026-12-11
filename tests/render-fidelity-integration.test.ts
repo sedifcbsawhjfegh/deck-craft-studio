@@ -30,7 +30,8 @@ function makeTool() {
     sessions: { get: () => ({ header: { cwd: PROJECT_CWD } }) }
   } as never)
   if (!def) throw new Error('registerRenderTool 未注册工具')
-  return def
+  // TS 不追踪回调里的赋值，def 被窄化成 null；这里已判空，显式还原类型。
+  return def as { execute: (args: Record<string, unknown>, exec: unknown) => Promise<unknown>; parameters: Record<string, unknown>; output: { schema: Record<string, unknown> } }
 }
 
 describe.skipIf(!RUN || !existsSync(`${PROJECT_CWD}/${PROJECT}/manifest.json`))('ppt_render 集成（fidelity + engine）', () => {

@@ -6,7 +6,7 @@
 ## 项目概览
 
 DeckCraft Studio（精演工坊）是基于 dsh-ppt-maker 2.1.0 修改的独立 DSH 插件 + 随包技能，做 PPT 的设计、生成、编辑、连续动效审计、逆向与本地导出。
-宿主半侧注册 17 个工具（14 个 `ppt_*`，含 `ppt_wheel_recipe` / `ppt_arc_window_recipe` 两个配方生成器；另有 `deck_motion_audit`、`deck_font_contract`、`deck_visual_balance`）与 webServer 路由；浏览器半侧是右侧栏「DeckCraft 工作台」标签页；`skills/ppt-maker/` 是为兼容上游资源路径保留的技能资源目录，注册技能名为 `deck-craft-studio`。
+宿主半侧注册 18 个工具（15 个 `ppt_*`，含 `ppt_wheel_recipe` / `ppt_arc_window_recipe` / `ppt_compass_wheel_recipe` 三个配方生成器；另有 `deck_motion_audit`、`deck_font_contract`、`deck_visual_balance`）与 webServer 路由；浏览器半侧是右侧栏「DeckCraft 工作台」标签页；`skills/ppt-maker/` 是为兼容上游资源路径保留的技能资源目录，注册技能名为 `deck-craft-studio`。
 
 | 项 | 事实 |
 |---|---|
@@ -59,7 +59,7 @@ Windows PowerShell 里先设环境变量，再跑第二句：`$env:NODE_OPTIONS=
 宿主路由    plugin/host/*.mjs （纯 JS，被 src/index.ts 动态 import；不 import lib/）
 ```
 
-- `src/index.ts` 的 `apply()` 做三件事：注册 DeckCraft 技能、懒展开注册 14 个 ppt_* 工具（含 ppt_wheel_recipe、ppt_arc_window_recipe）与 deck_motion_audit / deck_font_contract / deck_visual_balance（共 17 个）、起 webServer 前缀路由。
+- `src/index.ts` 的 `apply()` 做三件事：注册 DeckCraft 技能、懒展开注册 15 个 ppt_* 工具（含 ppt_wheel_recipe、ppt_arc_window_recipe、ppt_compass_wheel_recipe）与 deck_motion_audit / deck_font_contract / deck_visual_balance（共 18 个）、起 webServer 前缀路由。
 - 工具链：`src/tools/*.ts`（raw JSON-Schema 注册）→ `src/core/project/store.ts`（PPTD 工程读写）→ `src/core/engine/officekit.ts`（引擎实现）→ 产物。
 - 工作台链：浏览器每 3s 轮询 `/deck-craft-studio/api/*` → `plugin/host/routes.mjs` → 经 `deps.core` 注入的同一批 `src/core` 函数（路由侧不 import `lib/`）。每个请求先过宿主准入：`ctx.connection.requestRejection` 存在（宿主 <= 0.2.2-rc.5，WebServer 不传 Peer）时调用它，不存在（>= 0.2.3-alpha.1）时要求 handler 第三参 Peer 的 `principal.kind` 为 `owner`，否则 403；通过后再执行 `sameOrigin` 纵深校验与业务处理。
 - 引擎隔离：`src/core/engine/types.ts` 是接口层，换引擎只动 `officekit.ts`。新增引擎能力先扩接口，再在 `officekit.ts` 实现，其它模块只依赖 `types.ts`。
@@ -87,7 +87,8 @@ Windows PowerShell 里先设环境变量，再跑第二句：`$env:NODE_OPTIONS=
 | 改工作台界面 | `client/`：状态在 `client/store.ts`，组件在 `client/components/`，渲染在 `client/render/` |
 | 改宿主 HTTP 路由 | `plugin/host/routes.mjs`；它要的 core 函数在 `src/index.ts` 的 `core: {...}` 里加 |
 | 改质检 | 规则层 `src/core/review/index.ts`，AI 层 `src/core/review/ai.ts`，字体许可 `src/core/review/fontLicense.ts` |
-| 改连续动效审计 | 核心规则 `src/core/deckcraft/motion-audit.ts`；工具契约 `src/tools/deck-motion-audit.ts`；测试 `tests/deck-motion-audit.test.ts` |
+| 改连续动效审计 | 核心规则 `src/core/deckcraft/motion-audit.ts`（含 motion-design 轮盘设计规则）；工具契约 `src/tools/deck-motion-audit.ts`；测试 `tests/deck-motion-audit.test.ts` |
+| 改章节罗盘轮盘配方 | `src/core/deckcraft/compass-wheel-recipe.ts`（工具 `src/tools/compass-wheel-recipe.ts`）；配方文档 `skills/ppt-maker/reference/deckcraft/compass-wheel.md`；测试 `tests/compass-wheel-recipe.test.ts` |
 | 改弧形亮窗（折射窗轮盘）配方 | `src/core/deckcraft/arc-window-recipe.ts`（工具 `src/tools/arc-window-recipe.ts`）；常量与 `skills/ppt-maker/reference/deckcraft/arc-window-wheel.json` 逐值对拍，防漂移测试 `tests/arc-window-recipe.test.ts` |
 | 改动效参考渲染器（开门/光锥/曲线/视差/光轴） | `skills/ppt-maker/scripts/motion/`（九个 numpy+Pillow 渲染器 + README 索引），配方在 `skills/ppt-maker/reference/deckcraft/motion-effects-playbook.md` |
 | 改预览保真策略（LibreOffice 失真特性表 / PowerPoint 实渲自动升级） | `src/core/render/fidelity.ts`（扫描 + 实测表）、`src/core/render/powerpoint-com.ts`（COM 桥）、工具 `src/tools/render.ts`；测试 `tests/render-fidelity.test.ts` |
@@ -136,7 +137,7 @@ NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --no-file-parallelism
 
 视觉改动要两条渲染链分别看：工作台 DOM 显示，与导出的 PPTX → PDF → PDFium 渲染图；两者一致才算通过。
 
-面板与工作台的改动另有一步机器测不了的验收：在宿主里跑一遍——侧栏出现「DeckCraft 工作台」页签、新会话 invoke `deck-craft-studio` 技能后 17 个工具进场、`ppt_import` 导入一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字、导出的产物能在 PowerPoint 打开。
+面板与工作台的改动另有一步机器测不了的验收：在宿主里跑一遍——侧栏出现「DeckCraft 工作台」页签、新会话 invoke `deck-craft-studio` 技能后 18 个工具进场、`ppt_import` 导入一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字、导出的产物能在 PowerPoint 打开。
 
 ## 提交与协作
 

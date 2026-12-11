@@ -242,7 +242,7 @@ afterEach(async () => {
 })
 
 describe('宿主注册契约（严格桩，照抄 dsh-tools register/createSuccessResult）', () => {
-  it('17 个工具全部满足 output { schema, render } 契约，一个都不许静默丢失', () => {
+  it('18 个工具全部满足 output { schema, render } 契约，一个都不许静默丢失', () => {
     const { ctx, fire } = strictCtx(cwd)
     apply(ctx)
     reveal(fire)
@@ -253,6 +253,7 @@ describe('宿主注册契约（严格桩，照抄 dsh-tools register/createSucce
       'deck_visual_balance',
       'ppt_arc_window_recipe',
       'ppt_check',
+      'ppt_compass_wheel_recipe',
       'ppt_create',
       'ppt_edit',
       'ppt_export',
@@ -266,7 +267,7 @@ describe('宿主注册契约（严格桩，照抄 dsh-tools register/createSucce
       'ppt_undo',
       'ppt_wheel_recipe'
     ])
-    expect(registered).toHaveLength(17)
+    expect(registered).toHaveLength(18)
   })
 
   it('output.schema 必须落在宿主支持的子集内；parameters 只要求 lossless JSON', () => {

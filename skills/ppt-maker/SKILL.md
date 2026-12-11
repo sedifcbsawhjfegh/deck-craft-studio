@@ -1,6 +1,6 @@
 ---
 name: deck-craft-studio
-description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、17 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
+description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、18 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
 ---
 
 # DeckCraft · 精演工坊
@@ -57,6 +57,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 | `ppt_create` | 新建工程 | `manifest.revision`（=0，之后所有写操作的基准） |
 | `ppt_wheel_recipe` | 生成章节导航环元素配方（只读；N=2–8、图片扇段、遮罩、hub、指针、渐变） | `elements[]`、`ops[]`、`rotation`、`warnings[]` |
 | `ppt_arc_window_recipe` | 生成弧形亮窗（折射窗轮盘）配方（只读；背景出血 + 顶层图 + 压暗 + 4 扇叶 useBgFill、5 档预设、填充变体、文本环带安全校验） | `background`、`elements[]`、`ops[]`、`textZones[]`、`warnings[]` |
+| `ppt_compass_wheel_recipe` | 生成章节罗盘轮盘配方（只读；扇叶=章节、三态明暗、指针恒指当前章、进入新章轮缘脉冲、正文安全区与贴轮盘告警；给 plan 可整册排程并直接产出逐页 ops） | `elements[]`、`textZone`、`textWarnings[]`、`schedule[]`、`ops[]`、`warnings[]`；详见 [compass-wheel.md](reference/deckcraft/compass-wheel.md) |
 | `ppt_edit` | 批量原子编辑（一次一串 ops，任一失败整批不落盘） | `revision`、`warnings` |
 | `ppt_undo` / `ppt_redo` | 撤销 / 重做 | `revision` |
 | `ppt_svg` | SVG 页面轨：写 SVG 源并挂页，或立即编译早检 | `put` 返回 `ref`、`revision`；`compile` 返回 `compiled` |
