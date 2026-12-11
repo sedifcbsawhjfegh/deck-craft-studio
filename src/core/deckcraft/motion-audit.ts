@@ -593,7 +593,8 @@ function designIssues(pages: AuditPage[]): MotionAuditIssue[] {
 
     const insideHub = (shape: MotionShapeAudit): boolean => {
       const b = shape.bounds
-      return b[0] >= cx - size * 0.34 && b[0] + b[2] <= cx + size * 0.34 && b[1] >= cy - size * 0.34 && b[1] + b[3] <= cy + size * 0.34
+      // 轮毂文字可以占满轮毂（配方轮毂直径约 0.45d），阈值取 0.40d 才不会把中心字误判成正文。
+      return b[0] >= cx - size * 0.4 && b[0] + b[2] <= cx + size * 0.4 && b[1] >= cy - size * 0.4 && b[1] + b[3] <= cy + size * 0.4
     }
     const hubTexts = to.shapes.filter((shape) => shape.text && insideHub(shape))
     const hubSet = new Set(hubTexts.map((shape) => shape.elementId))
