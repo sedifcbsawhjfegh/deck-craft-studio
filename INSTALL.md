@@ -5,6 +5,8 @@
 - DeepSeek Harness Desktop `0.2.2-rc.5` 或兼容版本。
 - Node.js ≥22.19.0、npm。
 - Windows/macOS 的 `@deepseek-ai/libreoffice-kit` 原生包随依赖安装；首次安装约需下载 183 MB。
+- 可选：Python **3.11+**，仅 SVG 整页轨（`ppt_svg`）需要。装好后在包根目录跑 `node scripts/prepare-vendor-env.mjs` 建环境（约 50 MB，默认源 `https://pypi.org/simple`，可用 `PIP_INDEX` 换镜像、`PYTHON` 指定解释器）。不装 Python 时其余 17 个工具照常可用，SVG 页会明确报 `SvgCompilerMissing`。
+- 可选：Windows + PowerPoint，用于高保真实渲与放映视频导出；缺席时自动降级 LibreOffice 并如实告警。
 
 ## 安装
 

@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **背景素材缺失不再被吞**：`applyBackground` 的 image 分支与元素路径一致抛 `MediaLoadError`（「工程素材不存在：<相对路径>」），不再降级成 warning 后静默产出缺图成品；同时删除同段一处不可达的重复分支。
 - **dial 刻度漂移**：刻度盘改为整弧刚性旋转（章界整体退一格），修掉逐刻度沿弦线平移导致的错位。
 - **注册面与文档一致**：工具数从 14 增至 18（15 个 `ppt_*` + `deck_motion_audit` + `deck_font_contract` + `deck_visual_balance`）；README、INSTALL、SKILL、AGENTS、`docs/STATUS.md` 与 `package.json` description 同步。
+- **SVG 环境准备在公开分发场景可用**：`scripts/prepare-vendor-env.mjs` 默认 pip 源由第三方镜像改为 `https://pypi.org/simple`（镜像改由 `PIP_INDEX` 显式指定）；新增 Python ≥3.11 版本闸与候选解释器自动挑选（`py -3.13/-3.12/-3.11`、`python3.1x`、`python`），版本不足时给出可执行报错而不是把 pip 的 `No matching distribution found` 抛给用户；`.venv-ready.json` 记录实际解释器版本与所用源。新增 `tests/vendor-env.test.ts`（7 条）守住版本闸与默认源。文档同步为「需 Python 3.11+」。
 
 ### 变更
 

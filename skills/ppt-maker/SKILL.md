@@ -247,8 +247,7 @@ ull`。关图例用 `legend.show: false`，标数值用 `dataLabels.show: true`�
 2. `ppt_svg action: put` 带最新 `baseRevision`，把 SVG 写到 `media/svg/<名称>.svg`。要挂页就同时传入 SVG 页的 `page`；写源与挂页一起提交，返回的 `revision` 是下一次写入的基准。
 3. `ppt_svg action: compile` 立即编译早检。
 
-SVG 画布用 deck 尺寸（同比例的 `viewBox`），字体用 deck 里声明过的字体。导出时整页编译成 DrawingML 原生形状，成品里的文字和形状依然可选中、可编辑。SVG 页不支持元素级 `update_element`，要改就改源后重新 `put`。编译失败会直接报错，不会悄悄换成占位页。首次使用报 `SvgCompilerMissing` 时，按报错给出的绝对路径运行 
-ode <插件包根目录>/scripts/prepare-vendor-env.mjs` 建 Python 环境（需 Python 3.10+，约 50MB；默认清华源，可用环境变量 `PIP_INDEX` 换源）。
+SVG 画布用 deck 尺寸（同比例的 `viewBox`），字体用 deck 里声明过的字体。导出时整页编译成 DrawingML 原生形状，成品里的文字和形状依然可选中、可编辑。SVG 页不支持元素级 `update_element`，要改就改源后重新 `put`。编译失败会直接报错，不会悄悄换成占位页。首次使用报 `SvgCompilerMissing` 时，按报错给出的绝对路径运行 `node <插件包根目录>/scripts/prepare-vendor-env.mjs` 建 Python 环境：**需 Python 3.11+**（钉版轮子的要求；脚本会自动挑达标解释器，也可用 `PYTHON` 指定绝对路径），约 50MB；默认源是 `https://pypi.org/simple`，需要镜像时用 `PIP_INDEX` 显式指定。没装 Python 或版本过低时 SVG 页不可用，其余 17 个工具不受影响。
 
 ## 六、改已有的 PPT
 
