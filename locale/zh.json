@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "DeckCraft Studio（精演工坊）",
-    "description": "独立的设计与演示工作台：自带 PPTD 引擎、12 个 ppt_* 工具与 deck_motion_audit，支持创建、逆向导入、外科手术轻改、右侧栏可视化编辑、字体嵌入、规则质检、Morph 连续动效审计，以及本地导出可编辑 .pptx / PDF。基于 dsh-ppt-maker 2.1.0 修改，不是官方版。",
+    "description": "独立的设计与演示工作台：自带 PPTD 引擎与 18 个工具（15 个 ppt_* + deck_motion_audit、deck_font_contract、deck_visual_balance），支持创建、逆向导入、外科手术轻改、右侧栏可视化编辑、章节导航环/章节罗盘/弧形亮窗三种轮盘配方、字体嵌入、规则质检、Morph 连续动效与动效设计审计，以及本地导出可编辑 .pptx / PDF。基于 dsh-ppt-maker 2.1.0 修改，不是官方版。",
     "detail": "docs/DETAIL.md"
   }
 }

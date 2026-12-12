@@ -7,7 +7,7 @@ import numpy as np, os, sys
 from PIL import Image
 import onnxruntime as ort
 
-MODEL = r'D:\Projects\curve-v2\work\u2netp.onnx'
+MODEL = os.path.join(os.environ.get("DECK_MOTION_SAMPLES", os.getcwd()), "curve-v2", "work", "u2netp.onnx")
 _sess = None
 
 def session():

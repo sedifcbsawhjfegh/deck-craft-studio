@@ -3,7 +3,7 @@
 # DeckCraft 动效参考渲染器（来源：已验证的五线样板，见 reference/deckcraft/motion-effects-playbook.md）
 # 说明：这是参考实现，不是通用 CLI。文件头常量就是可调旋钮，改常量即可适配新画面。# 旋钮：APEX 光源、ANGLE_DEG 锥轴角、CORE_SIGMA 核角宽（核+晕多尺度高斯叠加）
 # 输出：media/bg.png、media/beam.png、media/dust.png
-# 样板：D:\Projects\cone-v2（连续衰减、无离散色条）
+# 样板：cone-v2（连续衰减、无离散色条；样板根目录由 DECK_MOTION_SAMPLES 指定，缺省当前目录）
 # ============================================================================
 """
 光锥（揭示之光）场景渲染器

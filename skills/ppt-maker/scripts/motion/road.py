@@ -4,7 +4,7 @@
 # ============================================================================
 """Clean luminous road/ribbon renderer with crisp edges + glow. RGBA, supersampled."""
 from PIL import Image, ImageDraw, ImageFilter
-import numpy as np, math
+import numpy as np, math, os
 
 
 def catmull_rom(pts, samples_per_seg=80):
@@ -133,5 +133,6 @@ if __name__ == '__main__':
     bg = Image.new('RGB', (960, 540), (8, 15, 26))
     r = road.render()
     bg.paste(r, (0, 0), r)
-    bg.save(r'D:\Projects\curve-v2\work\road_test.png')
+    bg.save(os.path.join(os.environ.get("DECK_MOTION_SAMPLES", os.getcwd()),
+                         "curve-v2", "work", "road_test.png"))
     print('ok')

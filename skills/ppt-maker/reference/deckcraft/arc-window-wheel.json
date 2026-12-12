@@ -149,7 +149,7 @@
       "sample": "deckcraft-wheel-own（12 页，2026-12-09）",
       "idea": "把轮盘从「复刻模板路径」推进到「自己画」：路径由生成器按参数算出，层栈（背景出血 → 顶层图 → 压暗 → useBgFill → rot → Morph）一字不改。证明机制与几何解耦。",
       "generator": {
-        "module": "D:/Projects/_wheelgen.cjs",
+        "module": "_wheelgen.cjs",
         "api": "ringBladePath({ N, innerRatio, outerRatio, gapDeg, phaseDeg, size, aspect }) → { viewBox, path, center, outerR, innerR, blades, symmetryDeg, params }",
         "semantics": "N=扇叶片数；innerRatio/outerRatio 为内/外半径 ÷ viewBox 宽（模板 4 片版 = 0.25 / 0.5）；gapDeg=相邻扇叶缺口角；phaseDeg=整体偏角；size=viewBox 宽，aspect=高/宽",
         "constraints": [

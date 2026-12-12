@@ -2,7 +2,7 @@
 
 > 把两套轮盘机制放进同一坐标系的对照结论。两套都真实可用，**不强行统一**——它们回答的问题不同。
 > 配套机器可读配方：折射窗 [`arc-window-wheel.json`](arc-window-wheel.json)；内容盘 `src/core/deckcraft/wheel-nav-recipe.ts`（`ppt_wheel_recipe` 工具）。
-> 证据工程：`D:/Projects/wheel-fill-lab`（32 页同几何换填充矩阵）、`D:/Projects/wheel-rot-test`（内容取向判定）、`D:/Projects/wheel-ss40-1to1`（1:1 复刻）、`D:/Projects/deckcraft-hugong-wheel`（实战：章节罗盘）。
+> 证据工程（**不随包分发**，仅作索引）：`wheel-fill-lab`（32 页同几何换填充矩阵）、`wheel-rot-test`（内容取向判定）、`wheel-ss40-1to1`（1:1 复刻）、`deckcraft-hugong-wheel`（实战：章节罗盘）。
 > 2026-12-09，全部数值来自 PowerPoint COM 导出 PNG 的实测。
 
 ## 一、两套机制，一张表
@@ -82,9 +82,9 @@
 
 | 证据 | 位置 |
 |---|---|
-| 32 页填充矩阵工程 / PPTX / MP4 | `D:/Projects/wheel-fill-lab/`（生成器 `D:/Projects/_gen-wheel-lab.cjs`） |
-| 量化数据 | `D:/Projects/_lab-metrics.json`、`_lab-metrics.py` |
-| 对照接触表 | `D:/Projects/_lab-sheetA1/A2/B/C.png`、`_lab-hybrid.png` |
-| 内容取向判定 | `D:/Projects/wheel-rot-test/`（网格底图 `wheel-rot-test-bg.png`，帧 `export/frames3/`） |
-| 1:1 模板复刻 | `D:/Projects/wheel-ss40-1to1/`（19 页，PPTX/MP4/PNG 全绿） |
-| 实战落地 | `D:/Projects/deckcraft-hugong-wheel/`（17 页章节罗盘答辩稿） |
+| 32 页填充矩阵工程 / PPTX / MP4 | `wheel-fill-lab/`（生成器 `_gen-wheel-lab.cjs`） |
+| 量化数据 | `_lab-metrics.json`、`_lab-metrics.py` |
+| 对照接触表 | `_lab-sheetA1/A2/B/C.png`、`_lab-hybrid.png` |
+| 内容取向判定 | `wheel-rot-test/`（网格底图 `wheel-rot-test-bg.png`，帧 `export/frames3/`） |
+| 1:1 模板复刻 | `wheel-ss40-1to1/`（19 页，PPTX/MP4/PNG 全绿） |
+| 实战落地 | `deckcraft-hugong-wheel/`（17 页章节罗盘答辩稿） |

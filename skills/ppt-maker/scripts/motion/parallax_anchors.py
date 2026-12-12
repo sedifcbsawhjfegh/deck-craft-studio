@@ -17,7 +17,7 @@ tab = {
  "near": [(1.05,0,0,0),(1.50,-96,11,0.50),(1.80,-190,22,0.90),(2.15,-300,36,1.35)],
  "fore": [(1.05,0,0,0),(1.55,-150,16,0.60),(1.95,-300,32,1.20),(2.55,-520,50,2.00)],
 }
-import json
+import json, os
 out = {}
 for p in range(4):
     out[p+1] = {}
@@ -32,5 +32,6 @@ for p in range(4):
         assert x <= 0 and y <= 0 and x+w >= 960 and y+h >= 540, (p,k)
         out[p+1][k] = [round(x,1), round(y,1), round(w,1), round(h,1), rot]
         print(p+1, k, out[p+1][k])
-json.dump(out, open(r"D:\Projects\parallax-v2\work\bounds.json","w"))
+json.dump(out, open(os.path.join(os.environ.get("DECK_MOTION_SAMPLES", os.getcwd()),
+                                "parallax-v2", "work", "bounds.json"), "w"))
 print("coverage OK")

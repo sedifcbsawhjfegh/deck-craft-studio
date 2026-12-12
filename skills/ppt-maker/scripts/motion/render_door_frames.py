@@ -3,7 +3,7 @@
 # DeckCraft 动效参考渲染器（来源：已验证的五线样板，见 reference/deckcraft/motion-effects-playbook.md）
 # 说明：这是参考实现，不是通用 CLI。文件头常量就是可调旋钮，改常量即可适配新画面。# 旋钮：FX/FY/FW/FH 门框、NFRAMES 帧数、SS 超采样、CREAM 线稿色、收尾推镜 1.06
 # 输出：960x540 door-NN.png 序列
-# 样板：D:\Projects\door-v2（16 帧，门缝 3→27px 单调）
+# 样板：door-v2（16 帧，门缝 3→27px 单调；样板根目录由 DECK_MOTION_SAMPLES 指定，缺省当前目录）
 # ============================================================================
 """
 透视开门帧序列渲染器 v2（参考 v1/v2 抽帧语法）：
@@ -184,7 +184,8 @@ def render_frame(i):
     return base.convert('RGB').resize((W // SS, H // SS), Image.LANCZOS)
 
 def main():
-    outdir = sys.argv[1] if len(sys.argv) > 1 else r'D:\Projects\door-v2\frames'
+    outdir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+        os.environ.get("DECK_MOTION_SAMPLES", os.getcwd()), "door-v2", "frames")
     os.makedirs(outdir, exist_ok=True)
     for i in range(NFRAMES):
         img = render_frame(i)

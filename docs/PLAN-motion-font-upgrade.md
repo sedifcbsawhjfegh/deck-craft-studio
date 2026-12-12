@@ -1,6 +1,6 @@
 # DeckCraft Studio 动效与字体升级方案（2026-12-07 修订版）
 
-> 版本：2026-12-07 · 范围：DeckCraft Studio 插件（`D:\Projects\deck-craft-studio`）
+> 版本：2026-12-07 · 范围：DeckCraft Studio 插件（本仓库）
 > 本文是**插件改造方案**，不修改、不重新导出当前答辩稿（`deckcraft-elderly-roadshow/deck-v2` 与 `export/` 保持原样）。
 > 文中“已具备/未实现/待验证”均来自本机代码与运行结果核对；未验证的能力不写成已完成。
 
@@ -17,7 +17,7 @@
 - **N=2–6**：公式 `rot_i = normalize360(-360×i/N)`；变体样板 `deckcraft-wheel-nav-variants` 8 页（N=2/3/5/6 各两节），`verify-variants.cjs` 8/8 通过；N=2 的相邻扇段在对面，视窗只能看到当前段（这是几何结果，不是实现缺失）。
 - **转场**：四页 `p14:dur="1700"` + `p159:morph byObject`，MP4 帧已验；deck 级入口仍是 `deck.pptd export.transitionMs`，工具无 deck 级 op（P0 补 `update_deck`）。
 - **字体**：4 族 / 7 面，华文中宋只用 Regular（去掉 bold 请求）；逐字符 1104 字符缺字 0、planned→actual 0；PDF 实际只用 STZhongsong / MicrosoftYaHei / TimesNewRoman / Georgia-Italic。
-- **证据目录**：`D:\Projects\deckcraft-wheel-nav-final`、`deckcraft-wheel-nav-variants`；最终 PPTX `SHA-256 809e0ed2d63be4eb9ea95874a815706d25823f1f92d2d9e9fb5833fb4f4fd96a`，MP4 3,267,454B。
+- **证据目录**（开发机样板，不随包分发）：`deckcraft-wheel-nav-final`、`deckcraft-wheel-nav-variants`；最终 PPTX `SHA-256 809e0ed2d63be4eb9ea95874a815706d25823f1f92d2d9e9fb5833fb4f4fd96a`，MP4 3,267,454B。
 - **范式固化**：skills/ppt-maker/reference/deckcraft/radial-chapter-wheel.md 定义章节导航环 vs 决策轮盘 vs 环形进度 vs 装饰旋转的用途边界，并固化几何、N 公式、image+cropShape 实现、检查与降级；SKILL.md 已加入入口与定位规则。
 - **代码级配方**：src/core/deckcraft/wheel-nav-recipe.ts（buildWheelNavRecipe / wheelNavRotation / annularSectorPath）+ 第 15 个工具 ppt_wheel_recipe 已落地；tests/wheel-nav-recipe.test.ts 9/9，全量 502 passed / 7 skipped；commit 817ce01。
 - **动效层级**：层 0 叙事合同 → 层 1 转场（同 elementId + Morph + 目标页无入场）→ 层 2 页内 build/spin。轮盘是载体；章节导航环必须走层 1；决策轮盘的页内 spin 属层 2，不能冒充章节转场；同一对象一次只做一个主运动。详见 reference/deckcraft/radial-chapter-wheel.md §1.1。
@@ -561,4 +561,4 @@ StageCursor { n: number, m: number, section: string }
 - 本机字体：`node .artifacts/tmp/font-probe2.cjs`（fontkit 逐 face：family/subfamily/outline/fsType/“中”字覆盖）。
 - 当前答辩稿只读检查（不修改）：`ppt_check` pass、`deck_motion_audit` pass——证明现有链路可用，复合能力仍需新增。
 
-> **修订样例**：见 `D:\Projects\deckcraft-wheel-nav-viewport` 与 `样板说明.md`；该样板按本版 2.2/2.3/3.3/3.4 生成，并用 OOXML 解包核对轴心、角度、进度一致性、转场 1700ms 与字体角色；`animation/transition.mp4` + `animation/frames/` 提供 A→B 旋转帧。
+> **修订样例**：见开发机样板 `deckcraft-wheel-nav-viewport` 与其 `样板说明.md`（不随包分发）；该样板按本版 2.2/2.3/3.3/3.4 生成，并用 OOXML 解包核对轴心、角度、进度一致性、转场 1700ms 与字体角色；`animation/transition.mp4` + `animation/frames/` 提供 A→B 旋转帧。

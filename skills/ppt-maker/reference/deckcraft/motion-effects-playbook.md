@@ -130,11 +130,11 @@
 
 | 动效 | 脚本 | 已验证样板 |
 |---|---|---|
-| ① 开门 | `render_door_frames.py` | `D:\Projects\door-v2` |
-| ② 光锥 | `render_light_cone.py` + `render_light_glow.py` + `gen_dust_gif.py` | `D:\Projects\cone-v2` |
-| ③ 曲线跨层 | `curve_seg.py` + `road.py` + `build_curve_layers.py` | `D:\Projects\curve-v2` |
-| ④ 视差 | `build_parallax_layers.py` | `D:\Projects\parallax-v2` |
-| ⑤ 页内 build | `render_light_axis.py` | `D:\Projects\build-v2` |
+| ① 开门 | `render_door_frames.py` | `door-v2` |
+| ② 光锥 | `render_light_cone.py` + `render_light_glow.py` + `gen_dust_gif.py` | `cone-v2` |
+| ③ 曲线跨层 | `curve_seg.py` + `road.py` + `build_curve_layers.py` | `curve-v2` |
+| ④ 视差 | `build_parallax_layers.py` | `parallax-v2` |
+| ⑤ 页内 build | `render_light_axis.py` | `build-v2` |
 
 ## 8. 交付前验收清单（顺序不可省）
 
@@ -148,7 +148,7 @@
 ## 9. v3 增补：光线穿插 / 视差锚点 / build 三拍（2026-12-11 实测沉淀）
 
 ### 9.1 光线穿插（曲线跨层的正确读法）
-- 脚本：`scripts/motion/render_occlusion_weave.py`（源 `D:\Projects\curve-v2\scripts\refine_occlusion.py`）。
+- 脚本：`scripts/motion/render_occlusion_weave.py`（源 `curve-v2\scripts\refine_occlusion.py`）。
 - 层序固定：背景光晕 → 全身主体（统一照片级调色，**不要**前暖后冷双色块）→ 后光场（多条高斯细光线，斜升）→ 前光场（alpha 严格乘主体 mask）→ 文字。
 - 「穿身」的唯一判据：前光场的高光**只**出现在主体轮廓内（腰胯/大腿/前臂），其余光线从身后或画外过。用躯干放大图目视，不看整页缩略图。
 - 两个必踩的坑（都已修，写进脚本注释）：
@@ -157,7 +157,7 @@
 - 光线用「核心 1.1px + 光晕 4px + 外晕 14px」三层高斯叠加，色温白/品红/青交替；不要画成一条宽路。
 
 ### 9.2 视差锚点（层速差可辨的关键）
-- 脚本：`scripts/motion/parallax_anchors.py`（源 `D:\Projects\parallax-v2\work\calc.py`）。
+- 脚本：`scripts/motion/parallax_anchors.py`（源 `parallax-v2\work\calc.py`）。
 - 每层给一个**画面内锚点** (fx,fy)，缩放围绕锚点而非画布中心：`x = fx - c*fx` 等；再限幅保证铺满 `dx = max(dx, (1-c)*(W-fx)+12)`。
 - 锚点从远到近逐渐右下移（sky 520,300 → fore 800,500），配合缩放 1.05→2.55，前景末两页掠出画外 → 速度差肉眼可辨。
 - 文本不参与 Morph（只作每页独立元素），避免文字被插值拖影。

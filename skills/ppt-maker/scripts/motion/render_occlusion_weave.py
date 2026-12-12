@@ -5,10 +5,11 @@
 """
 from pathlib import Path
 import json
+import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-ROOT = Path(r"D:\Projects\curve-v2")
+ROOT = Path(os.environ.get("DECK_MOTION_SAMPLES", os.getcwd())) / "curve-v2"
 MEDIA = ROOT / "media"
 WORK = ROOT / "work"
 W, H = 960, 540

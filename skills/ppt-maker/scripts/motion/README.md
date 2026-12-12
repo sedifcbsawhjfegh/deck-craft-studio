@@ -7,6 +7,15 @@
 
 依赖：`numpy` + `Pillow`（插件运行期 Python 已具备）。抠图脚本额外需要 `onnxruntime` 与 `work/u2netp.onnx`。
 
+**路径约定**：脚本不写死任何机器路径。样板根目录取环境变量 `DECK_MOTION_SAMPLES`，缺省为当前工作目录；脚本在其下按样板名取子目录（`door-v2` / `cone-v2` / `curve-v2` / `parallax-v2` / `build-v2`）。例如：
+
+```powershell
+$env:DECK_MOTION_SAMPLES = Join-Path $PWD 'my-samples'
+python skills\ppt-maker\scripts\motion\render_door_frames.py   # 输出 my-samples\door-v2\frames
+```
+
+`render_door_frames.py` 也接受第一个位置参数直接指定输出目录。样板工程本身**不随包分发**，下表只作索引。
+
 ## 1. 脚本索引
 
 | 动效 | 脚本 | 输入 | 输出 | 关键常量 |
@@ -34,11 +43,11 @@
 
 | 动效 | 样板工程 | 证据 |
 |---|---|---|
-| ① 开门 | `D:\Projects\door-v2` | 门缝 3→27px 单调；XML delays 80→1200ms |
-| ② 光锥 | `D:\Projects\cone-v2` | 连续衰减无台阶；`deck_motion_audit` 通过（共享对 2 / byObject 3） |
-| ③ 曲线跨层 | `D:\Projects\curve-v2` | v3：光带前遮后透真正穿身（`render_occlusion_weave.py`）；躯干放大实锤；审计通过 |
-| ④ 视差 | `D:\Projects\parallax-v2` | v3：逐层锚点+位移加强（`parallax_anchors.py`），前景末两页掠出画外；审计通过 |
-| ⑤ 页内 build | `D:\Projects\build-v2` | 三拍 0/900/1900ms；XML delays 与设计逐值一致 |
+| ① 开门 | `door-v2` | 门缝 3→27px 单调；XML delays 80→1200ms |
+| ② 光锥 | `cone-v2` | 连续衰减无台阶；`deck_motion_audit` 通过（共享对 2 / byObject 3） |
+| ③ 曲线跨层 | `curve-v2` | v3：光带前遮后透真正穿身（`render_occlusion_weave.py`）；躯干放大实锤；审计通过 |
+| ④ 视差 | `parallax-v2` | v3：逐层锚点+位移加强（`parallax_anchors.py`），前景末两页掠出画外；审计通过 |
+| ⑤ 页内 build | `build-v2` | 三拍 0/900/1900ms；XML delays 与设计逐值一致 |
 
 ## 4. 通用铁律（踩过的坑）
 

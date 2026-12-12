@@ -21,6 +21,20 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - [reference/deckcraft/wheel-mechanisms.md](reference/deckcraft/wheel-mechanisms.md)：轮盘两套机制内化——折射窗（useBgFill）vs 内容盘（图片扇段）的同几何换填充量化矩阵、通透感配方、主题→填充决策规则、Morph 内容取向实测。**选机制、被问"通透感"时读**。
 - [reference/deckcraft/quality-gate.md](reference/deckcraft/quality-gate.md)：静态、PPTX 结构、实际放映三重验收。
 
+**按任务查文档**（不必通读，按信号直取）：
+
+| 手上的信号 | 先读 | 常用工具 / 手段 |
+|---|---|---|
+| 版式平、像卡片海、没有纵深 | [spatial-composition.md](reference/deckcraft/spatial-composition.md) | 贯穿背景 / 形状取景 / 曲线跨层 / 伪立体 / 视差推进 / 异形遮罩 |
+| 要页内或页间的高级动效 | [motion-effects-playbook.md](reference/deckcraft/motion-effects-playbook.md) + [scripts/motion](scripts/motion/README.md) | Morph + 同 `elementId`；位图素材由参考渲染器生成 |
+| 要章节导航 / 进度感 | [compass-wheel.md](reference/deckcraft/compass-wheel.md)、[radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md) | `ppt_compass_wheel_recipe` / `ppt_wheel_recipe` |
+| 整册共用 1–3 张照片、要页间连续 | [arc-window-wheel.md](reference/deckcraft/arc-window-wheel.md) | `ppt_arc_window_recipe` |
+| 想选「折射窗」还是「内容盘」 | [wheel-mechanisms.md](reference/deckcraft/wheel-mechanisms.md) | 机制决策表 + 填充矩阵 |
+| 做数据页 / 图表 | [visual-quality-playbook.md](reference/deckcraft/visual-quality-playbook.md) 数据可视化章 + 本文 §四 | 原生图表、图案填充、逐点标签；chartex 用 SVG 页 |
+| 中文排版 / 选字体 | [typography.md](reference/deckcraft/typography.md)、`reference/fonts.md`、`reference/local-fonts.md` | ≤2 中文字族 + 1 Latin 主字族 |
+| 交付前验收 | [quality-gate.md](reference/deckcraft/quality-gate.md) | `ppt_check` + `deck_motion_audit pptx=` + `deck_visual_balance` + `deck_font_contract` |
+| 改别人做好的 PPT | 本文 §六、§八 | `ppt_import` 全量逆向 / `ppt_patch` 轻改 |
+
 **版式硬约束**：每页一个视觉主角；禁止三列等宽圆角卡片海；主标题、正文、注释有明显层级；版式服务内容（比较用对照、流程用路径、数据用真实比例图表）；可编辑优先，不整页贴图；不堆无意义渐变、玻璃拟态、英文装饰词。
 
 **空间纵深硬约束**（防"平淡"，详见 [spatial-composition.md](reference/deckcraft/spatial-composition.md)）：
@@ -39,17 +53,48 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - Morph 默认 1200–1800ms（引擎缺省 2000ms，可用 `export.transitionMs` 调整）。
 - 每次导出后必须跑 `deck_motion_audit pptx="<成品路径>"`；`pass:false` 时先改再交付。静态 PNG 不能证明动画完成。
 
+**三种轮盘怎么选**（选错就一定返工，先对号再动手）：
+
+| 你要的效果 | 用哪个 | 工具 | 判别信号 | 什么时候别用 |
+|---|---|---|---|---|
+| 章节导航：首屏完整环，章节页左视窗露当前节 + 相邻节，切节整环转 | 章节导航环（图片扇段 + hub + 固定指针 + 进度 N/M） | `ppt_wheel_recipe` | 3–6 个清晰章节、每节 ≥2 页、观众需要「我在第几节」 | 2 节（用进度条）、>6 节（用侧边目录）、无章节语义的装饰 |
+| 章节姿态：扇叶=章节，三态明暗推进，章界步进、章内可微转；要色彩主题 | 章节罗盘（`mechanical` 四色扇面 / `compass` 单色 / `dial` 细刻度） | `ppt_compass_wheel_recipe` | 学术/汇报，要「转了多少 = 走到哪章」；`dial` 适合严肃克制题材 | 没有章节结构的单页、只有 1–2 节的短稿 |
+| 整册共用 1–3 张照片，窗在照片上扫过，页间连续感 | 弧形亮窗（4 扇叶 `useBgFill` 折射窗） | `ppt_arc_window_recipe` | 有强视觉主图、封面/章节页文字少、要「同一张图一直在」 | 数据密集页、纯色背景（`useBgFill` 只透背景色）、文字必须铺满环带 |
+| 只想判断「通透还是实心」 | 机制选型，不新建形态 | 读 [wheel-mechanisms.md](reference/deckcraft/wheel-mechanisms.md) | 需要折射/玻璃感 → 折射窗；需要强图形/图标承载 → 内容盘 | — |
+
+**轮盘不是装饰**：任何轮盘都必须有导航或进度语义；纯装饰转动会被 `deck_motion_audit` 的 motion-design 规则拦住。
+
 **章节轮盘定位**：只有“全册 3–6 个清晰章节、需要持续导航”时才用**章节导航环**；首屏完整环，章节页左视窗露当前节 + 相邻节各一部分，切节整环转（`rot_i=-360×i/N`），同节多页轮盘不动。它不是决策/抽奖轮盘，也不是数据比例图；2 节用进度条，>6 节用侧边目录。四个扇段用 `elementType: image` + `cropShape`（不要用 `shape.fill.image`，否则 rot 丢失），指针固定竖线，进度 N/M 同源。完整范式、参数、检查清单与已知鬼影限制见 [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)。
 
 **弧形亮窗定位**（详见 [arc-window-wheel.md](reference/deckcraft/arc-window-wheel.md)）：整册共用 1–3 张图、要页间连续感时用**弧形亮窗**——`shapeName: custom` + `viewBox: [1000, 998.9333]` + 4 扇叶 `path`，`fill: { type: slideBackground }` 透出**页面背景层**，背景写 `fillRect: [0, -0.09, 0, -0.09]` 出血让两层取景不同。层栈固定为 背景 → 顶层图 → 压暗 → 轮盘 → 文字，压暗必须在轮盘下层。**硬约束：文本栏任一点须满足 `r < innerR - 4` 或 `r > outerR + 4`**，落进环带就是白字压亮扇叶、导出后看不见；巨轮预设（内洞覆盖画布中部）要把文本栏右移到 x ≥ 84。轮盘 4 重对称，`rot mod 90` 相同则外观一致——相邻页差 90 的倍数读成持续旋转，差 15–30° 读成姿态变化。目标页的共用元素不能带入场动画（否则 `duplicate-entrance` blocker）。它与章节导航环无关：那个是图片扇段 + 中心 hub 的导航件。
 
 **动效层级**：轮盘是载体，连续性不是它自带的。层 0 先定“哪个对象跨页延续”，层 1 用同 `elementId` + Morph + 目标页无入场实现强衔接，层 2 才是页内 build/`spin`。章节导航环必须走层 1；决策轮盘的页内 `spin` 只属于层 2，不能冒充章节转场；同一对象一次只做一个主运动。判断口径见 [radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md#11-与连续动效--强衔接的关系)。
 
+**能力边界总表**（承诺前先查，别对客户许引擎做不到的事）：
+
+| 能力 | 真实状态 | 替代做法 |
+|---|---|---|
+| 动作路径 `animMotion` | **不支持** | Morph 位移、多层错位叠层、预渲染帧序列 |
+| 三维旋转 `scene3d` | **只读不写** | 预渲染透视帧，逐帧 `appear` 接力 |
+| 模糊 / 柔化 / 发光 / 图片重新着色 | 库有 `setShapeSoftEdge` / `setShapeGlow` / `setShapeImageRecolor`，走 `softEdge`、`glow` 字段；导出后必须 PowerPoint 复核（LibreOffice 会失真） | 需要绝对保真时预渲染位图 |
+| 3D 图表、曲面、瀑布、热力、树图、旭日、桑基 | 无写入接口，落占位 | SVG 页轨（`ppt_svg`） |
+| 图表图案填充、逐点标签框 | 支持（保存后 chart XML 后处理） | 跑 `tests/chart-pattern-labels.test.ts` 同类验证 |
+| CFF/OTTO 轮廓字体嵌入 | 跳过并告警（EOT 只封 glyf TTF） | 换 TTF，或 `fontEmbed: "off"` |
+| SVG 页 | CSS px（9525 EMU），未适配时只占画布 75% | 导入前 `setSlideSize(..., { content: 'fit' })` |
+| WPS | **未验证** | 用 PowerPoint 复核；不承诺 WPS 一致 |
+| MP4（`CreateVideo`） | 无音轨；导出器会在动画间插间隔，时长被拉伸 | 编排真值看 `p:timing`；MP4 只证明「动画确实发生」 |
+| `useBgFill` 折射窗 | 背景按**形状自身 bbox** 重铺，不按画布取样 | 纯色背景只会透纯色；要对齐须同源图 + 同 bounds + `cover` |
+| custGeom 多子路径挖洞 | 非零填充取并集，子路径方向不可控 | 单扇叶 `cropShape`，或大圆 + 弧形洞 |
+| 元素超出画布 | 默认阻断导出 | 显式 `allowOverflow: true`（降为 warning） |
+| `add_page` 直接带 `background` / `pageType` | **静默丢弃** | 改用 `update_page` + `patch: { background }` |
+| solid 填充写 8 位 HEX | **静默丢弃元素** | 6 位色 + 元素级 `opacity` |
+| 预览渲染 | LibreOffice 对 pattern 填充、image `cropShape`、softEdge、文字渐变、`lineHeight` 有实测失真 | `ppt_render engine: "auto"`（风险页升级 PowerPoint 实渲）或 `"compare"` 对拍 |
+
 **字体选择**：商务科技 Noto Sans SC + Bahnschrift；编辑/咨询/法律/学术 Noto Serif SC 标题 + Noto Sans SC 正文；人文宋体标题 + 黑体正文，KaiTi 只做短引语；国风 LiSu 只做 4–8 字题字；消费 MiSans + Noto Sans SC；粗犷力量型方正粗黑宋简体 + Impact/Arial Black 仅短标题。英文/数字按 display、editorial、body、data、mono 五层。不上传字体二进制，公开分发前核对授权与嵌入权限。
 
 ## 一、工具
 
-十七个工具全部由本插件注册，参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库。
+十八个工具全部由本插件注册（15 个 `ppt_*` + `deck_motion_audit`、`deck_font_contract`、`deck_visual_balance`），参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库；只有 `scripts/motion/` 里的参考渲染器用于**生成位图素材**，不是工具。
 
 | 工具 | 用途 | 关键返回 |
 |---|---|---|

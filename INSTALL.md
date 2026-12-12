@@ -13,7 +13,7 @@
 DSH Desktop 的 `desktop` profile 由 Electron 应用独占，外部 `dsh plugin` CLI 会拒绝写入。请：
 
 1. 打开 DSH → **Plugins → Add plugin**。
-2. 选择本目录 `D:\Projects\deck-craft-studio`。
+2. 选择本包目录（即含 `package.json` 的 `deck-craft-studio` 根目录）。
 3. 重开页面或刷新 Client bundle，在新会话确认技能与工作台。
 
 本次开发已用宿主 `plugin_manager install_bundle` 安装成功（`application: applied`）。`scripts/Install-DeckCraftStudio.ps1` 在遇到 `desktop` 时会打印上述入口并退出 2，不会伪造 CLI 安装成功。
@@ -42,12 +42,12 @@ npm run build
 ## 验证
 
 1. 重开 DSH 页面（Client bundle 在页面加载时读取）。
-2. 新会话确认技能目录有 **deck-craft-studio**；调用一次技能后应有 14 个工具：12 个 `ppt_*` + `deck_motion_audit` + `deck_font_contract`。
+2. 新会话确认技能目录有 **deck-craft-studio**；调用一次技能后应有 18 个工具：15 个 `ppt_*` + `deck_motion_audit` + `deck_font_contract` + `deck_visual_balance`。
 3. 右侧栏出现 **DeckCraft 工作台**。
 4. 运行独立实测：
 
 ```powershell
-$env:TEMP='D:\Projects\deck-craft-studio\.artifacts\tmp'
+$env:TEMP = Join-Path $PWD '.artifacts\tmp'
 $env:TMP=$env:TEMP
 node .\scripts\smoke-isolated.mjs
 ```
@@ -56,7 +56,7 @@ node .\scripts\smoke-isolated.mjs
 
 - 本包没有 `dsh-ppt-maker` 运行时依赖。卸载旧 PPT Maker 不影响本包的引擎、工作台和导出。
 - 两个插件的 `ppt_*` 工具名兼容，但同一全局工具层不允许重复注册。实际迁移时一次只启用一个；推荐先禁用或卸载旧插件，再重启 DSH。
-- 本次开发已把旧 `dsh-ppt-maker` bundle 设为 disabled，但宿主返回 `restart-required`；重启前内存里仍可能是旧工具。重启后新会话调用 **deck-craft-studio** 技能验证 13 工具。
+- 本次开发已把旧 `dsh-ppt-maker` bundle 设为 disabled，但宿主返回 `restart-required`；重启前内存里仍可能是旧工具。重启后新会话调用 **deck-craft-studio** 技能验证 18 工具。
 - 插件技能注册名为 `deck-craft-studio`，避开用户级旧 `deck-craft` 技能遮蔽；旧用户技能目录未被删除。
 - 旧 PPTD 工程（schema 2）可由本插件打开；已有 PPTX 可先用 `ppt_import` 或 `ppt_patch`。
 
@@ -65,7 +65,7 @@ node .\scripts\smoke-isolated.mjs
 若渲染/导出报 `SfxBaseModel::impl_store ... Access Code:7`，先把 `TEMP` 与 `TMP` 指向工作区内可写目录再启动 DSH：
 
 ```powershell
-$env:TEMP='D:\Projects\deck-craft-studio\.artifacts\tmp'
+$env:TEMP = Join-Path $PWD '.artifacts\tmp'
 $env:TMP=$env:TEMP
 ```
 

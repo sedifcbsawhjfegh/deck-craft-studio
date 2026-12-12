@@ -4,7 +4,7 @@
 # 说明：这是参考实现，不是通用 CLI。文件头常量就是可调旋钮，改常量即可适配新画面。# 旋钮：CTRL 光带控制点、WARM/MID/COOL 配色、HW 带宽、TAPER 收尖
 # 依赖：同目录 curve_road.py（import road）；输入 work/seg_hikers.png
 # 输出：subject_front.png / subject_back.png / road_*.png / contact_shadow.png / sheen.png
-# 样板：D:\Projects\curve-v2
+# 样板：curve-v2（样板根目录由环境变量 DECK_MOTION_SAMPLES 指定，缺省为当前工作目录）
 # ============================================================================
 """曲线跨层 v2 素材总装：光带 / 主体前后层 / 接触投影 / 流动光斑 / 背景。
 层序：后景 -> 曲线 -> 主体后层 -> 主体前层 -> 接触投影。
@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from road import Road
 
-ROOT = r"D:\Projects\curve-v2"
+ROOT = os.path.join(os.environ.get("DECK_MOTION_SAMPLES", os.getcwd()), "curve-v2")
 WORK = os.path.join(ROOT, "work")
 MEDIA = os.path.join(ROOT, "media")
 os.makedirs(MEDIA, exist_ok=True)

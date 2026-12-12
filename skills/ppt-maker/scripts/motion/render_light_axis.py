@@ -2,11 +2,11 @@
 # DeckCraft 动效参考渲染器（来源：已验证的五线样板，见 reference/deckcraft/motion-effects-playbook.md）
 # 说明：这是参考实现，不是通用 CLI。文件头常量就是可调旋钮，改常量即可适配新画面。# 旋钮：X0/X1 轴起止、Y 轴高、N 帧数、BG/CORE/WARM 配色
 # 输出：960x540 axis-NN.png 序列（生长光轴）
-# 样板：D:\Projects\build-v2（24 帧，三拍 0/900/1900ms）
+# 样板：build-v2（24 帧，三拍 0/900/1900ms；样板根目录由 DECK_MOTION_SAMPLES 指定，缺省当前目录）
 # ============================================================================
 """生长光轴 · 24 帧定格渲染
 轴从左向右生长，带核心亮线 + 双层辉光 + 行进头部光斑。
-输出 960x540 PNG 帧到 D:\Projects\build-v2\frames\axis-NN.png
+输出 960x540 PNG 帧到 <DECK_MOTION_SAMPLES>/build-v2/frames/axis-NN.png（缺省当前目录）
 """
 import os
 import numpy as np
@@ -16,7 +16,7 @@ W, H = 960, 540
 N = 24
 X0, X1 = 96.0, 864.0
 Y = 312.0
-OUT = r'D:\Projects\build-v2\frames'
+OUT = os.path.join(os.environ.get("DECK_MOTION_SAMPLES", os.getcwd()), "build-v2", "frames")
 os.makedirs(OUT, exist_ok=True)
 
 BG = np.array([7, 12, 20], dtype=np.float32)

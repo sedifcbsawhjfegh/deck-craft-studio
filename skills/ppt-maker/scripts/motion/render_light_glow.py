@@ -6,8 +6,14 @@
 # ============================================================================
 """落点光呼吸层 glow.png + 微尘可见性检查图（正确处理 GIF 透明索引）。"""
 import math
+import os
 import numpy as np
 from PIL import Image
+
+ROOT = os.path.join(os.environ.get("DECK_MOTION_SAMPLES", os.getcwd()), "cone-v2")
+MEDIA = os.path.join(ROOT, "media")
+PREVIEW = os.path.join(ROOT, "preview")
+os.makedirs(PREVIEW, exist_ok=True)
 
 W, H = 960, 540
 S = 2  # 渲染 1920x1080 保证柔和
@@ -23,21 +29,21 @@ rgb[..., 1] = 242
 rgb[..., 2] = 220
 alpha = (g * 0.55 * 255).astype(np.uint8)
 glow = Image.fromarray(np.dstack([rgb.astype(np.uint8), alpha]), "RGBA").resize((W, H), Image.LANCZOS)
-glow.save(r"D:\Projects\cone-v2\media\glow.png")
+glow.save(os.path.join(MEDIA, "glow.png"))
 print("glow.png saved")
 
 # ---------- 微尘检查图：bg + beam + dust.gif 第12帧（按索引 43 透明） ----------
-bg = Image.open(r"D:\Projects\cone-v2\media\bg.png").convert("RGBA")
-beam = Image.open(r"D:\Projects\cone-v2\media\beam.png").convert("RGBA")
+bg = Image.open(os.path.join(MEDIA, "bg.png")).convert("RGBA")
+beam = Image.open(os.path.join(MEDIA, "beam.png")).convert("RGBA")
 comp = Image.alpha_composite(bg, beam)
 comp.alpha_composite(glow)
 
-gif = Image.open(r"D:\Projects\cone-v2\media\dust.gif")
+gif = Image.open(os.path.join(MEDIA, "dust.gif"))
 gif.seek(12)
 fr = gif.copy()  # P 模式 + palette
 mask = fr.point(lambda i: 0 if i == 43 else 255).convert("L")
 fr_rgba = fr.convert("RGBA")
 fr_rgba.putalpha(mask)
 comp.alpha_composite(fr_rgba)
-comp.convert("RGB").resize((W, H), Image.LANCZOS).save(r"D:\Projects\cone-v2\preview\dust-check2.png")
+comp.convert("RGB").resize((W, H), Image.LANCZOS).save(os.path.join(PREVIEW, "dust-check2.png"))
 print("dust-check2.png saved")

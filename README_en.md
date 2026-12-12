@@ -6,13 +6,13 @@
 
 ## Self-contained engine
 
-The package owns its PPTD store, `@office-kit/pptx` engine, twelve `ppt_*` tools, final-render preview, rule-based QA, font embedding, PPTX/PDF export and right-sidebar workbench. It does not import or require the installed `dsh-ppt-maker` plugin at runtime.
+The package owns its PPTD store, `@office-kit/pptx` engine, fifteen `ppt_*` tools plus three `deck_*` audits, final-render preview, rule-based QA, font embedding, PPTX/PDF export and right-sidebar workbench. It does not import or require the installed `dsh-ppt-maker` plugin at runtime.
 
 DeckCraft adds purpose-driven Chinese/Latin font contracts, anti-template layout rules, Morph continuity discipline, three-stage acceptance (static / OOXML / actual playback), and a real `deck_motion_audit` tool.
 
-## Fourteen tools
+## Eighteen tools
 
-The twelve inherited tools cover project creation, themes, atomic edits, undo/redo, SVG sources, rendering, QA, export, reverse import, surgical patch and opening the workbench.
+The twelve inherited tools cover project creation, themes, atomic edits, undo/redo, SVG sources, rendering, QA, export, reverse import, surgical patch and opening the workbench. Six more are added by DeckCraft: three wheel recipes and three read-only audits.
 
 `deck_motion_audit` is the read-only continuity audit:
 
@@ -24,6 +24,22 @@ deck_motion_audit { pptx: "<exported deck.pptx>" }
 It checks shared object names, `p159:morph option="byObject"`, entrance animation targets and `p:timing`. A passing structural audit does not prove actual playback; export MP4 with PowerPoint and inspect frames when available.
 
 `deck_font_contract` is the read-only font contract preflight: per family × slot it reports the pages that use it, resolution source (project `assets/fonts/` / system / missing), fsType license, CFF and missing-weight gates, and substitution suggestions — so you can decide between embedding and swapping fonts before export.
+
+`deck_visual_balance` is the read-only visual-balance check: type scale, HSL colour-family clustering, text footprint (grid union, not summed bounds), three-identical-cards detection, page rhythm, background contrast, gradient direction consistency, image distortion and chart-type fit.
+
+Three wheel recipes generate ready-to-apply elements (and `ppt_edit` ops):
+
+| Recipe | Tool | Use it when |
+| --- | --- | --- |
+| Chapter navigation ring | `ppt_wheel_recipe` | 3–6 clear chapters, each ≥2 pages; cover shows the full ring, chapter pages a left viewport |
+| Chapter compass | `ppt_compass_wheel_recipe` | Sectors = chapters, three-state shading, fixed pointer always on the current chapter; styles `mechanical` / `compass` / `dial`, plus `themePack`, `intraStepDeg`, `hubMarkColor` |
+| Refracting arc window | `ppt_arc_window_recipe` | One to three photos shared across the deck; four `useBgFill` blades sweep a bright window over the photo |
+
+## 0.2.1 capabilities
+
+- **Wheel maturity**: three compass styles, theme packs, in-chapter micro-rotation, hub label colour; `dial` rotates as one rigid arc.
+- **Motion-design rules** in `deck_motion_audit`: pointer aim, rotation expressing progress, body text colliding with the wheel, hub centring — with geometric exemptions for refracting windows and text inside the hub hole.
+- **Slide background bleed**: `background.fillRect` writes `a:stretch/a:fillRect`, the prerequisite for `useBgFill` refraction; a missing background asset now aborts the build instead of silently producing an image-less deck.
 
 ## 0.2 capabilities
 

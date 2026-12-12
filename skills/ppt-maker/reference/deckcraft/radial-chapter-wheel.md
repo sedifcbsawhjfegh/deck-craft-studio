@@ -1,7 +1,7 @@
 # 章节轮盘范式（Radial Chapter Wheel）
 
 > 定位一句话：**用环形目录告诉观众“现在在哪一章、还有哪几章”**，不是装饰、不是抽奖、不是数据图。
-> 样张：`D:\Projects\deckcraft-wheel-nav-final`（5 页）与 `deckcraft-wheel-nav-variants`（N=2/3/5/6，8 页）。
+> 样张：`deckcraft-wheel-nav-final`（5 页）与 `deckcraft-wheel-nav-variants`（N=2/3/5/6，8 页）。
 > 机器可读参数：[radial-chapter-wheel.json](radial-chapter-wheel.json)。
 > 方案：`docs/PLAN-motion-font-upgrade.md`（commit `dcc21ae`）。
 

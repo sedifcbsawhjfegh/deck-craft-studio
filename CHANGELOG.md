@@ -10,6 +10,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-12
+
+### 新增
+
+- **`ppt_wheel_recipe`（第 15 个工具）**：章节导航环配方——图片扇段（`elementType: image` + `cropShape`）、共享遮罩、中心 hub、固定竖线指针、上下渐变与首屏标签；`mode: cover | section`，切节整环转。
+- **`deck_visual_balance`（第 16 个工具）**：只读视觉平衡检查——字号阶梯、HSL 色系聚类、文字占位（40×40 网格并集，不累加 bounds）、三卡同构（AI 味）、版式节奏、背景对比度、渐变方向一致性、图片拉伸、图表选型。留白只判可确定事实（压叠 / 行数 / 信息量落差），不按面积占比判优劣。
+- **`ppt_arc_window_recipe`（第 17 个工具）**：弧形亮窗（折射窗轮盘）配方——页面背景出血 + 顶层满幅图 + 压暗 + 4 扇叶 `useBgFill`，5 档尺寸预设、5 种填充变体、文本环带安全校验与 Morph 旋转读法；常量与 `skills/ppt-maker/reference/deckcraft/arc-window-wheel.json` 逐值对拍，防漂移测试守住。
+- **`ppt_compass_wheel_recipe`（第 18 个工具）**：章节罗盘——扇叶=章节、当前章强调 / 已读中调 / 未读浅调，指针固定正上方且恒指当前章，进新章轮缘脉冲 12%，自动给出正文安全区 `textZone`；给 `plan` 可整册排程并直接产出 `ppt_edit` ops。三种 style：`mechanical`（四色扇面 + 实心表圈 + 内嵌三角指针）、`compass`（单色 + 空心轮缘）、`dial`（36 刻度分弧、章界整体退一格）。增强项 `themePack`（academic / tech / civic）、`intraStepDeg`（章内微转，夹逼 ±扇面角 × 35%）、`hubMarkColor`（轮毂字色）。
+- **`deck_motion_audit` 的 motion-design 设计规则**：在连续性结构检查之外，复核指针是否指向当前章、转角是否表达进度、正文是否贴/压轮盘、轮毂文字是否居中；折射窗与洞内正文按几何豁免，避免误报。
+- **页面背景图出血**：`background.fillRect: [left, top, right, bottom]`（小数比例，负值向外出血）写入 `a:stretch/a:fillRect`，这是 `useBgFill` 折射窗的前提；形状图片填充误写 `fillRect` 时给 warning 而非静默。
+- **技能检索面**：`skills/ppt-maker/SKILL.md` 新增三张表——「三种轮盘怎么选」（导航环 / 章节罗盘 / 弧形亮窗的判别信号与禁用场景）、「按任务查文档」路由表、「能力边界总表」（含 `animMotion` 不支持、`scene3d` 只读、WPS 未验证、MP4 无音轨且时长被拉伸等 15 条）。
+
+### 修复
+
+- **背景素材缺失不再被吞**：`applyBackground` 的 image 分支与元素路径一致抛 `MediaLoadError`（「工程素材不存在：<相对路径>」），不再降级成 warning 后静默产出缺图成品；同时删除同段一处不可达的重复分支。
+- **dial 刻度漂移**：刻度盘改为整弧刚性旋转（章界整体退一格），修掉逐刻度沿弦线平移导致的错位。
+- **注册面与文档一致**：工具数从 14 增至 18（15 个 `ppt_*` + `deck_motion_audit` + `deck_font_contract` + `deck_visual_balance`）；README、INSTALL、SKILL、AGENTS、`docs/STATUS.md` 与 `package.json` description 同步。
+
+### 变更
+
+- **分发卫生**：随包文档与脚本不再出现开发机绝对路径（安装与 TEMP 示例改为仓库相对路径 / `Join-Path $PWD`），参考配方里的样板工程只以工程名指代。
+- **实测状态**：`docs/STATUS.md` 更新到 18 工具与最近一次全量结果（73 files passed / 2 skipped；594 tests passed / 9 skipped），并补七份轮盘样板的页数 / Morph byObject / 审计结论表；新增「待使用者本机复核」清单，明确 GUI、PowerPoint 放映、字体嵌入与 WPS 属未验证项。
+
 ## [0.2.0] - 2026-12-06
 
 ### 新增

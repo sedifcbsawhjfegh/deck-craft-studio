@@ -4,7 +4,7 @@
 # 说明：这是参考实现，不是通用 CLI。文件头常量就是可调旋钮，改常量即可适配新画面。# 旋钮：PTS 各层分界折线（按深度羽化 alpha），W/H 渲染尺寸
 # 输入 work/base.jpg（16:9 基准帧）
 # 输出 media 下 6 层 RGBA（sky/far/mass/mid/near/fore）
-# 样板：D:\Projects\parallax-v2
+# 样板：parallax-v2（样板根目录由环境变量 DECK_MOTION_SAMPLES 指定，缺省为当前工作目录）
 # ============================================================================
 """把 16:9 基准帧按深度拆成 6 层 RGBA（真实雪山地景分层）。
 
@@ -17,8 +17,9 @@ import os
 import numpy as np
 from PIL import Image, ImageFilter, ImageDraw
 
-WORK = r"D:\Projects\parallax-v2\work"
-MEDIA = r"D:\Projects\parallax-v2\media"
+SAMPLES = os.environ.get("DECK_MOTION_SAMPLES", os.getcwd())
+WORK = os.path.join(SAMPLES, "parallax-v2", "work")
+MEDIA = os.path.join(SAMPLES, "parallax-v2", "media")
 os.makedirs(MEDIA, exist_ok=True)
 
 W, H = 1920, 1080

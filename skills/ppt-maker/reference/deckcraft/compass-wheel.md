@@ -104,17 +104,19 @@
 
 ## 已验证样板索引
 
+下表工程**不随包分发**，只作验证索引（名字即工程目录名）；要复现同款，直接用 `ppt_compass_wheel_recipe` / `ppt_arc_window_recipe` / `ppt_wheel_recipe` 在自己的工程里生成。
+
 | 风格 | 工程 | 页数 | 验证 |
 |---|---|---|---|
-| dial | `D:\Projects\dial-sample` | 6 | ppt_check 0 blocker；源码审计 0 警告；COM 6 页 + MP4；`transition2.png` 四帧确认整弧刚性旋转 |
-| mechanical | `D:\Projects\wheel-mechanical-sample` | 8 | ppt_check 0 blocker；COM 8 页 + MP4；`transition.png` 四帧确认扇面刚性旋转 |
-| compass | `D:\Projects\wheel-compass-sample` | 8 | 同上；`wheel_zoom.png` 核对金/灰/蓝三层对比 |
-| arc-window | `D:\Projects\wheel-arc-sample` | 6 | 折射亮窗 useBgFill；四重对称转 90° 不报「不表达进度」；洞内左栏正文安全 |
-| wheel-nav | `D:\Projects\wheel-nav-sample` | 6 | 图片扇段导航环；环带字母纸白+阴影可读；审计 0 警告 |
-| 画廊（全款式） | `D:\Projects\wheel-gallery` | 16 | 五种款式同册对照，含 themePack / intraStepDeg / hubMarkColor 实例；审计 0 警告 |
-| SS40 1:1 复刻 | `D:\Projects\wheel-ss40-1to1` | 19 | 几何逐项取自模板；封面文字收窄到轮盘左外侧后审计 0 警告 |
+| dial | `dial-sample` | 6 | ppt_check 0 blocker；源码审计 0 警告；COM 6 页 + MP4；`transition2.png` 四帧确认整弧刚性旋转 |
+| mechanical | `wheel-mechanical-sample` | 8 | ppt_check 0 blocker；COM 8 页 + MP4；`transition.png` 四帧确认扇面刚性旋转 |
+| compass | `wheel-compass-sample` | 8 | 同上；`wheel_zoom.png` 核对金/灰/蓝三层对比 |
+| arc-window | `wheel-arc-sample` | 6 | 折射亮窗 useBgFill；四重对称转 90° 不报「不表达进度」；洞内左栏正文安全 |
+| wheel-nav | `wheel-nav-sample` | 6 | 图片扇段导航环；环带字母纸白+阴影可读；审计 0 警告 |
+| 画廊（全款式） | `wheel-gallery` | 16 | 五种款式同册对照，含 themePack / intraStepDeg / hubMarkColor 实例；审计 0 警告 |
+| SS40 1:1 复刻 | `wheel-ss40-1to1` | 19 | 几何逐项取自模板；封面文字收窄到轮盘左外侧后审计 0 警告 |
 
-生成器：`D:\Projects\_gen-dial-sample.mjs`、`D:\Projects\_gen-mech-sample.mjs <style>`、`D:\Projects\_gen-gallery.mjs`、`D:\Projects\_gen-wheel.cjs`（直接 import 核心 .ts，Node 24 原生剥类型；先 `ppt_create` 建空工程再跑）。
+生成器：`_gen-dial-sample.mjs`、`_gen-mech-sample.mjs <style>`、`_gen-gallery.mjs`、`_gen-wheel.cjs`（直接 import 核心 .ts，Node 24 原生剥类型；先 `ppt_create` 建空工程再跑）。
 
 ## 通宵增强（2026-12-12 固化）
 
