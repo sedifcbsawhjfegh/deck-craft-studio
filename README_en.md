@@ -4,6 +4,14 @@
 
 > DeckCraft Studio is **modified from dsh-ppt-maker 2.1.0**, at upstream commit `d2472187919bb3e3e51410cd9f6456be6390b5e6`. It is not an official OMSociety release. See [LICENSE](LICENSE), [NOTICE](NOTICE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Workbench preview
+
+The right-sidebar workbench edits the same PPTD project the agent works on: page through, select, edit text, run QA and motion audits, roll back history, export. Both shots below come from the **real client components** via `npm run build:preview` (light / dark); only the network layer is replaced by a local fixture.
+
+![DeckCraft workbench, light](docs/workbench-light.png)
+
+![DeckCraft workbench, dark](docs/workbench-dark.png)
+
 ## Self-contained engine
 
 The package owns its PPTD store, `@office-kit/pptx` engine, fifteen `ppt_*` tools plus three `deck_*` audits, final-render preview, rule-based QA, font embedding, PPTX/PDF export and right-sidebar workbench. It does not import or require the installed `dsh-ppt-maker` plugin at runtime.

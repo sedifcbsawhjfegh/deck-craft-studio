@@ -120,7 +120,7 @@ const html = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DSH-PPT-Maker · 工作台</title>
+  <title>DeckCraft Studio · 工作台</title>
 </head>
 <body>
   <div id="root"></div>

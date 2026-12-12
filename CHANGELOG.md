@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **dial 刻度漂移**：刻度盘改为整弧刚性旋转（章界整体退一格），修掉逐刻度沿弦线平移导致的错位。
 - **注册面与文档一致**：工具数从 14 增至 18（15 个 `ppt_*` + `deck_motion_audit` + `deck_font_contract` + `deck_visual_balance`）；README、INSTALL、SKILL、AGENTS、`docs/STATUS.md` 与 `package.json` description 同步。
 - **SVG 环境准备在公开分发场景可用**：`scripts/prepare-vendor-env.mjs` 默认 pip 源由第三方镜像改为 `https://pypi.org/simple`（镜像改由 `PIP_INDEX` 显式指定）；新增 Python ≥3.11 版本闸与候选解释器自动挑选（`py -3.13/-3.12/-3.11`、`python3.1x`、`python`），版本不足时给出可执行报错而不是把 pip 的 `No matching distribution found` 抛给用户；`.venv-ready.json` 记录实际解释器版本与所用源。新增 `tests/vendor-env.test.ts`（7 条）守住版本闸与默认源。文档同步为「需 Python 3.11+」。
+- **工作台预览过期**：`docs/workbench-light.png` / `workbench-dark.png` 重出（此前停留在 2026-11-25 的界面），预览 fixture 与页面标题的品牌与工具数同步为 DeckCraft Studio 0.2.1 / 18 个工具；README 与 README_en 首次内嵌这两张预览图。
+- **安装脚本指错技能名**：`scripts/Install-DeckCraftStudio.ps1` 结束语改为验证 `deck-craft-studio`（原写 `deck-craft`），并提示旧的同触发范围独立技能建议停用；INSTALL.md 补同一说明。
 
 ### 变更
 

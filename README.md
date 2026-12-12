@@ -4,9 +4,17 @@
 
 > 本项目**基于 dsh-ppt-maker 2.1.0 修改**，上游提交 `d2472187919bb3e3e51410cd9f6456be6390b5e6`。不是 OMSociety 的官方版本。MIT 许可与版权继承见 [LICENSE](LICENSE)、[NOTICE](NOTICE.md) 和 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+## 工作台预览
+
+右侧栏「DeckCraft 工作台」与模型操作同一份 PPTD 工程：翻页、点选、改字、质检、动效审计、历史回滚、导出。下面两张由 `npm run build:preview` 产出的**正式 client 组件**页面截取（浅色 / 深色），只把网络传输换成本地 fixture。
+
+![DeckCraft 工作台 · 浅色](docs/workbench-light.png)
+
+![DeckCraft 工作台 · 深色](docs/workbench-dark.png)
+
 ## 为什么不是依赖 PPT Maker
 
-包内保留并维护自己的完整引擎：`@office-kit/pptx`、PPTD 读写、15 个 `ppt_*` 工具、真实渲染、规则质检、字体嵌入、PPTX/PDF 导出和右侧栏工作台。源码、构建产物和 DeckCraft 技能一起发布，运行时不导入 `dsh-ppt-maker`。
+包内保留并维护自己的完整引擎：`@office-kit/pptx`、PPTD 读写、15 个 `ppt_*` 工具加 3 个 `deck_*` 只读审计（共 18 个）、真实渲染、规则质检、字体嵌入、PPTX/PDF 导出和右侧栏工作台。源码、构建产物和 DeckCraft 技能一起发布，运行时不导入 `dsh-ppt-maker`。
 
 ### DeckCraft 增加的设计能力
 

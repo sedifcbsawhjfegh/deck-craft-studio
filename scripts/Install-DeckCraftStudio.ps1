@@ -44,4 +44,5 @@ foreach ($artifact in @('lib\index.js', 'lib\client.js', 'plugin\index.mjs', 'co
 $dsh = Get-Command dsh -ErrorAction Stop
 & $dsh.Source plugin --profile $Profile add $PackageDir
 if ($LASTEXITCODE -ne 0) { throw "DSH 插件安装失败（$LASTEXITCODE）" }
-Write-Host "DeckCraft Studio 已提交安装到 profile '$Profile'。请重开页面并在新会话验证 deck-craft 技能与 DeckCraft 工作台。"
+Write-Host "DeckCraft Studio 已提交安装到 profile '$Profile'。请重开页面，在新会话 invoke deck-craft-studio 技能后确认 18 个工具进场与「DeckCraft 工作台」页签。"
+Write-Host "若 profile 里还装着同名的独立 deck-craft 技能，两者的触发描述重叠，建议停用旧的那个，避免模型加载到旧指引。"

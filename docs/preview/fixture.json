@@ -773,7 +773,7 @@
               56
             ],
             "content": {
-              "text": "12 个 ppt_* 工具  /  PPTD → PPTX",
+              "text": "18 个工具  /  PPTD → PPTX",
               "fontFamily": "Noto Sans SC",
               "fontSize": 14,
               "bold": true,
@@ -810,7 +810,7 @@
               28
             ],
             "content": {
-              "text": "DSH PPT MAKER  ·  2.0",
+              "text": "DECKCRAFT STUDIO  ·  0.2.1",
               "fontFamily": "Noto Sans SC",
               "fontSize": 12,
               "bold": true,
@@ -832,7 +832,7 @@
               156
             ],
             "content": {
-              "text": "PPT 创客",
+              "text": "精演工坊",
               "fontFamily": "Noto Sans SC",
               "fontSize": 96,
               "bold": true,
@@ -912,7 +912,7 @@
               24
             ],
             "content": {
-              "text": "github.com/OMSociety/dsh-ppt-maker",
+              "text": "github.com/sedifcbsawhjfegh/deck-craft-studio",
               "fontFamily": "Noto Sans SC",
               "fontSize": 10,
               "letterSpacing": 1,
@@ -1007,7 +1007,7 @@
               298
             ],
             "content": {
-              "text": "12",
+              "text": "18",
               "fontFamily": "Noto Sans SC",
               "fontSize": 180,
               "bold": true,
@@ -1024,7 +1024,7 @@
               38
             ],
             "content": {
-              "text": "个 ppt_* 工具",
+              "text": "个工具",
               "fontFamily": "Noto Sans SC",
               "fontSize": 22,
               "bold": true,
@@ -1041,7 +1041,7 @@
               26
             ],
             "content": {
-              "text": "创作 7　质量 3　交付 2",
+              "text": "创作 9　质量 5　交付 4",
               "fontFamily": "Noto Sans SC",
               "fontSize": 13,
               "color": "#b5ad9e"
@@ -1135,21 +1135,21 @@
               "rows": [
                 [
                   "创作",
-                  7,
+                  9,
                   null,
                   null
                 ],
                 [
                   "质量",
                   null,
-                  3,
+                  5,
                   null
                 ],
                 [
                   "交付",
                   null,
                   null,
-                  2
+                  4
                 ]
               ]
             },
@@ -1330,14 +1330,14 @@
                   "fontSize": 11
                 },
                 {
-                  "text": "ppt_svg",
+                  "text": "ppt_compass_wheel_recipe",
                   "bold": true,
                   "color": "#121212",
                   "fontFamily": "Noto Sans SC",
                   "fontSize": 11
                 },
                 {
-                  "text": "复杂视觉",
+                  "text": "章节罗盘",
                   "color": "#5f594f",
                   "fontFamily": "Noto Sans SC",
                   "fontSize": 11
