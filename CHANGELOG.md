@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **SVG 环境准备在公开分发场景可用**：`scripts/prepare-vendor-env.mjs` 默认 pip 源由第三方镜像改为 `https://pypi.org/simple`（镜像改由 `PIP_INDEX` 显式指定）；新增 Python ≥3.11 版本闸与候选解释器自动挑选（`py -3.13/-3.12/-3.11`、`python3.1x`、`python`），版本不足时给出可执行报错而不是把 pip 的 `No matching distribution found` 抛给用户；`.venv-ready.json` 记录实际解释器版本与所用源。新增 `tests/vendor-env.test.ts`（7 条）守住版本闸与默认源。文档同步为「需 Python 3.11+」。
 - **工作台预览过期**：`docs/workbench-light.png` / `workbench-dark.png` 重出（此前停留在 2026-11-25 的界面），预览 fixture 与页面标题的品牌与工具数同步为 DeckCraft Studio 0.2.1 / 18 个工具；README 与 README_en 首次内嵌这两张预览图。
 - **安装脚本指错技能名**：`scripts/Install-DeckCraftStudio.ps1` 结束语改为验证 `deck-craft-studio`（原写 `deck-craft`），并提示旧的同触发范围独立技能建议停用；INSTALL.md 补同一说明。
+- **SVG 编译失败不再丢原因**：驱动脚本把失败原因写在 stdout 最后一行的 JSON 回执、stderr 为空字符串，旧实现 `e.stderr ?? e.message` 取到空串即短路，抛出「SVG 编译失败（…）：」后面什么都没有（实测子进程写系统 TEMP 被拒的 `PermissionError [Errno 13]` 就是这种，极易误判成超时）。改为「stderr → stdout 回执 error → message」三级回退；`SvgCompilerMissing` 的提示同步为 Python 3.11+。新增回归用例：缺 `viewBox` 触发非零退出 + 空 stderr，断言错误信息含 `viewBox is required`。
+- **SVG 用例的临时根落到工作区**：`tests/svg-page.test.ts` 与 `tests/tools-svg.test.ts` 原先把工程 / 会话 cwd 建在 `os.tmpdir()`，vendored Python 子进程在 Windows 沙箱下只被放行工作区写入，写 `.cache/svg/*.pptx` 报 `PermissionError [Errno 13]`——环境一就绪就 5 条失败。两处改用 `setup-env.ts` 固定的 `DECK_CRAFT_TEMP_DIR`，并在 `AGENTS.md` 已知风险区补一行防复发。本机 SVG 环境已准备就绪，`tests/svg-page.test.ts` 6 条 + `tests/tools-svg.test.ts` 2 条全过（此前长期 skip）。
 
 ### 变更
 

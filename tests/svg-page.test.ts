@@ -61,7 +61,13 @@ const RATIO_43_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 6
 
 let tmp: string
 beforeAll(async () => {
-  tmp = await mkdtemp(path.join(os.tmpdir(), 'ppt-svg-e2e-'))
+  // 编译器是子进程（vendored Python），Windows 沙箱下只被放行工作区写入：
+  // 工程放在系统 TEMP 时 python 写 .cache/svg/*.pptx 报 PermissionError [Errno 13]，
+  // 且 execFile 的 stderr 为空、错误详情落在 stdout 的 JSON 回执里，排查极易误判成超时。
+  // 与 setup-env.ts 的渲染临时根同源，统一落到 DECK_CRAFT_TEMP_DIR。
+  const tempRoot = process.env.DECK_CRAFT_TEMP_DIR ?? os.tmpdir()
+  await mkdir(tempRoot, { recursive: true })
+  tmp = await mkdtemp(path.join(tempRoot, 'ppt-svg-e2e-'))
 })
 afterAll(async () => {
   await rm(tmp, { recursive: true, force: true })
@@ -206,6 +212,21 @@ describe.skipIf(!hasVenv)('svg 页轨道', () => {
     })
     await expect(buildProjectDeck(tmp, dir)).rejects.toMatchObject({ code: 'SvgSourceMissing' })
   }, 60_000)
+
+  it('compileSvgPage：驱动脚本以非零码退出且 stderr 为空时，错误信息仍带原因（读 stdout 回执）', async () => {
+    // 回归：驱动脚本把失败原因写在 stdout 的 JSON 回执里、stderr 为空字符串。
+    // 旧实现只取 stderr，抛出的消息是「SVG 编译失败（…）：」后面什么都没有。
+    // 缺 viewBox 是最稳定的跨平台触发方式（画布契约校验先失败，退出码非零）。
+    const projectDir = path.join(tmp, 'svg-no-viewbox')
+    await mkdir(path.join(projectDir, 'media', 'svg'), { recursive: true })
+    await writeFile(
+      path.join(projectDir, 'media', 'svg', 'bad.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect width="960" height="540" fill="#123456"/></svg>'
+    )
+    await expect(
+      compileSvgPage({ projectDir, svgRef: 'media/svg/bad.svg', themeHash: themeHashOf(undefined) })
+    ).rejects.toThrow(/viewBox is required/)
+  }, 120_000)
 
   it('update_svg_source op 触发重编译（不同内容 → 不同缓存键）', async () => {
     const projectDir = path.join(tmp, 'svg-resrc')

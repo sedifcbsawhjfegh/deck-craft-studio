@@ -62,11 +62,11 @@
 | `npm run build` | 通过；`lib/index.js` 1,284,279 B、`lib/client.js` 273,917 B |
 | `npm run check:mounts` | 全绿 |
 | `npm run check:pack` | 通过，249 个包文件（入口/图标/挂载/白名单齐全） |
-| **全量 Vitest** | **74 files passed / 2 skipped；601 tests passed / 9 skipped；exit 0，约 290s**（串行 + 12GB 堆） |
+| **全量 Vitest** | **75 files passed / 1 skipped；608 tests passed / 3 skipped；exit 0，555s**（串行 + 12GB 堆；SVG 环境已就绪，比缺环境时多跑 8 条） |
 | `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移 |
 | 独立 smoke | `node scripts/smoke-isolated.mjs` 通过，结果落 `.artifacts/isolated-smoke-*/result.json` |
 
-跳过的用例为 SVG/Python 环境用例（缺 `skills/ppt-maker/vendor/.venv-ready.json`）与依赖真实字体候选的用例，缺件时按 `tests/__fixtures__/venv.ts` 打印原因。SVG 环境用 `node scripts/prepare-vendor-env.mjs` 准备：**需 Python ≥3.11**（脚本自动挑达标解释器，`PYTHON` 可指定），默认源 `https://pypi.org/simple`；wheel CDN 不可达时用 `PIP_INDEX` 显式换镜像。
+跳过的用例为依赖真实字体候选的用例，缺件时按 `tests/__fixtures__/venv.ts` 打印原因。SVG 页用例**本机已实跑**：`node scripts/prepare-vendor-env.mjs` 准备 vendored 环境，**需 Python ≥3.11**，`PYTHON` 要给解释器绝对路径（写 `py -3.13` 会被判不可用），默认源 `https://pypi.org/simple`；wheel CDN 不可达时用 `PIP_INDEX` 显式换镜像。工程目录必须落在工作区内——vendored Python 是子进程，部分 Windows 沙箱只放行工作区写入，建在系统 TEMP 会报 `PermissionError [Errno 13]`。
 
 ## 轮盘与连续动效实测（0.2.1）
 
@@ -106,7 +106,7 @@ node scripts/smoke-isolated.mjs
 2. **安装与 UI**：本包以 `link:` 方式安装并启用；旧 `dsh-ppt-maker@2.1.0` 需禁用以免 `ppt_*` 重名冲突。真实 GUI 点击与 PowerPoint 放映仍需在使用者本机复核。
 3. **Morph 放映**：结构审计只证明 OOXML；实际运动需 PowerPoint 导出 MP4 抽帧。MP4 由 `CreateVideo` 生成，**无音轨**，且导出器会在动画间插入间隔导致时长被拉伸——编排真值看 `p:timing`。
 4. **WPS**：未验证。`Presentations.Open` 参数与 PowerPoint 不同，且 `custGeom` / `useBgFill` 表现未测；不承诺 WPS 一致。
-5. **SVG 页**：需 Python ≥3.11 的 vendored 环境；缺 `skills/ppt-maker/vendor/.venv-ready.json` 时报 `SvgCompilerMissing`、相关用例 skip，不影响其余 17 个工具。
+5. **SVG 页**：需 Python ≥3.11 的 vendored 环境；缺 `skills/ppt-maker/vendor/.venv-ready.json` 时报 `SvgCompilerMissing`、相关用例 skip，不影响其余 17 个工具。本机已准备就绪，`tests/svg-page.test.ts` 6 条全过（含「驱动脚本非零退出且 stderr 为空时错误信息仍带原因」的回归）。工程建在系统 TEMP 时子进程写缓存会被沙箱拒，测试与使用都应落在工作区。
 6. **公式限制**：`\left(…\right)` 定界符不随分式拉伸；`\sin` 等函数名为直立文本 run；含 `<br>` 的元素不做公式转换；不认 `a14` 扩展的阅读器显示线性兜底。
 7. **图表扩展**：chartex 五类（waterfall/heatmap/treemap/sunburst/sankey）与三维/曲面图库内无写入接口，落占位并建议 SVG 页。
 8. **字体嵌入**：CFF/OTTO 轮廓在 subset/full 下跳过并告警（EOT 只封装 glyf TTF）；需换 TTF 或 `fontEmbed=off`。

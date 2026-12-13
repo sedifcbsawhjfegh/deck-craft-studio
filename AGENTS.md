@@ -166,6 +166,7 @@ NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --no-file-parallelism
 | `src/core/engine/formula.ts` | `temml` / `mathml2omml` 是**外部运行期依赖**（tsup 不内联），漏进 dependencies 会让安装后 import 失败；公式真实排版只有 PowerPoint/WPS 能证明，LibreOffice 显示线性兜底 | 改后跑 `tests/formula.test.ts`，并导出 PPTX 用 PowerPoint COM 导一张页图核对 |
 | `src/core/render/powerpoint-com.ts` | PowerPoint COM 只有 Windows + 装了 PowerPoint 可用；WPS 抢注 `PowerPoint.Application` 注册表、或宿主沙箱禁止子进程 piped stdio 时会失败 | 失败必须抛 `PowerPointUnavailableError`，由 `ppt_render` 降级到 LibreOffice 并**如实告警**，不得静默假装保真；改后跑 `tests/render-fidelity.test.ts` 与 `DECK_RENDER_INTEGRATION=1 npx vitest run tests/render-fidelity-integration.test.ts` |
 | `src/core/export-pipeline.ts` 的渲染临时根 | 有些 Windows 环境子进程只被放行工作区写入，LibreOffice 在 TEMP 里写 PDF 报 `0x507 / Access`；`renderPptxImages` / `convertPptxToPdf` 按 TEMP → 工作区 → 工程 → 状态目录自动回退 | 测试环境由 `tests/setup-env.ts` 固定 `DECK_CRAFT_TEMP_DIR` 到仓库内；删改回退链要跑 `tests/tools-e2e.test.ts` 与 `scripts/smoke-isolated.mjs` |
+| `src/core/svg/compiler.ts` 的子进程与错误详情 | vendored Python 同样只被放行工作区写入：工程建在系统 TEMP 时写 `.cache/svg/*.pptx` 报 `PermissionError [Errno 13]`。驱动脚本把原因写在 **stdout 的 JSON 回执**、stderr 为空串，只取 stderr 会抛出没有原因的错误 | 测试工程一律建在 `DECK_CRAFT_TEMP_DIR` 下（见 `tests/svg-page.test.ts` 的 `beforeAll`）；改错误处理要保住「stderr → stdout 回执 error → message」三级回退，跑 `tests/svg-page.test.ts`（需先 `node scripts/prepare-vendor-env.mjs`，`PYTHON` 给绝对路径） |
 
 ## 出错怎么办
 

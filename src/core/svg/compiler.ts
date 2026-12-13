@@ -87,7 +87,7 @@ export async function compileSvgPage(opts: CompileSvgPageOptions): Promise<Compi
   if (!existsSync(python)) {
     throw new ProjectError(
       'SvgCompilerMissing',
-      `SVG 编译器环境未安装：请先运行 node "${path.join(PACKAGE_ROOT, 'scripts', 'prepare-vendor-env.mjs')}"（需 Python 3.10+）`,
+      `SVG 编译器环境未安装：请先运行 node "${path.join(PACKAGE_ROOT, 'scripts', 'prepare-vendor-env.mjs')}"（需 Python 3.11+）`,
       { status: 500 }
     )
   }
@@ -102,8 +102,19 @@ export async function compileSvgPage(opts: CompileSvgPageOptions): Promise<Compi
     })
     stdout = res.stdout
   } catch (err) {
-    const e = err as { message?: string; stderr?: string }
-    const detail = (e.stderr ?? e.message ?? String(err)).trim().slice(-800)
+    const e = err as { message?: string; stderr?: string; stdout?: string }
+    // 驱动脚本把失败原因写在 stdout 最后一行的 JSON 回执里，stderr 往往为空字符串。
+    // 只取 stderr 会抛出一条没有原因的错误（实测子进程写系统 TEMP 被拒的
+    // PermissionError [Errno 13] 就是这种），排查时极易误判成超时。
+    const receiptError = ((): string => {
+      const last = (e.stdout ?? '').trim().split(/\r?\n/).filter(Boolean).pop() ?? ''
+      try {
+        return (JSON.parse(last) as { error?: string }).error ?? ''
+      } catch {
+        return ''
+      }
+    })()
+    const detail = (e.stderr?.trim() || receiptError || e.message || String(err)).trim().slice(-800)
     throw new ProjectError('SvgCompileFailed', `SVG 编译失败（${rel}）：${detail}`, { status: 500 })
   }
   // 驱动脚本最后一行是 JSON 回执；前面可能有转换器的诊断输出。

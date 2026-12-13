@@ -2,7 +2,7 @@
  * ppt_svg 工具契约测试（SVG 页面轨）。
  * ppt_svg 的 compile 动作依赖 vendor/.venv，缺席时整组 skipped（CI 无 venv 不红）。
  */
-import { access, mkdtemp, rm } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -57,7 +57,12 @@ async function call(tool: string, args: Record<string, unknown>): Promise<ToolRe
 }
 
 beforeEach(async () => {
-  cwd = await mkdtemp(path.join(tmpdir(), 'ppt-svg-'))
+  // 与 tests/svg-page.test.ts 同因：SVG 编译器是 vendored Python 子进程，
+  // Windows 沙箱只放行工作区写入，会话 cwd 建在系统 TEMP 会让它写 .cache/svg 报
+  // PermissionError [Errno 13]。统一落到 setup-env.ts 固定的 DECK_CRAFT_TEMP_DIR。
+  const tempRoot = process.env.DECK_CRAFT_TEMP_DIR ?? tmpdir()
+  await mkdir(tempRoot, { recursive: true })
+  cwd = await mkdtemp(path.join(tempRoot, 'ppt-svg-'))
   const bundle = makeCtx(cwd)
   apply(bundle.ctx)
   bundle.fire('tools/result', { name: 'skill', arguments: { name: 'deck-craft-studio' } } as never, { isError: false } as never)
