@@ -23,6 +23,7 @@ import {
   addSlideLayoutPlaceholder,
   addSlideLine,
   addSlideMaster,
+  addSlideMedia,
   addSlideShape,
   addSlideTable,
   addSlideTextBox,
@@ -69,6 +70,7 @@ import {
   setShapeImageCrop,
   setShapeImageFill,
   setShapeImageOpacity,
+  setShapeMediaPlayback,
   setShapeNoFill,
   setShapeParagraphs,
   setShapePreset,
@@ -1093,6 +1095,77 @@ function buildImage(
   applyBorder(shape, element.border as Record<string, unknown> | undefined, resolver)
   applyShadow(shape, element.shadow as Record<string, unknown> | undefined, resolver)
   applySoftEdge(shape, element.softEdge)
+  applyCommonGeometry(shape, element as ElementBase, ctx, where)
+  return shape
+}
+
+/**
+ * media 元素（spec §6.9）：视频/音频剪辑 + 播放控制。
+ *
+ * 库的媒体通道一次写全 OOXML：ppt/media 部件、页面 rels、p:pic 里的
+ * a:videoFile/a:audioFile（含 p14:media）、p:timing 的触发与 p:cMediaNode。
+ * 播放控制不是画面特效——不走 setShapeAnimation，也不受 export.animations
+ * 开关影响。素材缺失与 image 元素同契约：MediaLoadError 硬失败，不吞成 warning。
+ */
+async function buildMedia(
+  slide: SlideData,
+  element: Record<string, unknown>,
+  ctx: BuildContext
+): Promise<SlideShapeData> {
+  const where = `媒体元素 ${String(element.elementId)}`
+  const mediaType = element.mediaType
+  if (mediaType !== 'video' && mediaType !== 'audio') {
+    throw new MediaLoadError(`${where}：mediaType 必须是 "video" 或 "audio"（收到 ${JSON.stringify(mediaType)}）`)
+  }
+  const bytes = await preloadImageBytes(element.src, ctx, where)
+  const poster = element.poster !== undefined
+    ? await preloadImageBytes(element.poster, ctx, `${where} 的封面图`)
+    : undefined
+  const [x, y, w, h] = (element.bounds as number[]) ?? [0, 0, 320, 180]
+  const shape = addSlideMedia(slide, {
+    kind: mediaType,
+    data: bytes,
+    x: toEmu(x),
+    y: toEmu(y),
+    w: toEmu(w),
+    h: toEmu(h),
+    name: String(element.elementId),
+    ...(poster !== undefined ? { poster } : {})
+  })
+
+  // 播放属性映射（spec §6.9）。trimEnd 是「从尾部删去的秒数」，与库/OOXML
+  // p14:trim@end 同语义，直接换算毫秒；不需要知道剪辑总时长。
+  const trigger = element.trigger === 'auto' ? 'auto' : 'click'
+  const onEnd = typeof element.onEnd === 'string' ? element.onEnd : 'stop'
+  const trimStart = typeof element.trimStart === 'number' ? element.trimStart : 0
+  const trimEnd = typeof element.trimEnd === 'number' ? element.trimEnd : 0
+  const fadeInMs = typeof element.fadeInMs === 'number' ? element.fadeInMs : 0
+  const fadeOutMs = typeof element.fadeOutMs === 'number' ? element.fadeOutMs : 0
+  const playback: Parameters<typeof setShapeMediaPlayback>[1] = {
+    autoplay: trigger === 'auto',
+    loop: element.loop === true,
+    muted: element.muted === true,
+    rewindAfterPlaying: onEnd === 'rewind',
+    hideWhenStopped: onEnd === 'hide',
+    ...(typeof element.volume === 'number'
+      ? { volume: Math.max(0, Math.min(1, element.volume)) }
+      : {}),
+    ...(trigger === 'auto' && typeof element.delayMs === 'number' && element.delayMs > 0
+      ? { delayMs: Math.round(element.delayMs) }
+      : {}),
+    ...(typeof element.playAcrossSlides === 'number' && element.playAcrossSlides >= 1
+      ? { slideCount: Math.round(element.playAcrossSlides) }
+      : {}),
+    ...(trimStart > 0 || trimEnd > 0
+      ? { trim: { startMs: Math.round(trimStart * 1000), endMs: Math.round(trimEnd * 1000) } }
+      : {}),
+    ...(fadeInMs > 0 || fadeOutMs > 0
+      ? { fade: { inMs: Math.round(fadeInMs), outMs: Math.round(fadeOutMs) } }
+      : {}),
+    ...(mediaType === 'video' && element.fullScreen === true ? { fullScreen: true } : {})
+  }
+  setShapeMediaPlayback(shape, playback)
+
   applyCommonGeometry(shape, element as ElementBase, ctx, where)
   return shape
 }
@@ -2576,6 +2649,9 @@ export function createOfficeKitEngine(): DeckEngine {
                 shape = buildImage(slide, record, resolver, ctx, bytes, pres)
                 break
               }
+              case 'media':
+                shape = await buildMedia(slide, record, ctx)
+                break
               case 'line':
                 shape = buildLine(slide, record, resolver, ctx)
                 break

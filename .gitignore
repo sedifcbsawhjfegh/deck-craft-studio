@@ -7,6 +7,8 @@ skills/ppt-maker/vendor/.venv-ready.json
 node_modules/
 .preview/
 .artifacts/
+# 一次性取证/探针产物（不随包分发，证据摘要写在配方文档里）
+.tmp/
 # 渲染临时目录（LibreOffice 回退落点；正常跑完即删，进程被杀时可能留下）
 .deck-craft-studio-tmp/
 .deckcraft-tmp/

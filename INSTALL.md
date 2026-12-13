@@ -44,7 +44,7 @@ npm run build
 ## 验证
 
 1. 重开 DSH 页面（Client bundle 在页面加载时读取）。
-2. 新会话确认技能目录有 **deck-craft-studio**；调用一次技能后应有 18 个工具：15 个 `ppt_*` + `deck_motion_audit` + `deck_font_contract` + `deck_visual_balance`。
+2. 新会话确认技能目录有 **deck-craft-studio**；调用一次技能后应有 19 个工具：15 个 `ppt_*` + `deck_motion_audit` + `deck_storyboard` + `deck_font_contract` + `deck_visual_balance`。
 3. 右侧栏出现 **DeckCraft 工作台**。
 4. 运行独立实测：
 
@@ -58,7 +58,7 @@ node .\scripts\smoke-isolated.mjs
 
 - 本包没有 `dsh-ppt-maker` 运行时依赖。卸载旧 PPT Maker 不影响本包的引擎、工作台和导出。
 - 两个插件的 `ppt_*` 工具名兼容，但同一全局工具层不允许重复注册。实际迁移时一次只启用一个；推荐先禁用或卸载旧插件，再重启 DSH。
-- 本次开发已把旧 `dsh-ppt-maker` bundle 设为 disabled，但宿主返回 `restart-required`；重启前内存里仍可能是旧工具。重启后新会话调用 **deck-craft-studio** 技能验证 18 工具。
+- 本次开发已把旧 `dsh-ppt-maker` bundle 设为 disabled，但宿主返回 `restart-required`；重启前内存里仍可能是旧工具。重启后新会话调用 **deck-craft-studio** 技能验证 19 工具。
 - 插件技能注册名为 `deck-craft-studio`，与用户级旧 `deck-craft` 技能不同名，不会互相遮蔽；旧用户技能目录未被删除。但两者的触发描述都覆盖「PPT / 幻灯片 / 答辩 / 美化」，模型可能挑中旧的那个而拿到过期指引。**建议把旧的独立 `deck-craft` 技能停用或删除**（它在用户级技能目录 `~/.dsh/skills/deck-craft/`，不属于本包，卸载本插件不会动它）。
 - 旧 PPTD 工程（schema 2）可由本插件打开；已有 PPTX 可先用 `ppt_import` 或 `ppt_patch`。
 

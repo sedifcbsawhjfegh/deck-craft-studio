@@ -2,7 +2,7 @@
  * Per-type required fields (spec §6) and chart data integrity (spec §11.6).
  * Element-base checks (elementId / elementType / bounds) live in parse.ts.
  */
-import { ERROR_CODES, type Issue } from './schema.js'
+import { ERROR_CODES, MEDIA_ON_END, MEDIA_TRIGGERS, MEDIA_TYPES, type Issue } from './schema.js'
 
 function blocker(code: string, message: string, path: string, detail?: Record<string, unknown>): Issue {
   return { code, level: 'blocker', message, path, ...(detail === undefined ? {} : { detail }) }
@@ -179,6 +179,9 @@ export function validateElementFields(element: Record<string, unknown>, path: st
         issues.push(blocker(ERROR_CODES.SchemaError, 'icon 元素必须有 iconName（"style:name"，如 "fas:house"）', `${path}#iconName`))
       }
       break
+    case 'media':
+      issues.push(...validateMediaFields(element, path))
+      break
     case 'table': {
       issues.push(...ratioIssues('columnWidths', element.columnWidths, path))
       issues.push(...ratioIssues('rowHeights', element.rowHeights, path))
@@ -197,6 +200,83 @@ export function validateElementFields(element: Record<string, unknown>, path: st
       break
     default:
       break
+  }
+  return issues
+}
+
+/* ------------------------------------------------------------------ *
+ * Media playback fields (spec §6.9)
+ * ------------------------------------------------------------------ */
+
+/** 非负有限数校验；unit 用于文案（秒 / 毫秒）。 */
+function nonNegativeNumberIssues(field: string, value: unknown, path: string, unit: string): Issue[] {
+  if (value === undefined) return []
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    return [
+      blocker(ERROR_CODES.SchemaError, `media.${field} 须为 ≥ 0 的有限数（${unit}），收到 ${JSON.stringify(value)}`, `${path}#${field}`)
+    ]
+  }
+  return []
+}
+
+function booleanIssues(field: string, value: unknown, path: string): Issue[] {
+  if (value === undefined || typeof value === 'boolean') return []
+  return [blocker(ERROR_CODES.SchemaError, `media.${field} 须为布尔值，收到 ${JSON.stringify(value)}`, `${path}#${field}`)]
+}
+
+export function validateMediaFields(element: Record<string, unknown>, path: string): Issue[] {
+  const issues: Issue[] = []
+  if (!nonEmptyString(element.src)) {
+    issues.push(blocker(ERROR_CODES.SchemaError, 'media 元素必须有 src（工程内媒体文件的相对路径，如 media/clip.mp4）', `${path}#src`))
+  }
+  if (element.mediaType !== 'video' && element.mediaType !== 'audio') {
+    issues.push(
+      blocker(ERROR_CODES.SchemaError, `media.mediaType 必填且只能取 ${MEDIA_TYPES.join(' / ')}，收到 ${JSON.stringify(element.mediaType)}`, `${path}#mediaType`)
+    )
+  }
+  if (element.poster !== undefined && !nonEmptyString(element.poster)) {
+    issues.push(blocker(ERROR_CODES.SchemaError, 'media.poster 须为非空的工程内图片路径', `${path}#poster`))
+  }
+  const trigger = element.trigger
+  if (trigger !== undefined && !(MEDIA_TRIGGERS as readonly string[]).includes(String(trigger))) {
+    issues.push(
+      blocker(ERROR_CODES.SchemaError, `media.trigger 只能取 ${MEDIA_TRIGGERS.join(' / ')}（click=点一下播，auto=翻页自动播），收到 ${JSON.stringify(trigger)}`, `${path}#trigger`)
+    )
+  }
+  if (element.delayMs !== undefined && trigger !== 'auto') {
+    issues.push(
+      blocker(ERROR_CODES.SchemaError, 'media.delayMs 只在 trigger: "auto" 时可写（自动播放前的等待毫秒）；点击播放请删掉 delayMs 或改 trigger: "auto"', `${path}#delayMs`)
+    )
+  }
+  issues.push(...nonNegativeNumberIssues('delayMs', element.delayMs, path, '毫秒'))
+  issues.push(...nonNegativeNumberIssues('trimStart', element.trimStart, path, '秒，从剪辑开头裁去的时长'))
+  issues.push(...nonNegativeNumberIssues('trimEnd', element.trimEnd, path, '秒，从剪辑结尾裁去的时长（不是播放终点位置）'))
+  issues.push(...nonNegativeNumberIssues('fadeInMs', element.fadeInMs, path, '毫秒'))
+  issues.push(...nonNegativeNumberIssues('fadeOutMs', element.fadeOutMs, path, '毫秒'))
+  issues.push(...booleanIssues('loop', element.loop, path))
+  issues.push(...booleanIssues('muted', element.muted, path))
+  issues.push(...booleanIssues('fullScreen', element.fullScreen, path))
+  if (element.onEnd !== undefined && !(MEDIA_ON_END as readonly string[]).includes(String(element.onEnd))) {
+    issues.push(
+      blocker(ERROR_CODES.SchemaError, `media.onEnd 只能取 ${MEDIA_ON_END.join(' / ')}（stop=停末帧，rewind=回开头，hide=播完隐藏），收到 ${JSON.stringify(element.onEnd)}`, `${path}#onEnd`)
+    )
+  }
+  if (element.playAcrossSlides !== undefined) {
+    const n = element.playAcrossSlides
+    if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 1) {
+      issues.push(
+        blocker(ERROR_CODES.SchemaError, `media.playAcrossSlides 须为 ≥ 1 的整数（连续播放跨越的页数；跨页背景音乐用 audio + trigger:"auto" + playAcrossSlides:N），收到 ${JSON.stringify(n)}`, `${path}#playAcrossSlides`)
+      )
+    }
+  }
+  if (element.volume !== undefined) {
+    const v = element.volume
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1) {
+      issues.push(blocker(ERROR_CODES.SchemaError, `media.volume 须为 [0, 1] 内的数（0=静音，1=最大），收到 ${JSON.stringify(v)}`, `${path}#volume`))
+    }
+  }
+  if (element.fullScreen === true && element.mediaType === 'audio') {
+    issues.push(blocker(ERROR_CODES.SchemaError, 'media.fullScreen 仅视频可用（音频没有画面）；请删掉 fullScreen 或改 mediaType: "video"', `${path}#fullScreen`))
   }
   return issues
 }

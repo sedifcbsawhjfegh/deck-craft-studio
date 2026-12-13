@@ -184,16 +184,16 @@ describe('宿主入口', () => {
     apply(ctxWithGet)
     expect(defs.size).toBe(0)
     revealTools(withGet.fire)
-    expect(defs.size).toBe(18)
+    expect(defs.size).toBe(19)
     expect(getNames.filter((n) => n === 'llm' || n === 'attachments')).toEqual([])
     // 无 get 的宿主（默认 makeCtx）：同样必须全量注册，不抛。
     const plain = makeCtx(cwd)
     apply(plain.ctx)
     revealTools(plain.fire)
-    expect(defs.size).toBe(18)
+    expect(defs.size).toBe(19)
   })
 
-  it('apply 常驻只注册 1 个技能；invoke deck-craft-studio 技能成功后懒展开 18 个工具', () => {
+  it('apply 常驻只注册 1 个技能；invoke deck-craft-studio 技能成功后懒展开 19 个工具', () => {
     const { ctx, skillDefs, fire } = makeCtx(cwd)
     apply(ctx)
     expect(skillDefs).toHaveLength(1)
@@ -212,6 +212,7 @@ describe('宿主入口', () => {
     expect([...defs.keys()].sort()).toEqual([
       'deck_font_contract',
       'deck_motion_audit',
+      'deck_storyboard',
       'deck_visual_balance',
       'ppt_arc_window_recipe',
       'ppt_check',

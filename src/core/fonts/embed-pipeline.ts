@@ -5,7 +5,7 @@
  *   buildDeck 产物 (fontsUsed) + projectDir + exportConfig
  *       → collectFontUsage(typefaces+charset) ∪ built.fontsUsed
  *       → 逐 typeface 解析 (resolver) + fsType 闸（TTC 先抽单 face）
- *       → 子集化（默认）或整字体直通
+ *       → 子集化（默认）或整字体直通 → CFF 转 glyf（仅 OTTO）
  *       → EOT 封装 → 四件套注入 → selfCheckEmbedded
  *
  * 失败口径：单个 face 的提取 / 子集 / EOT 前置条件不满足一律「跳过 + 警告」，
@@ -24,6 +24,7 @@ import { readFontMeta } from './eot.js'
 import { extractTtcFace, isTtcContainer } from './ttc-extract.js'
 import { embedFontsPostProcess, type FontPlanEntry } from './embed.js'
 import { selfCheckEmbedded } from './selfcheck.js'
+import { ensureTrueTypeOutlines } from './cff-to-ttf.js'
 
 export interface FontEmbedSummary {
   /** 嵌入的 (typeface, slot) 对 */
@@ -145,23 +146,26 @@ export async function embedFontsForPptx(
         warnings.push(`${typeface}(${face.slot})：${sub.degradedReason}`)
       }
 
-      // 4) EOT 只封装 glyf 轮廓的 TTF。先按 wrapEot 的读头前置条件判一次（CFF/OTTO 报
-      //     「非 TrueType 轮廓」，缺 head/OS2/name 同样报），失败降级成跳过+警告，
-      //     不让它冒到 embedFontsPostProcess 里中断整次导出。
+      // 4) PowerPoint 只加载 EOT 内的 glyf TTF。CFF 先确定性转换为二次轮廓，
+      //     再走原有 EOT 通道；转换或读头失败仍只跳过该 face，不中断导出。
+      let outlineBytes = sub.bytes
       try {
-        readFontMeta(sub.bytes)
+        const converted = ensureTrueTypeOutlines(sub.bytes)
+        outlineBytes = converted.bytes
+        if (converted.converted) warnings.push(`${typeface}(${face.slot})：CFF 三次轮廓已近似转换为 TrueType 二次轮廓后嵌入`)
+        readFontMeta(outlineBytes)
       } catch (err) {
         const reason = isOttoCff(sub.bytes)
-          ? 'CFF 轮廓（OTTO）无法做 EOT 嵌入'
+          ? `CFF 转 TrueType 失败：${(err as Error).message}`
           : `EOT 封装前置条件不满足：${(err as Error).message}`
         skipList.push({ typeface, slot: face.slot, reason })
-        warnings.push(`${typeface}(${face.slot})：${reason}，已跳过嵌入；建议改用 TTF 版字体或 deck.export.fontEmbed=off`)
+        warnings.push(`${typeface}(${face.slot})：${reason}，已跳过嵌入；请改用 TTF 版字体，或设 deck.export.fontEmbed=off 后自行安装原 OTF`)
         continue
       }
       if (sub.subsetted) {
         subsetAudit.push({ typeface, slot: face.slot, beforeBytes: sub.beforeBytes, afterBytes: sub.afterBytes })
       }
-      plan.push({ typeface, slot: face.slot, bytes: sub.bytes, subsetted: sub.subsetted })
+      plan.push({ typeface, slot: face.slot, bytes: outlineBytes, subsetted: sub.subsetted })
     }
   }
 
@@ -217,4 +221,3 @@ export async function readAssetFont(projectDir: string, fileName: string): Promi
     return null
   }
 }
-

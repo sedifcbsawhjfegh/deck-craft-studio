@@ -10,7 +10,7 @@
  *   - angle: degrees clockwise
  * The implementation converts to EMU internally.
  */
-import type { ElementBase, Page, Presentation } from '../pptd/schema.js'
+import type { ElementBase, MediaElement, Page, Presentation } from '../pptd/schema.js'
 
 /* ------------------------------------------------------------------ *
  * Resolved styles
@@ -99,4 +99,4 @@ export interface EngineValidationIssue {
   partName?: string
 }
 
-export type { ElementBase, Page, Presentation }
+export type { ElementBase, MediaElement, Page, Presentation }

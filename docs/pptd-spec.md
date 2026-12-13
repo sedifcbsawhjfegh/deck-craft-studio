@@ -747,13 +747,13 @@ type SchemeRef = `scheme:${SchemeColorToken}`;
 ```ts
 interface ElementBase {
   elementId: string;    // 必填；页内唯一
-  elementType: "text" | "shape" | "line" | "image" | "icon" | "table" | "chart" | "placeholder";
+  elementType: "text" | "shape" | "line" | "image" | "icon" | "media" | "table" | "chart" | "placeholder";
   bounds: [number, number, number, number];   // 必填；[x, y, w, h]，见 §1.2
   group?: string[];     // 所属组合，外层在前；见下文
 }
 
 type Element =
-  | Text | Shape | Line | Image | Icon | Table | Chart
+  | Text | Shape | Line | Image | Icon | Media | Table | Chart
   | Placeholder;    // 仅逆向方言（§10.2）
 ```
 
@@ -763,6 +763,7 @@ type Element =
 |---|---|---|
 | `text` / `shape` / `line` / `image` / `table` / `chart` | 产出 | 产出 |
 | `icon` | 产出 | 不产出（源文件里的图标按 `shape`（custGeom）或 `image` 映射） |
+| `media` | 产出（§6.9） | 不产出（源文件里的音频/视频仍走 dropped + placeholder，§10.1；原件由源存档沿用/占位直通保留，§10.4） |
 | `placeholder` | 不允许 | 产出 |
 
 **组合**：`group` 列出元素所在的组合 id，外层在前。导出时同一层 id 相同的元素组合成一个组合形状，内层先组、外层再把内层组合包进去；某层只有一个成员时不组合。`bounds` 始终是画布坐标，组合不改变元素位置。逆向导入时源文件的组合拆平为成员元素，组合关系记入 `group`（id 为 `g-{slideIndex}-{shapeId}`）。两个方言都可以写 `group`。
@@ -1910,6 +1911,44 @@ interface SourceRef {
 
 **组合（group）**：group 不对应任何 PPTD 元素类型。导入器把子形状展平到页级、保留各自的绝对坐标，容器本身不产生元素；展平失败或容器为空时按未建模元素处理（dropped + 占位回插，见 §10）。
 
+### 6.9 Media（媒体播放）
+
+`media` 元素把一个视频或音频剪辑放进页面，并声明它**怎么播**：点一下开始、翻到这页自动播、裁剪片段、循环、播完行为、跨页背景音乐。它管的是播放器本身，不是画面特效——播放控制写进 OOXML 的媒体时间节点（`p:timing` 里的 `p:cMediaNode`），与 §7 的形状动画是两条通道，**不受 `export.animations: "off"` 影响**（关掉画面动画不会关掉视频播放）。
+
+```ts
+interface Media extends ElementBase {
+  elementType: "media";
+  src: string;              // 必填；工程内相对路径（media/ 下），指向真实媒体文件
+  mediaType: "video" | "audio";   // 必填
+  poster?: string;          // 视频封面图（工程内图片路径）；缺省用库生成的中性播放按钮图
+  trigger?: "click" | "auto";     // 默认 "click"：点一下开始播；"auto"：翻到这页自动播
+  delayMs?: number;         // 默认 0；≥ 0；仅 trigger: "auto" 可写（自动播的等待毫秒）
+  trimStart?: number;       // 默认 0；≥ 0；从剪辑开头裁去的秒数（p14:trim@st）
+  trimEnd?: number;         // 默认 0；≥ 0；从剪辑结尾裁去的秒数（p14:trim@end）。
+                            // 注意：是「删去的时长」，不是播放终点位置——与 OOXML 语义一致
+  loop?: boolean;           // 默认 false；true = 循环播放直到翻页
+  onEnd?: "stop" | "rewind" | "hide";  // 默认 "stop"：播完停在末帧；
+                            // "rewind"：播完回到开头（fill="remove"）；
+                            // "hide"：播完隐藏剪辑（showWhenStopped="0"）
+  playAcrossSlides?: number;  // 正整数；连续播放跨越的页数（numSld）。
+                            // 跨页背景音乐 = audio + trigger:"auto" + playAcrossSlides:N；缺省 1（只在本页）
+  muted?: boolean;          // 默认 false
+  volume?: number;          // 默认 0.8；[0, 1]
+  fadeInMs?: number;        // 默认 0；≥ 0；淡入毫秒（p14:fade@in）
+  fadeOutMs?: number;       // 默认 0；≥ 0；淡出毫秒（p14:fade@out）。「播完淡出」= fadeOutMs
+  fullScreen?: boolean;     // 默认 false；仅 video：放映时全屏播放（audio 上写它 = blocker）
+}
+```
+
+约束与导出映射：
+
+- `src` 必须指向工程内真实存在的媒体文件；素材缺失/不可读时构建**硬失败**（与 image 元素、image 背景同一契约），不得静默降级成 warning。支持容器：视频 mp4 / m4v / mov / webm / avi / wmv，音频 mp3 / wav / m4a / ogg / wma（按字节签名识别；能否解码取决于放映端）。
+- `bounds` 是海报帧（视频封面/音频图标）在画布上的位置与大小；`rotation` / `flip` / `opacity` 等 ElementBase 字段作用于海报形状。
+- 导出产物：媒体字节落 `ppt/media/mediaN.<ext>` 部件；页面 rels 挂媒体关系；`p:pic` 的 `a:blip` 指海报、`p:nvPicPr/p:nvPr` 里 `a:videoFile` / `a:audioFile`（及 `p14:media`）指剪辑；`p:timing` 写触发（click / auto）与 `p:cMediaNode` 播放属性。裁剪与淡入淡出走 `p14:media` 扩展（MS-PPTX）。
+- 「播到第 N 秒暂停」这类**中途暂停点**不在本版本建模（OOXML 需要书签 + 独立暂停节点）；当前可用 `trimStart` / `trimEnd` 表达「只播某一段」。
+- 非法字段一律 blocker（`SchemaError`，文案含修正指引），清单见 §11.3；不静默忽略。
+- 逆向方言不产出 `media` 元素：源文件里的剪辑仍按 §10.1 dropped（`originalType: "media"`）+ 占位回插，海报帧作占位预览；原件经 §10.4 源存档沿用/占位直通原样保留。
+
 ## 7. 动画
 
 动画以**页**为单位：`page.animations` 是一个有序的动画步数组，按数组顺序组成该页的播放序列。词表为 95 个 preset 名（附录 A），分进场（35）/ 强调（24）/ 退场（36）三类；三类仅作组织与生成提示，校验与导出按同一张词表处理。
@@ -2178,7 +2217,7 @@ type DroppedOriginalType =
   | "chart"      // 无法映射为 chart 元素的原生图表（曲面、三维等，见 §10.5）
   | "smartArt"   // 缺少绘图缓存、无法展开的 SmartArt 图示（§10.6）
   | "group"      // 组合（子形状展平见 §6.8；展平失败/空组合时容器落此类）
-  | "media"      // 音频/视频
+  | "media"      // 音频/视频（逆向不产出 media 元素，§6.9；原件由源存档保留，§10.4）
   | "ole"        // OLE 嵌入对象
   | "object3d"   // 三维图形
   | "unknown";   // 无法归类
@@ -2352,6 +2391,7 @@ interface Issue {
 | `PlaceholderFieldError` | blocker | placeholder 缺 `originalType` 或取值越 §10.1 类别表 |
 | `PlaceholderContrastWarning` | warning | placeholder 的 label 文字色对底色对比度低于 3:1（§10.2） |
 | `ExplicitGeometryRequiredError` | blocker | 逆向方言元素缺 `bounds`，或缺 `rotation` / `opacity` / `flip` 显式值（R5） |
+| `SchemaError`（media） | blocker | `media` 元素字段非法（§6.9）：缺 `src` / `mediaType`；`mediaType` / `trigger` / `onEnd` 越域；`delayMs` 写在 `trigger: "click"` 上；`trimStart` / `trimEnd` / `fadeInMs` / `fadeOutMs` / `delayMs` 为负或非有限数；`volume` 越 [0,1]；`playAcrossSlides` 非正整数；`fullScreen` 写在 audio 上；`loop` / `muted` / `fullScreen` 非布尔；`poster` 非非空字符串 |
 
 ### 11.4 动画
 

@@ -14,7 +14,7 @@
 
 ## 为什么不是依赖 PPT Maker
 
-包内保留并维护自己的完整引擎：`@office-kit/pptx`、PPTD 读写、15 个 `ppt_*` 工具加 3 个 `deck_*` 只读审计（共 18 个）、真实渲染、规则质检、字体嵌入、PPTX/PDF 导出和右侧栏工作台。源码、构建产物和 DeckCraft 技能一起发布，运行时不导入 `dsh-ppt-maker`。
+包内保留并维护自己的完整引擎：`@office-kit/pptx`、PPTD 读写、15 个 `ppt_*` 工具加 4 个 `deck_*` 工具（共 19 个）、真实渲染、规则质检、字体嵌入、PPTX/PDF 导出和右侧栏工作台。源码、构建产物和 DeckCraft 技能一起发布，运行时不导入 `dsh-ppt-maker`。
 
 ### DeckCraft 增加的设计能力
 
@@ -59,7 +59,7 @@ DSH Desktop 的 `desktop` profile 由 Electron 独占，请在 **Plugins → Add
 | `ppt_import` / `ppt_patch` | 全量逆向 / 不破坏未建模部件的外科手术轻改 |
 | `ppt_open` | 在右侧栏工作台打开工程 |
 
-新增六个只读/配方工具：第 13 个 `deck_motion_audit`（连续动效审计：同名对象、`morph option="byObject"`、目标页重复入场、`p:timing`，并附 motion-design 设计规则——指针指向、进度语义、文字压轮盘、轮毂居中）、第 14 个 `deck_font_contract`（字体契约预检）、第 15 个 `ppt_wheel_recipe`（章节导航环：图片扇段 + hub + 指针）、第 16 个 `deck_visual_balance`（视觉平衡：字号阶梯/色系聚类/文字占位/三卡同构/版式节奏）、第 17 个 `ppt_arc_window_recipe`（弧形亮窗折射窗轮盘：背景出血 + 压暗 + `useBgFill` 4 扇叶 + 5 档预设 + 文本安全区）、第 18 个 `ppt_compass_wheel_recipe`（章节罗盘：扇叶=章节、三态明暗、指针恒指当前章、进章脉冲；三种 style `mechanical` / `compass` / `dial`，支持 `themePack` 主题包、`intraStepDeg` 章内微转、`hubMarkColor` 轮毂字色，给 `plan` 可整册排程）。PPTD 完整格式见 [docs/pptd-spec.md](docs/pptd-spec.md)。
+新增七个只读/配方工具：第 13 个 `deck_motion_audit`（连续动效审计：同名对象、`morph option="byObject"`、目标页重复入场、`p:timing`，并附 motion-design 设计规则——指针指向、进度语义、文字压轮盘、轮毂居中）、第 14 个 `deck_font_contract`（字体契约预检）、第 15 个 `ppt_wheel_recipe`（章节导航环：图片扇段 + hub + 指针）、第 16 个 `deck_visual_balance`（视觉平衡：字号阶梯/色系聚类/文字占位/三卡同构/版式节奏）、第 17 个 `ppt_arc_window_recipe`（弧形亮窗折射窗轮盘：背景出血 + 压暗 + `useBgFill` 4 扇叶 + 5 档预设 + 文本安全区）、第 18 个 `ppt_compass_wheel_recipe`（章节罗盘：扇叶=章节、三态明暗、指针恒指当前章、进章脉冲；三种 style `mechanical` / `compass` / `dial`，支持 `themePack` 主题包、`intraStepDeg` 章内微转、`hubMarkColor` 轮毂字色，给 `plan` 可整册排程）、第 19 个 `deck_storyboard`（连续性分镜助手：逐对相邻页给出 elementId 复用/断开/已共享/改名建议，每条带理由、收益、风险与 patch 提示，只读不改工程）。PPTD 完整格式见 [docs/pptd-spec.md](docs/pptd-spec.md)。
 
 ## 开发与维护
 

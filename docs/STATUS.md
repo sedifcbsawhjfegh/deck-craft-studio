@@ -14,7 +14,7 @@
 | 运行依赖 | 未声明/未导入 `dsh-ppt-maker`；自带 office-kit、libreoffice-kit、PPTD、工具与工作台；运行期依赖含 `temml`、`mathml2omml` |
 | 许可 | MIT；上游与 DeckCraft 原作者版权保留；Font Awesome Free 图标按 CC BY 4.0 署名（见 `THIRD_PARTY_NOTICES.md`） |
 
-## 注册面（18 个工具）
+## 注册面（19 个工具）
 
 | 组 | 工具 |
 | --- | --- |
@@ -23,7 +23,7 @@
 | 质检与发布 | `ppt_check`、`ppt_export` |
 | 改稿 | `ppt_import`、`ppt_patch` |
 | 轮盘配方 | `ppt_wheel_recipe`（章节导航环）、`ppt_compass_wheel_recipe`（章节罗盘 mechanical/compass/dial）、`ppt_arc_window_recipe`（弧形亮窗折射窗） |
-| 只读审计 | `deck_motion_audit`（连续性 + motion-design 设计规则）、`deck_font_contract`（字体契约）、`deck_visual_balance`（视觉平衡） |
+| 只读审计 / 规划 | `deck_motion_audit`（连续性 + motion-design 设计规则）、`deck_storyboard`（分镜阶段建议 elementId 复用/断开/改名）、`deck_font_contract`（字体契约）、`deck_visual_balance`（视觉平衡） |
 
 工具名集合与注册数由 `tests/tools-e2e.test.ts`、`tests/host-contract.test.ts` 硬断言。
 
@@ -62,7 +62,7 @@
 | `npm run build` | 通过；`lib/index.js` 1,284,279 B、`lib/client.js` 273,917 B |
 | `npm run check:mounts` | 全绿 |
 | `npm run check:pack` | 通过，249 个包文件（入口/图标/挂载/白名单齐全） |
-| **全量 Vitest** | **75 files passed / 1 skipped；608 tests passed / 3 skipped；exit 0，555s**（串行 + 12GB 堆；SVG 环境已就绪，比缺环境时多跑 8 条） |
+| **全量 Vitest** | **78 files passed / 1 skipped；644 tests passed / 3 skipped；exit 0，549.54s**（串行 + 12GB 堆；SVG 环境已就绪） |
 | `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移 |
 | 独立 smoke | `node scripts/smoke-isolated.mjs` 通过，结果落 `.artifacts/isolated-smoke-*/result.json` |
 
@@ -92,7 +92,7 @@ node scripts/smoke-isolated.mjs
 
 | 验收项 | 证据 |
 | --- | --- |
-| 注册面 | 18 个工具（15 个 `ppt_*` + 3 个 `deck_*`），1 个 `deck-craft-studio` 技能，路由 `/deck-craft-studio/api` |
+| 注册面 | 19 个工具（15 个 `ppt_*` + 4 个 `deck_*`），1 个 `deck-craft-studio` 技能，路由 `/deck-craft-studio/api` |
 | 创建 / 编辑 | 2 页 PPTD，revision 1 |
 | 渲染 | 2 张 1280×720 真实 PNG（LibreOffice 链路），已目视：径向光晕、平滑曲线、图标正确 |
 | 质检 | `pass:true`；warning 记录本机缺失字重与 TEMP 回退 |
@@ -103,21 +103,22 @@ node scripts/smoke-isolated.mjs
 ## 已知限制
 
 1. **渲染临时根**：部分 Windows 环境子进程只被放行工作区写入，LibreOffice 在系统 TEMP 里写 PDF 报 `0x507 / Access`。按「TEMP → 会话工作区 → 工程 → 用户状态目录」自动回退并写 warning；`DECK_CRAFT_TEMP_DIR` 可固定。
-2. **安装与 UI**：本包以 `link:` 方式安装并启用；旧 `dsh-ppt-maker@2.1.0` 需禁用以免 `ppt_*` 重名冲突。真实 GUI 点击与 PowerPoint 放映仍需在使用者本机复核。
+2. **安装与 UI**：本包以 `link:` 方式安装并启用；旧 `dsh-ppt-maker@2.1.0` 需禁用以免 `ppt_*` 重名冲突，旧 `deck-craft` 技能已移到 `skills-disabled` 避免抢任务。GUI 与放映已由使用者本机复核（见下表）；宿主 0.3.0-rc.1 下的兼容性另经取证，但面板逐像素画面未由 agent 复核。
 3. **Morph 放映**：结构审计只证明 OOXML；实际运动需 PowerPoint 导出 MP4 抽帧。MP4 由 `CreateVideo` 生成，**无音轨**，且导出器会在动画间插入间隔导致时长被拉伸——编排真值看 `p:timing`。
-4. **WPS**：未验证。`Presentations.Open` 参数与 PowerPoint 不同，且 `custGeom` / `useBgFill` 表现未测；不承诺 WPS 一致。
+4. **WPS**：使用者本机复核可用（2026-12-13 反馈：在 WPS 中打开并播放本插件产物正常）。仓库内**仍无 WPS 自动化测试**，逐特性覆盖未记录，因此以下两条仍按未测对待：`KWPP.Application` 的 `Presentations.Open` 只吃一个参数（传 PowerPoint 那三个布尔参数会 `E_FAIL`）；逐特性（`custGeom` 多子路径 / `useBgFill` / 背景 `fillRect` / Morph byObject / 嵌字 / `a14:m`）在 WPS 下的表现没有落盘证据。
 5. **SVG 页**：需 Python ≥3.11 的 vendored 环境；缺 `skills/ppt-maker/vendor/.venv-ready.json` 时报 `SvgCompilerMissing`、相关用例 skip，不影响其余 17 个工具。本机已准备就绪，`tests/svg-page.test.ts` 6 条全过（含「驱动脚本非零退出且 stderr 为空时错误信息仍带原因」的回归）。工程建在系统 TEMP 时子进程写缓存会被沙箱拒，测试与使用都应落在工作区。
 6. **公式限制**：`\left(…\right)` 定界符不随分式拉伸；`\sin` 等函数名为直立文本 run；含 `<br>` 的元素不做公式转换；不认 `a14` 扩展的阅读器显示线性兜底。
 7. **图表扩展**：chartex 五类（waterfall/heatmap/treemap/sunburst/sankey）与三维/曲面图库内无写入接口，落占位并建议 SVG 页。
-8. **字体嵌入**：CFF/OTTO 轮廓在 subset/full 下跳过并告警（EOT 只封装 glyf TTF）；需换 TTF 或 `fontEmbed=off`。
+8. **字体嵌入**：CFF/OTTO 轮廓现在走 CFF → TrueType `glyf` → 现有 EOT 链，subset/full 均在真机 PowerPoint 验证生效（唯一族名 + 无嵌入对照，像素哈希不同）。裸 OTF 与直接 EOT 封 CFF **仍不被 PowerPoint 采用**。转换有损（三次曲线固定拆 4 段二次、无原生 hinting），full 模式 EOT 约 25 MB / 原 OTF 6.5 MB（约 4×），优先 subset；可变 CFF 拒绝转换。
 9. **动作路径与三维**：`animMotion` 不支持、`scene3d` 只读不写；需要时用 Morph 位移或预渲染帧序列。
 10. **预览保真**：LibreOffice 对 pattern 填充、图片 `cropShape`、softEdge、文字渐变、`lineHeight` 有实测失真；`ppt_render engine:"auto"` 会把风险页升级到 PowerPoint 实渲，不可用时降级并告警。
 11. **共装冲突**：旧 PPT Maker 与本插件工具名兼容但不允许同时进入同一全局工具层；迁移时一次只启用一个。
 
-## 待使用者本机复核（机器测不了的部分）
+## 本机复核状态（机器测不了的部分）
 
-| 项 | 怎么核 |
-| --- | --- |
-| GUI | 侧栏出现「DeckCraft 工作台」；新会话 invoke 技能后 18 个工具进场；`ppt_import` 一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字 |
-| 成品 | 导出的 PPTX 能在 PowerPoint 打开；按需放映并确认轮盘转动与页内 build |
-| 字体 | 嵌入效果只能靠 PowerPoint/WPS 人工核对（预览渲染的是未嵌字体裸字节） |
+| 项 | 状态 | 说明 |
+| --- | --- | --- |
+| GUI | **已复核**（2026-12-13，使用者） | 侧栏「DeckCraft 工作台」与工具进场已实际用过。agent 侧另证：宿主 0.3.0-rc.1 下插件 `fiberPhase=active`、`ppt_themes` 可调用、`/deck-craft-studio/api/*` 返 401（未注册前缀返 404）。面板逐像素画面 agent 未看到（浏览器停在登录页，未索取令牌）。 |
+| 成品 · PowerPoint | **已复核** | COM 逐页导 PNG + `CreateVideo` 导 MP4 抽帧，轮盘转动与页内 build 有落盘证据。 |
+| 成品 · WPS | **使用者反馈可用**（2026-12-13） | 仓库无 WPS 自动化测试，逐特性覆盖未记录，别当成全特性已验证。 |
+| 字体 | **仍待人工核对** | 嵌入效果只能靠 PowerPoint/WPS 人工核对（预览渲染的是未嵌字体裸字节）。CFF/OTF 嵌入路径正在真机核对中（ROADMAP 第 7 条）。 |

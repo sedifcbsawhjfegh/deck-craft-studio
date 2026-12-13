@@ -10,6 +10,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### 新增
+
+- **`deck_storyboard`（第 19 个工具）**：只读连续性分镜助手。逐对相邻页给出 `elementId` 的复用 / 断开 / 已共享 / 改名建议，每条带理由、收益、风险与可落地的 patch 提示；用于动效落地前的分镜阶段，与只检查成品的 `deck_motion_audit` 互补。核心 `src/core/deckcraft/storyboard.ts`，配方 `storyboard-guide.md`。
+- **媒体元素（`elementType: media`）**：视频 / 音频播放写进 PPTX（`p:media` + rels + `p:timing`），支持 click/auto 触发、`trimStart`/`trimEnd`、循环、播完行为、跨页 BGM、音量与静音；配方 `media-playback.md`。
+- **CFF/OTF 字体嵌入**：CFF → TrueType `glyf` 转换后走现有 EOT 链，真机 PowerPoint 验证 subset/full 均生效；可变 CFF 仍拒绝。配方 `cff-embedding.md`。
+
+### 修正
+
+- 页面背景素材缺失不再被吞成 warning，按 `MediaLoadError` 终止构建并指出相对路径。
+
 ## [0.2.1] - 2026-12-12
 
 ### 新增

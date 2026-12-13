@@ -4,7 +4,7 @@ DeckCraft Studio（精演工坊）是基于 **dsh-ppt-maker 2.1.0** 修改的独
 
 ## 使用方式
 
-在 DSH 中安装本目录后，新开会话说“用 DeckCraft 做一份演示”，或显式调用 `deck-craft-studio` 技能。技能成功加载后，18 个工具才会进入工具表：12 个继承的 `ppt_*` + 3 个轮盘配方（`ppt_wheel_recipe`、`ppt_compass_wheel_recipe`、`ppt_arc_window_recipe`）+ 3 个只读审计（`deck_motion_audit`、`deck_font_contract`、`deck_visual_balance`）。
+在 DSH 中安装本目录后，新开会话说“用 DeckCraft 做一份演示”，或显式调用 `deck-craft-studio` 技能。技能成功加载后，19 个工具才会进入工具表：12 个继承的 `ppt_*` + 3 个轮盘配方（`ppt_wheel_recipe`、`ppt_compass_wheel_recipe`、`ppt_arc_window_recipe`）+ 4 个只读审计/规划（`deck_motion_audit`、`deck_storyboard`、`deck_font_contract`、`deck_visual_balance`）。
 
 ## 核心能力
 
@@ -49,7 +49,7 @@ deck_visual_balance { dir: "<PPTD工程目录>" }
 - 不把 SVG 页伪装成支持页内 build；需要元素级动画时使用 PPTD 元素。
 - 不上传字体二进制。公开分发或嵌入前必须核对字体授权；CFF/OTTO 轮廓无法嵌入 EOT，需换 TTF 或关闭嵌入。
 - 动作路径 `animMotion` 不支持、三维 `scene3d` 只读不写；chartex 五类与三维图表无写入接口，落占位并建议 SVG 页。
-- **WPS 未验证**；MP4 由 PowerPoint `CreateVideo` 导出，无音轨且时长会被拉长，编排真值看 `p:timing`。
+- **WPS**：使用者本机复核可用（2026-12-13 反馈），但仓库无 WPS 自动化测试、逐特性覆盖未记录，别把它当成「WPS 全特性已验证」；MP4 由 PowerPoint `CreateVideo` 导出，无音轨且时长会被拉长，编排真值看 `p:timing`。
 - 同时启用旧 PPT Maker 时，两个插件的 `ppt_*` 全局工具名相同；推荐迁移期只启用一个，避免技能触发后发生注册冲突。
 
 详细测试、安装和未完成项见 [STATUS.md](STATUS.md)。

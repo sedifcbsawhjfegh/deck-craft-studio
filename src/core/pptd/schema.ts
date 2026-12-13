@@ -320,6 +320,7 @@ export const GENERATE_ELEMENT_TYPES = [
   'line',
   'image',
   'icon',
+  'media',
   'table',
   'chart'
 ] as const
@@ -352,6 +353,45 @@ export const PLACEHOLDER_DEFAULT_LABELS: Readonly<Record<string, string>> = {
   ole: '此处原为嵌入对象',
   object3d: '此处原为三维图形',
   unknown: '此处原为未建模元素'
+}
+
+/* ------------------------------------------------------------------ *
+ * Media element (spec §6.9) — video / audio playback
+ * ------------------------------------------------------------------ */
+
+export const MEDIA_TYPES = ['video', 'audio'] as const
+export type MediaType = (typeof MEDIA_TYPES)[number]
+
+/** click = 点一下开始播；auto = 翻到这页自动播。 */
+export const MEDIA_TRIGGERS = ['click', 'auto'] as const
+export type MediaTrigger = (typeof MEDIA_TRIGGERS)[number]
+
+/** 播完行为：stop 停末帧 / rewind 回开头 / hide 隐藏剪辑。 */
+export const MEDIA_ON_END = ['stop', 'rewind', 'hide'] as const
+export type MediaOnEnd = (typeof MEDIA_ON_END)[number]
+
+/**
+ * Spec §6.9. `trimEnd` 是从剪辑结尾**删去的秒数**（OOXML p14:trim@end 语义），
+ * 不是播放终点位置。`playAcrossSlides` 是连续播放跨越的页数（numSld），
+ * 跨页背景音乐 = audio + trigger:'auto' + playAcrossSlides:N。
+ */
+export interface MediaElement extends ElementBase {
+  elementType: 'media'
+  src: string
+  mediaType: MediaType
+  poster?: string
+  trigger?: MediaTrigger
+  delayMs?: number
+  trimStart?: number
+  trimEnd?: number
+  loop?: boolean
+  onEnd?: MediaOnEnd
+  playAcrossSlides?: number
+  muted?: boolean
+  volume?: number
+  fadeInMs?: number
+  fadeOutMs?: number
+  fullScreen?: boolean
 }
 
 export const SCHEME_COLOR_TOKENS = [

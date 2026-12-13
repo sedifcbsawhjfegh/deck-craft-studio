@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "DeckCraft Studio",
-    "description": "An independent design and presentation workbench with its own PPTD engine and 18 tools (15 ppt_* + deck_motion_audit, deck_font_contract, deck_visual_balance): create or import decks, patch existing files surgically, edit in the right sidebar, generate chapter-navigation / compass / refracting-arc wheels, embed fonts, run rule-based QA, audit Morph continuity and motion design, and export editable PPTX or PDF locally. Modified from dsh-ppt-maker 2.1.0; not an official upstream release.",
+    "description": "An independent design and presentation workbench with its own PPTD engine and 19 tools (15 ppt_* + deck_motion_audit, deck_storyboard, deck_font_contract, deck_visual_balance): create or import decks, patch existing files surgically, edit in the right sidebar, generate chapter-navigation / compass / refracting-arc wheels, embed fonts, run rule-based QA, audit Morph continuity and motion design, and export editable PPTX or PDF locally. Modified from dsh-ppt-maker 2.1.0; not an official upstream release.",
     "detail": "docs/DETAIL.md"
   }
 }

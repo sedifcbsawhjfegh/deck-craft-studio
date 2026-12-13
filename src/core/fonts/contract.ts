@@ -7,7 +7,7 @@
  *    文本框按 §1.3.1 的六级链回落 content.style 引用的主题样式。
  *  - 来源：工程 assets/fonts（resolver 优先命中）> 系统字体 > none。
  *  - 许可：OS/2.fsType 经 fsType.ts 的 licenseOf 判定。
- *  - 可嵌入性：fsType 闸 + CFF（OTTO）轮廓闸 + 请求槽位是否真实存在；
+ *  - 可嵌入性：fsType 闸 + CFF（OTTO）轮廓转换策略 + 请求槽位是否真实存在；
  *    fontEmbed=off 时一律视为「不涉及」。
  *  - 缺失：findAlternatives 给替代建议。
  *
@@ -358,20 +358,20 @@ function embedDecision(face: ResolvedFontFace, requestedSlot: FontSlot, mode: Co
         : '改用可嵌入字体（fsType=0x0000/0x0008），或设 deck.export.fontEmbed=off'
     return { mode, allowed: false, reason: license.label, suggestion }
   }
-  if (face.outline === 'CFF') {
-    return {
-      mode,
-      allowed: false,
-      reason: 'CFF（OTTO）轮廓：EOT 只能封装 glyf TTF，导出会跳过嵌入',
-      suggestion: '改用同一字体的 TTF 版，或设 deck.export.fontEmbed=off'
-    }
-  }
   if (face.slot !== requestedSlot) {
     return {
       mode,
       allowed: false,
       reason: `本机只有 ${face.slot} 字重，缺少请求的 ${requestedSlot} 字重（导出会跳过该槽位）`,
       suggestion: '安装该字重，或把对应字重文件放进工程 assets/fonts'
+    }
+  }
+  if (face.outline === 'CFF') {
+    return {
+      mode,
+      allowed: true,
+      reason: 'CFF（OTTO）轮廓：导出时近似转换为 TrueType 二次轮廓，再经 EOT 嵌入',
+      suggestion: '若转换失败，改用同一字体的 TTF 版，或设 deck.export.fontEmbed=off 后自行安装原 OTF'
     }
   }
   if (mode === 'subset' && license.noSubset) {
@@ -439,7 +439,6 @@ function issuesOfFace(face: FontContractFace): string[] {
   const issues: string[] = []
   if (face.resolved.source === 'none') issues.push('工程 assets/fonts 与系统字体均未找到')
   else if (!face.license.embeddable) issues.push(`许可不可嵌入：${face.license.label}`)
-  if (face.resolved.outline === 'CFF') issues.push('CFF（OTTO）轮廓无法走 EOT 嵌入')
   if (face.embed.allowed === false && face.embed.reason !== undefined) issues.push(face.embed.reason)
   if (face.license.embeddable && face.embed.allowed && face.embed.reason !== undefined) issues.push(face.embed.reason)
   return [...new Set(issues)]

@@ -49,6 +49,7 @@ import { registerWheelRecipeTool } from './tools/wheel-recipe.js'
 import { registerArcWindowRecipeTool } from './tools/arc-window-recipe.js'
 import { registerCompassWheelRecipeTool } from './tools/compass-wheel-recipe.js'
 import { registerMotionAuditTool } from './tools/deck-motion-audit.js'
+import { registerStoryboardTool } from './tools/deck-storyboard.js'
 import { registerFontContractTool } from './tools/deck-font-contract.js'
 import { registerVisualBalanceTool } from './tools/deck-visual-balance.js'
 import { registerEditTool } from './tools/edit.js'
@@ -273,7 +274,7 @@ export function apply(ctx: ApplyCtx): void {
 
   if (ctx.tools) {
     const tools = ctx.tools
-    /** 注册全部 15 个 ppt_* 工具（含 ppt_wheel_recipe、ppt_arc_window_recipe、ppt_compass_wheel_recipe 三个配方生成器）与 deck_motion_audit / deck_font_contract / deck_visual_balance（共 18 个），返回合并注销函数。懒展开触发时整组进场。
+    /** 注册全部 15 个 ppt_* 工具（含 ppt_wheel_recipe、ppt_arc_window_recipe、ppt_compass_wheel_recipe 三个配方生成器）与 deck_motion_audit / deck_storyboard / deck_font_contract / deck_visual_balance（共 19 个），返回合并注销函数。懒展开触发时整组进场。
      *  任一工具注册失败：先注销本组已注册的工具，再把失败整体抛出——`armLazyTools`
      *  据此置 revealPending 并在下个轮次重试，而不是留下一张残缺的工具表。 */
     const registerToolSuite = (): (() => void) => {
@@ -303,6 +304,8 @@ registerCompassWheelRecipeTool,
         registerSvgTool,
         // DeckCraft continuity audit (read-only PPTD / PPTX).
         registerMotionAuditTool,
+        // Continuity storyboard planner (read-only: suggest elementId reuse/break before editing).
+        registerStoryboardTool,
         // Font contract preflight (read-only: usage / source / license / embed).
         registerFontContractTool,
         // Visual balance (read-only PPTD model: type scale / color / density / card pattern).

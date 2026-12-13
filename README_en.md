@@ -14,13 +14,13 @@ The right-sidebar workbench edits the same PPTD project the agent works on: page
 
 ## Self-contained engine
 
-The package owns its PPTD store, `@office-kit/pptx` engine, fifteen `ppt_*` tools plus three `deck_*` audits, final-render preview, rule-based QA, font embedding, PPTX/PDF export and right-sidebar workbench. It does not import or require the installed `dsh-ppt-maker` plugin at runtime.
+The package owns its PPTD store, `@office-kit/pptx` engine, fifteen `ppt_*` tools plus four `deck_*` tools, final-render preview, rule-based QA, font embedding, PPTX/PDF export and right-sidebar workbench. It does not import or require the installed `dsh-ppt-maker` plugin at runtime.
 
 DeckCraft adds purpose-driven Chinese/Latin font contracts, anti-template layout rules, Morph continuity discipline, three-stage acceptance (static / OOXML / actual playback), and a real `deck_motion_audit` tool.
 
-## Eighteen tools
+## Nineteen tools
 
-The twelve inherited tools cover project creation, themes, atomic edits, undo/redo, SVG sources, rendering, QA, export, reverse import, surgical patch and opening the workbench. Six more are added by DeckCraft: three wheel recipes and three read-only audits.
+The twelve inherited tools cover project creation, themes, atomic edits, undo/redo, SVG sources, rendering, QA, export, reverse import, surgical patch and opening the workbench. Seven more are added by DeckCraft: three wheel recipes and four read-only audits/planners.
 
 `deck_motion_audit` is the read-only continuity audit:
 
@@ -30,6 +30,8 @@ deck_motion_audit { pptx: "<exported deck.pptx>" }
 ```
 
 It checks shared object names, `p159:morph option="byObject"`, entrance animation targets and `p:timing`. A passing structural audit does not prove actual playback; export MP4 with PowerPoint and inspect frames when available.
+
+`deck_storyboard` is the read-only continuity planner for the storyboard stage: for each adjacent page pair it recommends which `elementId`s to reuse, break, keep shared, or rename, each with a reason, expected gain, risk and a patch hint. It never modifies the project; verify real Morph with `deck_motion_audit pptx=` after export.
 
 `deck_font_contract` is the read-only font contract preflight: per family × slot it reports the pages that use it, resolution source (project `assets/fonts/` / system / missing), fsType license, CFF and missing-weight gates, and substitution suggestions — so you can decide between embedding and swapping fonts before export.
 

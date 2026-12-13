@@ -181,21 +181,21 @@ describe('buildFontContract', () => {
     expect(contract.decisions.join('\n')).toContain('已关闭字体嵌入')
   })
 
-  it.skipIf(cffCandidate === null)('CFF（OTTO）：subset 下阻断并建议 TTF/off，off 下不涉及', async () => {
+  it.skipIf(cffCandidate === null)('CFF（OTTO）：subset/full 允许并说明近似转换，off 下不涉及', async () => {
     const { deck, pages } = await makeProject(cffCandidate!.name, MISSING_FAMILY)
     const subset = await buildFontContract({ deck, pages, projectDir: path.join(cwd, 'deck'), mode: 'subset' })
     const subsetFace = subset.faces.find((face) => face.typeface === cffCandidate!.name && face.slot === 'regular')
     expect(subsetFace).toBeDefined()
     expect(subsetFace!.resolved.outline).toBe('CFF')
     expect(subsetFace!.license.embeddable).toBe(true)
-    expect(subsetFace!.embed.allowed).toBe(false)
-    expect(subsetFace!.embed.reason).toMatch(/CFF|OTTO/)
-    expect(subsetFace!.embed.suggestion).toContain('fontEmbed=off')
+    expect(subsetFace!.embed.allowed).toBe(true)
+    expect(subsetFace!.embed.reason).toMatch(/CFF|OTTO|近似转换/)
+    expect(subsetFace!.embed.suggestion).toMatch(/TTF|fontEmbed=off/)
     expect(subset.summary.cff).toBeGreaterThanOrEqual(1)
 
     const full = await buildFontContract({ deck, pages, projectDir: path.join(cwd, 'deck'), mode: 'full' })
     const fullFace = full.faces.find((face) => face.typeface === cffCandidate!.name && face.slot === 'regular')
-    expect(fullFace!.embed.allowed).toBe(false)
+    expect(fullFace!.embed.allowed).toBe(true)
 
     const off = await buildFontContract({ deck, pages, projectDir: path.join(cwd, 'deck'), mode: 'off' })
     const offFace = off.faces.find((face) => face.typeface === cffCandidate!.name && face.slot === 'regular')

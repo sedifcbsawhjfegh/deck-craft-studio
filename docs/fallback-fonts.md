@@ -5,8 +5,9 @@
 ## 运行时策略
 
 1. **嵌入生成时实际用到的字体**：从用户本机系统收割，fsType 四道闸照走（0x0002 拒嵌 / 0x0004 嵌入+只读警告 / 0x0008、0x0000 直接嵌 / 0x0100 强制整字体 / 0x0200 拒嵌）。
-2. **缺字体**：用 libreoffice-kit 的 missingFonts 诊断明确警告，给替代建议（映射表沿用 skills 里 local-fonts.md）。
-3. **可选打包**：西文/等宽小子集进包（体积小、无哑弹风险）。
+2. **CFF/OTF 先转轮廓再嵌入**：PowerPoint 16.0 真机验证裸 OTF 与 EOT-CFF 都回退；现通过 `src/core/fonts/cff-to-ttf.ts` 把 CFF 三次曲线近似为 TrueType 二次曲线，再走原 EOT 链。TTF 路径不变。该转换不是无损，完整字体体积可能增至约 4 倍，默认用 `subset`；可变 CFF 先固定字重实例。转换失败时改用 TTF，或设 `deck.export.fontEmbed=off` 并随交付物提供原 OTF 供目标机安装。证据与边界见 [CFF 嵌入真机记录](../skills/ppt-maker/reference/deckcraft/cff-embedding.md)。
+3. **缺字体**：用 libreoffice-kit 的 missingFonts 诊断明确警告，给替代建议（映射表沿用 skills 里 local-fonts.md）。
+4. **可选打包**：西文/等宽小子集进包（体积小、无哑弹风险）。
 
 ## 可选打包清单（仅西文/等宽）
 

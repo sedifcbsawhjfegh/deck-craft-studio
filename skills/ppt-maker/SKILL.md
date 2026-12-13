@@ -1,6 +1,6 @@
 ---
 name: deck-craft-studio
-description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、18 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
+description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、19 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
 ---
 
 # DeckCraft · 精演工坊
@@ -18,6 +18,8 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 - [reference/deckcraft/motion-effects-playbook.md](reference/deckcraft/motion-effects-playbook.md)：高级动效手册（v2 复刻级）——开门/体积光锥/曲线跨层/视差推进/页内 build 五种场景动效的视觉目标、适用场景、实测配方、验收判据与失败表现，附 Morph 只插值 xfrm、withPrevious 组内绝对 delay、目标页共用元素禁入场、HEX8 静默丢弃四条引擎语义与交付前六步验收清单。参考实现脚本见 [scripts/motion/](scripts/motion/README.md)。**要页内/页间高级动效时读**。
 - [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)：章节导航环的用途/定位、几何参数、图片扇段实现、检查与降级。
 - [reference/deckcraft/arc-window-wheel.md](reference/deckcraft/arc-window-wheel.md)：弧形亮窗（4 扇叶 `useBgFill` 折射窗 + 背景出血 + 跨页旋转）。层栈、5 个尺寸预设、文字安全判据、旋转读法、10 条失败表现与能力边界；机器可读资产 [arc-window-wheel.json](reference/deckcraft/arc-window-wheel.json)。**整册共用 1–3 张图、要做页间连续感时读**。
+- [reference/deckcraft/media-playback.md](reference/deckcraft/media-playback.md)：视频/音频播放（`elementType: media`）。触发方式、裁剪、循环、跨页背景音乐、音量与淡入淡出的字段与陷阱；`trimEnd` 是**从尾部删去的时长**不是结束时刻。**页面上要放视频或音频时读**。
+- [reference/deckcraft/storyboard-guide.md](reference/deckcraft/storyboard-guide.md)：连续性分镜助手（在写页之前决定哪些 elementId 跨页复用、哪些断开），含判定规则、风险与落地 patch 形状。**要页间连续又还没动笔时读**。
 - [reference/deckcraft/wheel-mechanisms.md](reference/deckcraft/wheel-mechanisms.md)：轮盘两套机制内化——折射窗（useBgFill）vs 内容盘（图片扇段）的同几何换填充量化矩阵、通透感配方、主题→填充决策规则、Morph 内容取向实测。**选机制、被问"通透感"时读**。
 - [reference/deckcraft/quality-gate.md](reference/deckcraft/quality-gate.md)：静态、PPTX 结构、实际放映三重验收。
 
@@ -79,9 +81,9 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 | 模糊 / 柔化 / 发光 / 图片重新着色 | 库有 `setShapeSoftEdge` / `setShapeGlow` / `setShapeImageRecolor`，走 `softEdge`、`glow` 字段；导出后必须 PowerPoint 复核（LibreOffice 会失真） | 需要绝对保真时预渲染位图 |
 | 3D 图表、曲面、瀑布、热力、树图、旭日、桑基 | 无写入接口，落占位 | SVG 页轨（`ppt_svg`） |
 | 图表图案填充、逐点标签框 | 支持（保存后 chart XML 后处理） | 跑 `tests/chart-pattern-labels.test.ts` 同类验证 |
-| CFF/OTTO 轮廓字体嵌入 | 跳过并告警（EOT 只封 glyf TTF） | 换 TTF，或 `fontEmbed: "off"` |
+| CFF/OTTO 轮廓字体嵌入 | **支持**：CFF → TrueType `glyf` → 现有 EOT 链，真机 PowerPoint 验证 subset/full 均生效；百科见 [cff-embedding.md](reference/deckcraft/cff-embedding.md) | 转换有损（三次曲线固定拆 4 段二次、无原生 hinting）；full 模式 EOT 可约原字体 4×，优先 subset；可变 CFF 拒绝转换 |
 | SVG 页 | CSS px（9525 EMU），未适配时只占画布 75% | 导入前 `setSlideSize(..., { content: 'fit' })` |
-| WPS | **未验证** | 用 PowerPoint 复核；不承诺 WPS 一致 |
+| WPS | 使用者本机复核可用（2026-12-13）；仓库无自动化测试 | 仍需在目标机器人工开一次；逐特性覆盖未记录，不承诺全特性一致 |
 | MP4（`CreateVideo`） | 无音轨；导出器会在动画间插间隔，时长被拉伸 | 编排真值看 `p:timing`；MP4 只证明「动画确实发生」 |
 | `useBgFill` 折射窗 | 背景按**形状自身 bbox** 重铺，不按画布取样 | 纯色背景只会透纯色；要对齐须同源图 + 同 bounds + `cover` |
 | custGeom 多子路径挖洞 | 非零填充取并集，子路径方向不可控 | 单扇叶 `cropShape`，或大圆 + 弧形洞 |
@@ -89,12 +91,13 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 | `add_page` 直接带 `background` / `pageType` | **静默丢弃** | 改用 `update_page` + `patch: { background }` |
 | solid 填充写 8 位 HEX | **静默丢弃元素** | 6 位色 + 元素级 `opacity` |
 | 预览渲染 | LibreOffice 对 pattern 填充、image `cropShape`、softEdge、文字渐变、`lineHeight` 有实测失真 | `ppt_render engine: "auto"`（风险页升级 PowerPoint 实渲）或 `"compare"` 对拍 |
+| 视频 / 音频播放 | **支持**：`elementType: media`，库原生 `addSlideMedia` / `setShapeMediaPlayback`，零 zip 后处理。click/auto 触发、`trimStart`/`trimEnd`、`loop`、`onEnd`、跨页 BGM（`numSld`）、音量/静音/淡入淡出、视频全屏。配方见 [media-playback.md](reference/deckcraft/media-playback.md) | 「播到第 N 秒暂停」无 bookmark 通道，用 trim 表达只播某段；逆向导入媒体仍落占位（原件从源包拷回，不丢） |
 
 **字体选择**：商务科技 Noto Sans SC + Bahnschrift；编辑/咨询/法律/学术 Noto Serif SC 标题 + Noto Sans SC 正文；人文宋体标题 + 黑体正文，KaiTi 只做短引语；国风 LiSu 只做 4–8 字题字；消费 MiSans + Noto Sans SC；粗犷力量型方正粗黑宋简体 + Impact/Arial Black 仅短标题。英文/数字按 display、editorial、body、data、mono 五层。不上传字体二进制，公开分发前核对授权与嵌入权限。
 
 ## 一、工具
 
-十八个工具全部由本插件注册（15 个 `ppt_*` + `deck_motion_audit`、`deck_font_contract`、`deck_visual_balance`），参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库；只有 `scripts/motion/` 里的参考渲染器用于**生成位图素材**，不是工具。
+十九个工具全部由本插件注册（15 个 `ppt_*` + `deck_motion_audit`、`deck_storyboard`、`deck_font_contract`、`deck_visual_balance`），参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库；只有 `scripts/motion/` 里的参考渲染器用于**生成位图素材**，不是工具。
 
 | 工具 | 用途 | 关键返回 |
 |---|---|---|
@@ -113,6 +116,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 | `ppt_patch` | 对 .pptx 做外科手术式轻改（改字 / 换图 / 调页序） | `path`、`lostParts` |
 | `ppt_open` | 在右侧栏「DeckCraft 工作台」打开工程，用户可在里面直接看、点、改 | `requested` |
 | `deck_motion_audit` | 只读审计同名对象、Morph byObject、目标页重复入场、p:timing；`dir` 查 PPTD，`pptx` 查成品 | `pass`、`pairs[]`、`issues[]` |
+| `deck_storyboard` | 只读分镜规划：逐对相邻页给出 elementId 复用/断开/已共享/改名建议，每条带理由、收益、风险与 patch 提示；`dir` 查 PPTD | `pageCount`、`threadIds[]`、`pairs[].decisions[]`、`summary` |
 | `deck_font_contract` | 只读字体契约：逐字面（family × slot）报用量页码、来源、fsType 许可、CFF 与字重闸、缺失替代 | `contract.faces[]`、`summary`、`decisions[]` |
 | `deck_visual_balance` | 只读视觉平衡：从 PPTD 模型算字号阶梯、色系聚类、字体族数、文字占位（网格并集）、三卡同构、版式节奏 | `pages[]`、`issues[]`、`summary`、`limitations[]` |
 
