@@ -45,6 +45,12 @@ Three wheel recipes generate ready-to-apply elements (and `ppt_edit` ops):
 | Chapter compass | `ppt_compass_wheel_recipe` | Sectors = chapters, three-state shading, fixed pointer always on the current chapter; styles `mechanical` / `compass` / `dial`, plus `themePack`, `intraStepDeg`, `hubMarkColor` |
 | Refracting arc window | `ppt_arc_window_recipe` | One to three photos shared across the deck; four `useBgFill` blades sweep a bright window over the photo |
 
+## 0.3.0 capabilities
+
+- **`deck_storyboard` (19th tool)**: read-only continuity storyboard assistant. For each pair of adjacent pages it suggests reusing / detaching / renaming `elementId`s, each with rationale, payoff, risk and an actionable patch hint — used before motion lands, complementing the finished-deck `deck_motion_audit`.
+- **Media elements (`elementType: media`)**: video / audio playback written into PPTX (`p:media` + rels + `p:timing`), with click/auto trigger, `trimStart`/`trimEnd`, loop, on-end behaviour, cross-slide BGM, volume and mute; recipe `media-playback.md`.
+- **CFF/OTF font embedding**: CFF → TrueType `glyf` conversion feeding the existing EOT chain; subset/full both verified in real PowerPoint. Variable CFF is still rejected; conversion is lossy, prefer subset. Recipe `cff-embedding.md`.
+
 ## 0.2.1 capabilities
 
 - **Wheel maturity**: three compass styles, theme packs, in-chapter micro-rotation, hub label colour; `dial` rotates as one rigid arc.

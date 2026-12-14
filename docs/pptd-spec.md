@@ -193,7 +193,7 @@ interface Presentation {
 - G1 **可省略即可自适应**：标 `?` 的对象型图表字段省略等价于 `{}`（见 §6.7.2 通用规则第 5 条）；`fontSize` 省略时文本按链回落、图表按尺寸自适应；坐标轴 `min`/`max` 省略时按数据自适应。
 - G2 **`$key` 优先**：颜色/文字样式/表格样式优先写主题引用而非字面量，换设计系统只改 `theme`。
 - G3 **语义标签驱动排版**：`Page.pageType`（`cover` / `table_of_contents` / `chapter` / `content` / `final` 或任意自定义串）是语义标签，不影响渲染，供设计系统与质检判断版式惯例。保留值 `svg` 例外：`pageType: svg` 声明一个 svg 页，有结构化约束（见 §4.2）。
-- G4 **元素类型封闭**：只有 `text` / `shape` / `line` / `image` / `icon` / `table` / `chart` 七类；`placeholder` 不允许出现（见 §11）。
+- G4 **元素类型封闭**：只有 `text` / `shape` / `line` / `image` / `icon` / `media` / `table` / `chart` 八类；`placeholder` 不允许出现（见 §11）。
 - G5 **转场只在 deck 级**：由 `export.transition` 统一施加，页级不写转场。
 - G6 **动画词表开放、书写克制**：95 个 preset 全部可用（附录 A），但默认不加动画；加了就遵守 §7.7 纪律。
 
@@ -241,7 +241,7 @@ interface Presentation {
 | `Page.hidden` / `sectionName` | 不允许 | 可选 |
 | `Page.layoutRef` | 可选（`{name}` 挂 deck.masters 版式，§3.4） | 可选（源页版式溯源） |
 | `deck.masters` | 可选（母版/版式声明，§3.4） | 不允许（用源存档整页恢复，§10.4） |
-| 元素类型 | 七类（含 `icon` / `chart`） | `text` / `shape` / `line` / `image` / `table` / `placeholder`（不产出 `icon` / `chart`） |
+| 元素类型 | 八类（含 `icon` / `media` / `chart`） | `text` / `shape` / `line` / `image` / `table` / `placeholder`（不产出 `icon` / `media` / `chart`） |
 | `elementType: "placeholder"` | 不允许（`PlaceholderNotAllowedError`） | 允许，承载 dropped 元素（§10.2） |
 | `Table.builtinStyle` | 不允许 | 可选 |
 | `Image.imageAdjust` | 不允许 | 可选 |

@@ -810,7 +810,7 @@
               28
             ],
             "content": {
-              "text": "DECKCRAFT STUDIO  ·  0.2.1",
+              "text": "DECKCRAFT STUDIO  ·  0.3.0",
               "fontFamily": "Noto Sans SC",
               "fontSize": 12,
               "bold": true,
@@ -1007,7 +1007,7 @@
               298
             ],
             "content": {
-              "text": "18",
+              "text": "19",
               "fontFamily": "Noto Sans SC",
               "fontSize": 180,
               "bold": true,
@@ -1041,7 +1041,7 @@
               26
             ],
             "content": {
-              "text": "创作 9　质量 5　交付 4",
+              "text": "创作 10　质量 5　交付 4",
               "fontFamily": "Noto Sans SC",
               "fontSize": 13,
               "color": "#b5ad9e"
@@ -1135,7 +1135,7 @@
               "rows": [
                 [
                   "创作",
-                  9,
+                  10,
                   null,
                   null
                 ],
@@ -1211,7 +1211,7 @@
             "xAxis": {
               "type": "value",
               "min": 0,
-              "max": 9,
+              "max": 10,
               "axisLine": false,
               "gridLine": false,
               "label": false

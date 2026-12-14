@@ -10,7 +10,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-14
 
 ### 新增
 
@@ -18,9 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **媒体元素（`elementType: media`）**：视频 / 音频播放写进 PPTX（`p:media` + rels + `p:timing`），支持 click/auto 触发、`trimStart`/`trimEnd`、循环、播完行为、跨页 BGM、音量与静音；配方 `media-playback.md`。
 - **CFF/OTF 字体嵌入**：CFF → TrueType `glyf` 转换后走现有 EOT 链，真机 PowerPoint 验证 subset/full 均生效；可变 CFF 仍拒绝。配方 `cff-embedding.md`。
 
-### 修正
+### 修复
 
-- 页面背景素材缺失不再被吞成 warning，按 `MediaLoadError` 终止构建并指出相对路径。
+- **PPTD 规格元素计数与 media 对齐**：§2.2 G4 与 §2.4 方言对照表的元素类型由七类改为八类（含 `media`），与 §6.9、元素联合类型及校验错误码表一致；逆向方言仍不产出 `media`。
+- **host /export 质检测试超时预算**：该用例连跑两次真实「全页规则质检 + 导出」管线，空闲即需约 16s，全局 20s 预算在全量负载下必超时；按仓库重集成用例惯例（reverse-corpus / svg-page / fonts-e2e）显式给 120s，断言不变。
+- **独立 smoke 工具名单过时**：`scripts/smoke-isolated.mjs` 的期望工具集停在 0.2.0 的 14 个，0.2.1 / 0.3.0 加工具时漏同步，导致 smoke 一启动即报「Expected 14 tools, got 19」；补齐为当前 19 个（与 tools-e2e / host-contract 硬断言一致）。
+
+### 变更
+
+- **定版 0.3.0**：`package.json` 与锁文件升版本；预览 fixture 品牌字与工具分布同步为 0.3.0 / 19 个工具（创作 10 / 质量 5 / 交付 4，`deck_storyboard` 计入创作），README 工作台浅/深两图重截；README_en 补「0.3.0 capabilities」节；`docs/STATUS.md` 更新到 0.3.0 与最近一次全量验收结果。
 
 ## [0.2.1] - 2026-12-12
 

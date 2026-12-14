@@ -1,6 +1,6 @@
 # DeckCraft Studio 实测状态
 
-更新时间：2026-12-12（Asia/Shanghai）
+更新时间：2026-12-14（Asia/Shanghai）
 
 本文件只记**已执行并留有证据**的状态；未验证的项目一律写在「已知限制」里，不当成能力宣传。文中不含开发机绝对路径，工程一律以仓库内相对路径或工程名指代。
 
@@ -8,7 +8,7 @@
 
 | 项 | 证据 |
 | --- | --- |
-| 包名 / 版本 | `deck-craft-studio`，`package.json` v0.2.1 |
+| 包名 / 版本 | `deck-craft-studio`，`package.json` v0.3.0 |
 | Fork 基线 | dsh-ppt-maker 2.1.0，提交 `d2472187919bb3e3e51410cd9f6456be6390b5e6` |
 | 发布状态 | 本地 `main` 提交序列（见 CHANGELOG），未 push、未公开发布 |
 | 运行依赖 | 未声明/未导入 `dsh-ppt-maker`；自带 office-kit、libreoffice-kit、PPTD、工具与工作台；运行期依赖含 `temml`、`mathml2omml` |
@@ -26,6 +26,14 @@
 | 只读审计 / 规划 | `deck_motion_audit`（连续性 + motion-design 设计规则）、`deck_storyboard`（分镜阶段建议 elementId 复用/断开/改名）、`deck_font_contract`（字体契约）、`deck_visual_balance`（视觉平衡） |
 
 工具名集合与注册数由 `tests/tools-e2e.test.ts`、`tests/host-contract.test.ts` 硬断言。
+
+## 0.3.0 新增能力（分镜 / 媒体 / CFF 嵌入）
+
+| 能力 | 实现位置 | 证据 |
+| --- | --- | --- |
+| `deck_storyboard`（第 19 个工具） | `src/core/deckcraft/storyboard.ts` + `src/tools/deck-storyboard.ts` | 逐对相邻页给 elementId 复用/断开/已共享/改名建议，带理由与 patch 提示；`tests/deck-storyboard.test.ts`；配方 `storyboard-guide.md`；ROADMAP 记录真实工程 `wheel-ss40-1to1`（19 页）实跑通过 |
+| 媒体元素（`elementType: media`） | `src/core/engine/officekit.ts` 的 `buildMedia` + `src/core/pptd/schema.ts` | 视频/音频写 `p:media` + rels + `p:timing`；click/auto、裁剪、循环、播完行为、跨页 BGM、音量/静音；`tests/media-element.test.ts`（tiny-mp4/mp3 fixture）；配方 `media-playback.md`；spec §6.9 |
+| CFF/OTF 字体嵌入 | `src/core/fonts/cff-to-ttf.ts` + `embed-pipeline.ts` | CFF → TrueType `glyf` → 现有 EOT 链；真机 PowerPoint subset/full 均验证生效（唯一族名 + 无嵌入对照像素哈希不同，见 `cff-embedding.md`）；`tests/fonts-cff.test.ts`；可变 CFF 拒绝 |
 
 ## 0.2.1 新增能力（轮盘成熟化）
 
@@ -59,14 +67,14 @@
 | 检查 | 结果 |
 | --- | --- |
 | `npm run typecheck` | 通过（host + client 两份 tsconfig） |
-| `npm run build` | 通过；`lib/index.js` 1,284,279 B、`lib/client.js` 273,917 B |
+| `npm run build` | 通过；`lib/index.js` 1,317,955 B、`lib/client.js` 273,917 B |
 | `npm run check:mounts` | 全绿 |
-| `npm run check:pack` | 通过，249 个包文件（入口/图标/挂载/白名单齐全） |
-| **全量 Vitest** | **78 files passed / 1 skipped；644 tests passed / 3 skipped；exit 0，549.54s**（串行 + 12GB 堆；SVG 环境已就绪） |
+| `npm run check:pack` | 通过，252 个包文件（入口/图标/挂载/白名单齐全） |
+| **全量 Vitest** | **78 files passed / 1 skipped；644 tests passed / 3 skipped；exit 0，643.45s**（串行 + 12GB 堆；SVG 环境已就绪） |
 | `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移 |
-| 独立 smoke | `node scripts/smoke-isolated.mjs` 通过，结果落 `.artifacts/isolated-smoke-*/result.json` |
+| 独立 smoke | `node scripts/smoke-isolated.mjs` 通过（19 工具、2 页渲染、质检 pass、PPTX+PDF postflight ok、成品审计 2 页 Morph byObject），结果落 `.artifacts/isolated-smoke-*/result.json` |
 
-跳过的用例为依赖真实字体候选的用例，缺件时按 `tests/__fixtures__/venv.ts` 打印原因。SVG 页用例**本机已实跑**：`node scripts/prepare-vendor-env.mjs` 准备 vendored 环境，**需 Python ≥3.11**，`PYTHON` 要给解释器绝对路径（写 `py -3.13` 会被判不可用），默认源 `https://pypi.org/simple`；wheel CDN 不可达时用 `PIP_INDEX` 显式换镜像。工程目录必须落在工作区内——vendored Python 是子进程，部分 Windows 沙箱只放行工作区写入，建在系统 TEMP 会报 `PermissionError [Errno 13]`。
+跳过的 3 条用例：`corpus-roundtrip` 的红线抽查 1 条（`tests/corpus/sensitive-words.txt` 只在本机存在，缺件时 skip）；`render-fidelity-integration` 2 条（需 `DECK_RENDER_INTEGRATION=1` 显式开启）。SVG 页用例**本机已实跑**：`node scripts/prepare-vendor-env.mjs` 准备 vendored 环境，**需 Python ≥3.11**，`PYTHON` 要给解释器绝对路径（写 `py -3.13` 会被判不可用），默认源 `https://pypi.org/simple`；wheel CDN 不可达时用 `PIP_INDEX` 显式换镜像。工程目录必须落在工作区内——vendored Python 是子进程，部分 Windows 沙箱只放行工作区写入，建在系统 TEMP 会报 `PermissionError [Errno 13]`。
 
 ## 轮盘与连续动效实测（0.2.1）
 
@@ -94,11 +102,11 @@ node scripts/smoke-isolated.mjs
 | --- | --- |
 | 注册面 | 19 个工具（15 个 `ppt_*` + 4 个 `deck_*`），1 个 `deck-craft-studio` 技能，路由 `/deck-craft-studio/api` |
 | 创建 / 编辑 | 2 页 PPTD，revision 1 |
-| 渲染 | 2 张 1280×720 真实 PNG（LibreOffice 链路），已目视：径向光晕、平滑曲线、图标正确 |
-| 质检 | `pass:true`；warning 记录本机缺失字重与 TEMP 回退 |
+| 渲染 | 2 张 1280×720 真实 PNG（LibreOffice 链路），已目视：径向光晕、平滑曲线、图标正确；公式按线性兜底显示（预期） |
+| 质检 | `pass:true`；2 条 warning：本机缺 Noto Sans SC bold 字形、TEMP 渲染回退（0x507） |
 | 导出 | PPTX + PDF 落盘；postflight `ok:true`，2 slides，0 errors |
 | 源 / 成品审计 | 1 个相邻对、1 个共享元素对、2 页 Morph byObject、0 重复入场、0 blocker |
-| 公式真机核对 | PowerPoint COM 导第 2 页 PNG：`(a+b)/2 ≥ √ab` 以分式与根式排版显示，证明是原生公式 |
+| 公式真机核对 | PowerPoint COM 导第 2 页 PNG：`(a+b)/2 ≥ √ab` 以分式与根式排版显示，证明是原生公式（0.2.1 期间取证；本轮 smoke 未重跑 COM） |
 
 ## 已知限制
 
@@ -121,4 +129,4 @@ node scripts/smoke-isolated.mjs
 | GUI | **已复核**（2026-12-13，使用者） | 侧栏「DeckCraft 工作台」与工具进场已实际用过。agent 侧另证：宿主 0.3.0-rc.1 下插件 `fiberPhase=active`、`ppt_themes` 可调用、`/deck-craft-studio/api/*` 返 401（未注册前缀返 404）。面板逐像素画面 agent 未看到（浏览器停在登录页，未索取令牌）。 |
 | 成品 · PowerPoint | **已复核** | COM 逐页导 PNG + `CreateVideo` 导 MP4 抽帧，轮盘转动与页内 build 有落盘证据。 |
 | 成品 · WPS | **使用者反馈可用**（2026-12-13） | 仓库无 WPS 自动化测试，逐特性覆盖未记录，别当成全特性已验证。 |
-| 字体 | **仍待人工核对** | 嵌入效果只能靠 PowerPoint/WPS 人工核对（预览渲染的是未嵌字体裸字节）。CFF/OTF 嵌入路径正在真机核对中（ROADMAP 第 7 条）。 |
+| 字体 | **部分已真机验证，其余仍待人工核对** | CFF/OTF 嵌入路径已真机验证（subset/full 均生效，证据见 `skills/ppt-maker/reference/deckcraft/cff-embedding.md`）；其它字体的嵌入效果仍只能靠 PowerPoint/WPS 人工核对（预览渲染的是未嵌字体裸字节）。 |

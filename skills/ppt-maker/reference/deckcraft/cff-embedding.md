@@ -17,7 +17,7 @@
 
 为避免系统已装 MiSans 造成假阳性，实验用 fontTools 将子集字体改成多个未安装的唯一族名；每个候选都有同族名的无嵌入对照。PPTX 使用相同文字 `CFF EMBED 2026 精演工坊字体嵌入测试`，PowerPoint COM 导出 1440×810 PNG。`p:embeddedFontLst` 必须位于 `p:notesSz` 后、`p:defaultTextStyle` 前；实验初期附在根节点末尾会被忽略。
 
-证据目录：`D:\Projects\deck-craft-studio\.tmp\cff-probe\`
+证据目录：开发机工作区内的 `.tmp/cff-probe/`（相对仓库根，不随包分发）；下表文件名均相对该目录。
 
 | 候选 | 页图 | 与同族名无嵌入对照的像素差异 | 判读 |
 |---|---|---|---|
