@@ -4,6 +4,11 @@
 
 > DeckCraft Studio is **modified from dsh-ppt-maker 2.1.0**, at upstream commit `d2472187919bb3e3e51410cd9f6456be6390b5e6`. It is not an official OMSociety release. See [LICENSE](LICENSE), [NOTICE](NOTICE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Related projects
+
+- **[deck-craft](https://github.com/sedifcbsawhjfegh/deck-craft)** (the DeckCraft skill): the same design methodology in skill form, without an engine — skill entry, font-contract and continuity references, PowerPoint motion-check and playback-export scripts. This plugin (DeckCraft Studio) is its engineered form: the same methodology built into a standalone plugin with its own PPTD engine, 19 tools and the right-sidebar workbench. The two repositories install independently and do not depend on each other: use the skill for methodology and reusable prompts, use this plugin for the full create → edit → check → export pipeline.
+- **[dsh-ppt-maker](https://github.com/OMSociety/dsh-ppt-maker)** (upstream): this repository is forked from 2.1.0 at commit `d2472187919bb3e3e51410cd9f6456be6390b5e6` and evolves independently; runtime does not depend on the upstream plugin.
+
 ## Workbench preview
 
 The right-sidebar workbench edits the same PPTD project the agent works on: page through, select, edit text, run QA and motion audits, roll back history, export. Both shots below come from the **real client components** via `npm run build:preview` (light / dark); only the network layer is replaced by a local fixture.

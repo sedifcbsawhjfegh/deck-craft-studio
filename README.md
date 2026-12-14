@@ -4,6 +4,11 @@
 
 > 本项目**基于 dsh-ppt-maker 2.1.0 修改**，上游提交 `d2472187919bb3e3e51410cd9f6456be6390b5e6`。不是 OMSociety 的官方版本。MIT 许可与版权继承见 [LICENSE](LICENSE)、[NOTICE](NOTICE.md) 和 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+## 相关项目
+
+- **[deck-craft](https://github.com/sedifcbsawhjfegh/deck-craft)（DeckCraft 精演工坊 skill）**：同一套设计方法论的技能形态，不带引擎——技能入口、字体契约与连续性手册等参考文档、PowerPoint 动效校验与放映导出脚本。本插件（DeckCraft Studio）是它的工程化形态：把同一套方法论做进独立插件，自带 PPTD 引擎、19 个工具与右侧栏工作台。两个仓库独立安装、互不依赖：要方法论与可复用提示词，用 skill；要完整的建工程 → 编辑 → 质检 → 导出链路，用本插件。
+- **[dsh-ppt-maker](https://github.com/OMSociety/dsh-ppt-maker)（上游）**：本仓库 fork 自其 2.1.0（提交 `d2472187919bb3e3e51410cd9f6456be6390b5e6`），此后独立演进，运行时不依赖上游插件。
+
 ## 工作台预览
 
 右侧栏「DeckCraft 工作台」与模型操作同一份 PPTD 工程：翻页、点选、改字、质检、动效审计、历史回滚、导出。下面两张由 `npm run build:preview` 产出的**正式 client 组件**页面截取（浅色 / 深色），只把网络传输换成本地 fixture。
