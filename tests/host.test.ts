@@ -542,7 +542,8 @@ describe('host 路由', () => {
     const after = await apiJson(`${API_PREFIX}/project?sessionId=${SESSION}&key=${key}`)
     const qa2 = (after.json!.manifest as Record<string, unknown>).qaReport as Record<string, unknown>
     expect(qa2.pass).toBe(false)
-  })
+    // 两次真实「全页规则质检 + 导出」管线，与 reverse-corpus / svg-page 同档给足超时预算
+  }, 120_000)
 
   describe('/export/open-menu 与 /export/open（打开方式 / 显示文件位置）', () => {
     function nativeStub(over: Record<string, unknown> = {}) {

@@ -71,9 +71,10 @@ for (const handler of listeners.get('tools/result') ?? []) {
 }
 
 const expectedTools = [
-  'ppt_create', 'ppt_themes', 'ppt_edit', 'ppt_undo', 'ppt_redo', 'ppt_render',
-  'ppt_export', 'ppt_check', 'ppt_svg', 'ppt_import', 'ppt_open', 'ppt_patch',
-  'deck_motion_audit', 'deck_font_contract'
+  'ppt_create', 'ppt_themes', 'ppt_edit', 'ppt_undo', 'ppt_redo', 'ppt_open',
+  'ppt_svg', 'ppt_render', 'ppt_check', 'ppt_export', 'ppt_import', 'ppt_patch',
+  'ppt_wheel_recipe', 'ppt_arc_window_recipe', 'ppt_compass_wheel_recipe',
+  'deck_motion_audit', 'deck_storyboard', 'deck_font_contract', 'deck_visual_balance'
 ]
 for (const name of expectedTools) {
   if (!tools.has(name)) throw new Error(`Tool was not registered: ${name}`)
