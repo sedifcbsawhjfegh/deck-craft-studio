@@ -28,6 +28,8 @@ import { Stage } from './components/Stage'
 import { Inspector } from './components/Inspector'
 import { HistoryDrawer } from './components/HistoryDrawer'
 import { Toolbar } from './components/Toolbar'
+import { SelfCheck } from './components/SelfCheck'
+import type { HostBridge } from './host-bridge'
 
 /** 右侧栏标签页（tab chip）里那个小标题：品牌图 + 「DeckCraft 工作台」。 */
 export function Title() {
@@ -229,8 +231,8 @@ function ExportOpenMenu({
   )
 }
 
-/** 骨架面板：按 store 快照挑视图。 */
-export function SkeletonPanel({ store }: { store: PptStore }) {
+/** 骨架面板：按 store 快照挑视图。bridge 只在真实宿主里有（预览 fixture 不传，自检块自动隐藏）。 */
+export function SkeletonPanel({ store, bridge }: { store: PptStore; bridge?: HostBridge | null }) {
   const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
   React.useEffect(() => {
     void store.actions.init()
@@ -272,6 +274,7 @@ export function SkeletonPanel({ store }: { store: PptStore }) {
         historyOpen={historyOpen}
         onShowHistory={() => setHistoryOpen((v) => !v)}
       />
+      {bridge ? <SelfCheck bridge={bridge} /> : null}
       {state.status === 'loading' && <BlankLoading hint={state.loadingHint} />}
       {state.status === 'error' && <BlankError error={state.error || '面板载入失败'} onRetry={() => void store.actions.init()} />}
       {state.status === 'empty' && <ProjectList store={store} />}

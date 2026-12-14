@@ -183,6 +183,12 @@ export const CSS = `
 .ppt-motion-list li[data-severity="blocker"] strong{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
 .ppt-motion-list em{font-style:normal;color:var(--dsw-alias-label-secondary)}
 .ppt-motion-note{margin:0;padding:0 10px 6px 26px;color:var(--dsw-alias-label-secondary)}
+/* 「宿主自检」条（deck-intent 直发通道体检）：一行入口 + 可展开报告，报告体复用 .ppt-motion 结构。 */
+.ppt-selfcheck{flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}
+.ppt-selfcheck-bar{display:flex;align-items:center;gap:8px;padding:4px 8px}
+.ppt-selfcheck-hint{color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ppt-selfcheck-bar .ppt-btn{padding:1px 6px;font-size:11.5px}
+.ppt-selfcheck .ppt-motion{border-bottom:none;max-height:220px}
 .ppt-empty-actions{display:flex;justify-content:center;margin-top:10px}
 
 /* ── 页脚状态条（保存态 / toast 文本）──────────────────────── */

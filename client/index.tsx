@@ -15,6 +15,7 @@
 import * as React from 'react'
 import { SkeletonPanel, Title } from './panel'
 import { createPptStore, type PptStore } from './store'
+import { createHostBridge } from './host-bridge'
 import { ensureStyles } from './styles'
 import { PptMark } from './icons'
 import { api } from './api'
@@ -107,10 +108,17 @@ export function apply(ctx: any): void {
   function PanelHost(props: any) {
     const sessionId = props?.sessionId || currentSessionId(ctx, readMounted)
     const store = React.useMemo(() => (sessionId ? storeFor(sessionId) : null), [sessionId])
+    // 直发通道（deck-intent）：随会话绑定，槽位 props 用 ref 取最新值（宿主可能随渲染更新）。
+    const propsRef = React.useRef(props)
+    propsRef.current = props
+    const bridge = React.useMemo(
+      () => (sessionId ? createHostBridge(ctx, sessionId, () => propsRef.current) : null),
+      [sessionId],
+    )
     if (!sessionId || !store) {
       return React.createElement('div', { className: 'ppt-root' }, 'DeckCraft：拿不到当前会话，请在一个会话里打开。')
     }
-    return React.createElement(SkeletonPanel, { store })
+    return React.createElement(SkeletonPanel, { store, bridge })
   }
 
   // ── 打开面板（官方右侧栏）──────────────────────────────────

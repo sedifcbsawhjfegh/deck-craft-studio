@@ -35,6 +35,15 @@
 | 媒体元素（`elementType: media`） | `src/core/engine/officekit.ts` 的 `buildMedia` + `src/core/pptd/schema.ts` | 视频/音频写 `p:media` + rels + `p:timing`；click/auto、裁剪、循环、播完行为、跨页 BGM、音量/静音；`tests/media-element.test.ts`（tiny-mp4/mp3 fixture）；配方 `media-playback.md`；spec §6.9 |
 | CFF/OTF 字体嵌入 | `src/core/fonts/cff-to-ttf.ts` + `embed-pipeline.ts` | CFF → TrueType `glyf` → 现有 EOT 链；真机 PowerPoint subset/full 均验证生效（唯一族名 + 无嵌入对照像素哈希不同，见 `cff-embedding.md`）；`tests/fonts-cff.test.ts`；可变 CFF 拒绝 |
 
+## 宿主输入门面实测（deck-intent 阶段 0，进行中）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| 契约核实 | 已完成 | 从宿主安装包提取输入门面类型契约（SessionInput / InputActions / IConversation）与官方队列面板的真实取用路径（`sessions.scope` → `actx.get('conversation')` → `input.for(actx)`），结论落在 `docs/PLAN-workbench-intent.md` |
+| 直发适配层 | 已落地 | `client/host-bridge.ts`：三条路线（槽位动作面 → 会话输入门面 → `conversation.send` 整条直发）+ 剪贴板降级；全特征检测、缺席不抛、只走会话作用域不回落根作用域（防串会话）；降级时 `ok=false` 明示「请手动粘贴」 |
+| 选择逻辑单测 | 已完成 | `tests/client-host-bridge.test.ts` 13 条：路线优先级、note 组合、被拒绝不冒充成功、异常降级链不断、引用芯片忙时如实拒绝、会话作用域缺席不回落 |
+| 宿主内往返实测 | **未完成** | insertQuote+submit、insertText、addReferences 三条往返与忙时入队、多会话不串，都要在真实 DSH 会话里发消息核对；本轮桌面自动化通道（应用/窗口枚举）持续超时，无法驱动 DSH 界面，暂缓。恢复后用「宿主自检」面板一键取证 |
+
 ## 引擎词表复核（2026-12-14）
 
 依赖实际为 `@office-kit/pptx@0.30.0`，而规格与 `schema.ts` 的版本锚曾写作 0.24.0。用一次性脚本把 `ANIMATION_ENTRANCE` / `ANIMATION_EMPHASIS` / `ANIMATION_EXIT` / `TRANSITION_EFFECTS` / `TRANSITION_PRESETS` 与引擎类型声明逐项对拍：动画 95 项、转场 42 项、`prstTrans` 预设 12 项，**双向集合差为空**。结论：词表无漂移，锚已更新为 0.30.0；升级引擎时必须重新对拍（写错名字会静默失效，没有报错）。复核脚本与输出留在本地 `.artifacts/`，不入包。
@@ -71,10 +80,10 @@
 | 检查 | 结果 |
 | --- | --- |
 | `npm run typecheck` | 通过（host + client 两份 tsconfig） |
-| `npm run build` | 通过；`lib/index.js` 1,317,955 B、`lib/client.js` 273,917 B |
+| `npm run build` | 通过；`lib/index.js` 1,317,955 B（内容未变）、`lib/client.js` 289,810 B |
 | `npm run check:mounts` | 全绿 |
 | `npm run check:pack` | 通过，252 个包文件（入口/图标/挂载/白名单齐全） |
-| **全量 Vitest** | **78 files passed / 1 skipped；644 tests passed / 3 skipped；exit 0，643.45s**（串行 + 12GB 堆；SVG 环境已就绪） |
+| **全量 Vitest** | **79 files passed / 1 skipped；657 tests passed / 3 skipped；exit 0，688.6s**（串行 + 12GB 堆；SVG 环境已就绪） |
 | `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移 |
 | 独立 smoke | `node scripts/smoke-isolated.mjs` 通过（19 工具、2 页渲染、质检 pass、PPTX+PDF postflight ok、成品审计 2 页 Morph byObject），结果落 `.artifacts/isolated-smoke-*/result.json` |
 
@@ -125,6 +134,7 @@ node scripts/smoke-isolated.mjs
 9. **动作路径与三维**：`animMotion` 不支持、`scene3d` 只读不写；需要时用 Morph 位移或预渲染帧序列。
 10. **预览保真**：LibreOffice 对 pattern 填充、图片 `cropShape`、softEdge、文字渐变、`lineHeight` 有实测失真；`ppt_render engine:"auto"` 会把风险页升级到 PowerPoint 实渲，不可用时降级并告警。
 11. **共装冲突**：旧 PPT Maker 与本插件工具名兼容但不允许同时进入同一全局工具层；迁移时一次只启用一个。
+12. **deck-intent 直发通道未经宿主内实测**：三条直发路线的存在性与发送语义以宿主契约为准，选择逻辑有单测，但「消息真的进了会话对话」的往返证据还没有（桌面自动化通道故障，见「宿主输入门面实测」节）。「宿主自检」面板已内置一键实测入口；在拿到往返证据之前，不要把一键直发当已验证能力宣传。
 
 ## 本机复核状态（机器测不了的部分）
 
