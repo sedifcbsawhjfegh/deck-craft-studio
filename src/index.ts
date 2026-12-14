@@ -5,10 +5,10 @@
  *  1. Register the bundled `skills/ppt-maker` directory as a DSH skill so the
  *     model can load it (DSH never discovers skill files shipped inside a
  *     package on its own).
- *  2. Register the twelve inherited project tools plus DeckCraft's
- *     `deck_motion_audit` (thirteen total) via raw JSON-Schema and
- *     `ctx.tools.register`, revealed lazily by src/lazy-tools.ts after the
- *     bundled DeckCraft skill is invoked.
+ *  2. Register the fifteen `ppt_*` tools and the four read-only `deck_*`
+ *     tools (nineteen total) via raw JSON-Schema and `ctx.tools.register`,
+ *     revealed lazily by src/lazy-tools.ts after the bundled DeckCraft skill
+ *     is invoked.
  *
  * `inject = ['tools', 'sessions', 'skills', 'webServer', 'connection']`——只声明插件装载
  * 上下文里**保证存在**的服务。`connection` 必须保留：每个 `/deck-craft-studio/api/*` 请求先经
@@ -293,7 +293,7 @@ export function apply(ctx: ApplyCtx): void {
         registerCreateTool,
         registerWheelRecipeTool,
         registerArcWindowRecipeTool,
-registerCompassWheelRecipeTool,
+  registerCompassWheelRecipeTool,
         registerThemesTool,
         registerEditTool,
         registerUndoTool,

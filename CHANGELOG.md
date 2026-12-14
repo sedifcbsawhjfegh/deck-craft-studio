@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PPTD 规格元素计数与 media 对齐**：§2.2 G4 与 §2.4 方言对照表的元素类型由七类改为八类（含 `media`），与 §6.9、元素联合类型及校验错误码表一致；逆向方言仍不产出 `media`。
 - **host /export 质检测试超时预算**：该用例连跑两次真实「全页规则质检 + 导出」管线，空闲即需约 16s，全局 20s 预算在全量负载下必超时；按仓库重集成用例惯例（reverse-corpus / svg-page / fonts-e2e）显式给 120s，断言不变。
 - **独立 smoke 工具名单过时**：`scripts/smoke-isolated.mjs` 的期望工具集停在 0.2.0 的 14 个，0.2.1 / 0.3.0 加工具时漏同步，导致 smoke 一启动即报「Expected 14 tools, got 19」；补齐为当前 19 个（与 tools-e2e / host-contract 硬断言一致）。
+- **引擎词表版本锚过期**：规格与 `schema.ts` 声称动画/转场词表取自 `@office-kit/pptx@0.24.0`，实际依赖已升到 0.30.0。2026-12-14 用脚本把四个常量与引擎类型声明逐项对拍：动画 95 项、转场 42 项、`prstTrans` 预设 12 项全部一致，无词表漂移；锚更新为 0.30.0 并注明复核日期与「升级引擎必须重新对拍」。
+- **工具数量注释过期**：`src/index.ts`、`src/lazy-tools.ts` 与 `cordis.patch.yml` 的头注释仍写「12 个 ppt_* + `deck_motion_audit` = 13」，实际为 15 个 `ppt_*` + 4 个 `deck_*` = 19；一并修正 `src/index.ts` 注册表里一处缩进错位。
+- **AGENTS.md 全量测试时长说明失真**：「约 2 分钟」与实测约 640s 不符，改为约 11 分钟（重文件集中在语料逆向、字体与端到端）。
 
 ### 变更
 

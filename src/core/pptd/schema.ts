@@ -25,7 +25,7 @@ export type Profile = 'generate' | 'reverse'
 export const DEFAULT_PROFILE: Profile = 'generate'
 
 /* ------------------------------------------------------------------ *
- * Vocabularies (engine-version anchored: @office-kit/pptx@0.24.0)
+ * Vocabularies (engine-version anchored: @office-kit/pptx@0.30.0; re-verified 2026-12-14, 95/42/12 exact match).
  * ------------------------------------------------------------------ */
 
 /** Annex A.1 — entrance presets (35). */

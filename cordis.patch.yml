@@ -1,6 +1,7 @@
 # DeckCraft Studio bundle layer: mounts the self-contained host plugin that
-# registers the bundled DeckCraft skill, twelve inherited ppt_* tools and
-# deck_motion_audit. This package deliberately does not require dsh-ppt-maker.
+# registers the bundled DeckCraft skill, fifteen inherited ppt_* tools and the
+# four read-only deck_* tools (nineteen total). This package deliberately does
+# not require dsh-ppt-maker.
 
 - insert:
     - id: deck-craft-studio

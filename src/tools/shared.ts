@@ -1,5 +1,5 @@
 /**
- * Shared plumbing for the twelve ppt_* tools.
+ * Shared plumbing for the ppt_* tools.
  *
  * Raw JSON-Schema registration only (`ctx.tools.register({name,
  * description, parameters, output, execute})`) — no `defineTool` import, the

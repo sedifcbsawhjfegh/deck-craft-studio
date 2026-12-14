@@ -20,7 +20,7 @@ DeckCraft adds purpose-driven Chinese/Latin font contracts, anti-template layout
 
 ## Nineteen tools
 
-The twelve inherited tools cover project creation, themes, atomic edits, undo/redo, SVG sources, rendering, QA, export, reverse import, surgical patch and opening the workbench. Seven more are added by DeckCraft: three wheel recipes and four read-only audits/planners.
+The inherited `ppt_*` tools cover project creation, themes, atomic edits, undo/redo, SVG sources, rendering, QA, export, reverse import, surgical patch and opening the workbench. DeckCraft adds three wheel recipes (`ppt_wheel_recipe`, `ppt_arc_window_recipe`, `ppt_compass_wheel_recipe`) and four read-only `deck_*` tools (`deck_motion_audit`, `deck_font_contract`, `deck_visual_balance`, `deck_storyboard`), for nineteen in total.
 
 `deck_motion_audit` is the read-only continuity audit:
 

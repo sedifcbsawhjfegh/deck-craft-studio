@@ -35,6 +35,10 @@
 | 媒体元素（`elementType: media`） | `src/core/engine/officekit.ts` 的 `buildMedia` + `src/core/pptd/schema.ts` | 视频/音频写 `p:media` + rels + `p:timing`；click/auto、裁剪、循环、播完行为、跨页 BGM、音量/静音；`tests/media-element.test.ts`（tiny-mp4/mp3 fixture）；配方 `media-playback.md`；spec §6.9 |
 | CFF/OTF 字体嵌入 | `src/core/fonts/cff-to-ttf.ts` + `embed-pipeline.ts` | CFF → TrueType `glyf` → 现有 EOT 链；真机 PowerPoint subset/full 均验证生效（唯一族名 + 无嵌入对照像素哈希不同，见 `cff-embedding.md`）；`tests/fonts-cff.test.ts`；可变 CFF 拒绝 |
 
+## 引擎词表复核（2026-12-14）
+
+依赖实际为 `@office-kit/pptx@0.30.0`，而规格与 `schema.ts` 的版本锚曾写作 0.24.0。用一次性脚本把 `ANIMATION_ENTRANCE` / `ANIMATION_EMPHASIS` / `ANIMATION_EXIT` / `TRANSITION_EFFECTS` / `TRANSITION_PRESETS` 与引擎类型声明逐项对拍：动画 95 项、转场 42 项、`prstTrans` 预设 12 项，**双向集合差为空**。结论：词表无漂移，锚已更新为 0.30.0；升级引擎时必须重新对拍（写错名字会静默失效，没有报错）。复核脚本与输出留在本地 `.artifacts/`，不入包。
+
 ## 0.2.1 新增能力（轮盘成熟化）
 
 | 能力 | 实现位置 | 证据 |
