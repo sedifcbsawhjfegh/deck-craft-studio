@@ -23,6 +23,15 @@
 - [x] 质检的缺字体预检渲染失败不再静默：转成 warning issue，写清原因与恢复办法。
 - [x] 用户本机复核（2026-12-13 反馈「已经用过了」）：工具进场与右侧栏「DeckCraft 工作台」实际交互。宿主已升到 0.3.0-rc.1，兼容性另经四层取证：插件 `fiberPhase=active`、真调 `ppt_themes` 返 30 主题、`/deck-craft-studio/api/*` 返 401 而未注册前缀返 404（路由确实注册）、右侧栏 seat 与 `peer.principal.kind` 契约未变。面板在新版下的逐像素画面未由 agent 复核（浏览器停在登录页，未索取令牌）。
 
+## 0.4 — 工作台意图直达（方案已定稿，待执行）
+
+> 方案书 [docs/PLAN-workbench-intent.md](docs/PLAN-workbench-intent.md)、执行书 [docs/EXEC-workbench-intent.md](docs/EXEC-workbench-intent.md)。2026-12-14 用户拍板：元素引用一键直发；拖拽只记意图、AI 执行；动画先 Morph 近似实验、不行再试真路径动画。
+
+- [ ] 阶段 0：宿主输入门面本机实测（insertQuote/submit 往返、忙时队列、多会话不串），结论写 STATUS；不过闸门不开工。
+- [ ] 阶段 1：元素引用 + 意图条 + 一键直发（deck-intent/v1，SKILL 解析章节，不新增工具）。
+- [ ] 阶段 2：拖拽记意图 + 批量发送 + 插件状态持久化（不写工程、不碰工程固定结构）。
+- [ ] 阶段 3：画路线 → Morph 近似实验，结论交用户拍板；条件启动 3b 真 animMotion spike。
+
 ## 后续模块
 
 > 动效与字体的系统性升级方案见 [docs/PLAN-motion-font-upgrade.md](docs/PLAN-motion-font-upgrade.md)（现状诊断 / 动效升级 / 字体升级 / 落地方式 / 验收标准）。
@@ -37,5 +46,6 @@
 6. 品牌 VI：色板、字体、Logo 安全区与母版约束（用户当前没有这类需求，暂缓）。
 7. CFF/OTF 字体嵌入：**（已完成）** 裸 OTF 与 EOT 直封 CFF 经真机证明均被 PowerPoint 忽略；可行路径是 CFF → TrueType `glyf` → 现有 EOT 链，subset/full 都在真机生效。转换有损、full 体积约 4×，优先 subset；可变 CFF 拒绝。证据在 `skills/ppt-maker/reference/deckcraft/cff-embedding.md`。
 8. `deck_motion_audit` 的放映验收：用 PowerPoint COM 导出 MP4 后抽帧，把「实际运动」补成可重复的证据，而不只证明 OOXML 结构。
+9. 配图与代码绘制组件：**（排队，2026-12-14 用户存档；等 0.4 工作台意图直达完全做完再启动）** 解决配图缺失与字体排版生硬。两条设想路线：AI 生成图片（排版好看的配图、甚至直接生成 PPT 组件图）；代码绘制可直接进 PPT 的组件/元素/自绘字体。启动时先做可行性调研（引擎写入面、字体许可、渲染保真），再定方案；用户对该方向可行性尚未确认，不预设结论。
 
 每个模块必须同时具备：源码、工具 schema、测试、技能文档、真实 PPTX 验证；不接受空 UI 占位。
