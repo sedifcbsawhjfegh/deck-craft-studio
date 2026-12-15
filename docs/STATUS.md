@@ -44,12 +44,12 @@
 | 契约核实 | 已完成 | 从宿主安装包提取输入门面类型契约（SessionInput / InputActions / IConversation）与官方队列面板的真实取用路径（`sessions.scope` → `actx.get('conversation')` → `input.for(actx)`），结论落在 `docs/PLAN-workbench-intent.md` |
 | 路线乙·会话输入门面 | **实测通过** | `conversation.input.for(actx)` 解析成功，insertQuote / setDraft / addReferences / canInsertReferences / submit / notify 全部在位；「测试一·引用直发」经 insertQuote+submit 后，引用块（摘要 + deck-intent/v1 JSON 原文）出现在会话消息里 |
 | 路线丙·整条直发 | **实测通过** | 「测试二·文本追加」经 `conversation.send` 整条进入会话（排队回合），纯文本消息在对话内可见。该次调用从路线乙降级而来（insertQuote 在忙期抛出被捕获），降级链按设计工作 |
-| 路线甲·槽位动作面 | **形态已取证，修正后待复测** | 实测 props 平铺键为 sessionId、inputActions、useXxx 钩子等——动作面**嵌套在 `props.inputActions`**，不在 props 本身（首版适配层读错位置报 ✗）。已修正为优先读 `props.inputActions`（平铺形态保留防御）；修正后的路线甲往返尚未在宿主内复测 |
+| 路线甲·槽位动作面 | **实测通过**（2026-12-16 复测） | 实测 props 平铺键为 sessionId、inputActions、useXxx 钩子等——动作面**嵌套在 `props.inputActions`**，不在 props 本身（首版适配层读错位置报 ✗）。修正为优先读 `props.inputActions`（平铺形态保留防御）后复测：通道报告 5×「✓ [路线甲·槽位动作面] 已由槽位动作面直发（insertText+insertQuote+submit）」，真会话端到端的一键发送同样经此路线入对话 |
 | 引用芯片（addReferences） | **死路（自定义 source）** | 芯片插入返回 true 且输入框可见「@元素 …」，但提交时宿主横幅报 `slash: no serializer for reference source "deck-craft-studio"`——宿主没有自定义 source 的序列化器，消息发不出去，芯片滞留草稿。结论：deck-intent 不走芯片路线，主路用路线乙引用块；适配层返回值已改为「插入并触发提交，发送与否以对话内实际出现为准」，不再宣称已发送 |
 | 忙时入队 / 提交期按钮行为 | **未实测** | 会话运行中发送是否入 next-turn 队列、`canInsertReferences()` 忙期表现，尚无落盘证据 |
 | 多会话不串 | **未实测**（代码层有守） | 适配层只走 `sessions.scope(sessionId)` 会话作用域、不回落根作用域（单测覆盖）；两个真实会话各开工作台的交叉实测未做 |
 
-阶段 0 闸门判定：直发往返（路线乙、丙）通过 → 允许进阶段 1；路线甲复测与忙时/多会话实测随阶段 1 的真会话验收一并补。
+阶段 0 闸门判定：直发往返（路线乙、丙）通过 → 允许进阶段 1；路线甲复测已随阶段 1 的真会话验收补做并通过；忙时入队与多会话交叉仍待实测。
 
 ## deck-intent 阶段 1（元素引用 + 意图条 + 一键直发）
 
@@ -59,7 +59,7 @@
 | 意图条 UI 与 store | 已落地 | `client/components/IntentBar.tsx`（输入框 / 发给 AI / 记一条 / 逐条删除 / 全部发送）、Stage 选中元素角标「记意图」、store 意图状态（切工程清、同工程强制重载保留）；client-store 意图用例 6 条（含「不产生编辑请求、revision 不动」断言） |
 | 模型侧契约 | 已落地 | `skills/ppt-maker/SKILL.md`「工作台意图（deck-intent/v1）」章节：校验 → ppt_edit 执行 → 动效审计 → 渲染回读 → 逐条回执；纯引用（空 note）只确认收到不自作主张改 |
 | 预览页 | 已重出 | `npm run build:preview`（意图条在预览里可攒意图，发送按钮禁用并说明「预览模式没有宿主直发通道」） |
-| 真会话端到端 | **未验收** | 点选 → 填意图 → 一键发送 → 模型 ppt_edit 执行 → 渲染回读一致，需在真实 DSH 会话里走一遍；路线甲（props.inputActions）修正后的复测同批补 |
+| 真会话端到端 | **实测通过**（2026-12-16） | 真实 DSH 会话全流程走通：选中第 4 页标题 → 意图条填「把这个标题的字号从 32 改成 36」→「发给 AI」→ deck-intent/v1 引用块（含 snapshot）入会话 → 模型定位工程执行（`pages/04.page` 标题 fontSize 32→36，manifest revision 与 checksum 同步更新，导出 `轮盘章节导航-fontsize36.pptx`）→ 渲染回读一致（工作台重载新版，Inspector 字号显示 36）→ 回执（产物表 + 「字号 36pt 在当前 bounds 内未超出」）。已知注意点：载荷 `project` 为工程 id 非路径，模型需自行在磁盘定位工程目录，全盘搜索会超时（实测中模型自行缩小范围后命中） |
 
 ## 引擎词表复核（2026-12-14）
 
@@ -151,7 +151,7 @@ node scripts/smoke-isolated.mjs
 9. **动作路径与三维**：`animMotion` 不支持、`scene3d` 只读不写；需要时用 Morph 位移或预渲染帧序列。
 10. **预览保真**：LibreOffice 对 pattern 填充、图片 `cropShape`、softEdge、文字渐变、`lineHeight` 有实测失真；`ppt_render engine:"auto"` 会把风险页升级到 PowerPoint 实渲，不可用时降级并告警。
 11. **共装冲突**：旧 PPT Maker 与本插件工具名兼容但不允许同时进入同一全局工具层；迁移时一次只启用一个。
-12. **deck-intent 直发通道**：路线乙（引用块）与路线丙（整条直发）已在真实会话实测通过；路线甲按实测形态修正（props.inputActions 嵌套）后尚未复测；忙时入队与多会话交叉未实测。自定义 source 的引用芯片是死路（宿主无序列化器，提交报 `slash: no serializer`），不要据此宣传「芯片引用」能力。证据与逐项结论见「宿主输入门面实测」节。
+12. **deck-intent 直发通道**：路线乙（引用块）、路线丙（整条直发）、路线甲（修正 props.inputActions 嵌套读取后）均已在真实会话实测通过；真会话端到端（意图→直发→模型执行→渲染回读→回执）2026-12-16 走通。忙时入队与多会话交叉未实测。自定义 source 的引用芯片是死路（宿主无序列化器，提交报 `slash: no serializer`），不要据此宣传「芯片引用」能力。载荷 `project` 是工程 id 不是路径，模型需自行定位工程目录（全盘搜索会超时）。证据与逐项结论见「宿主输入门面实测」节。
 
 ## 本机复核状态（机器测不了的部分）
 
