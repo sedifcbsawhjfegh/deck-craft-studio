@@ -78,6 +78,8 @@ export interface BridgeCapabilities {
   }
   /** 槽位 props 实际携带的键名清单（验证「props 是否带 InputActions」的原始证据）。 */
   propKeys: string[]
+  /** props.inputActions（或平铺形态）里动作面的键名清单。 */
+  actionKeys: string[]
   notes: string[]
 }
 
@@ -140,6 +142,17 @@ async function safeAwait(f: (() => Promise<void>) | undefined, errorMessage: str
   } catch (error) {
     return `${errorMessage}：${(error as Error).message}`
   }
+}
+
+/**
+ * 从槽位 props 里取动作面。2026-12-15 宿主实测（使用者截图）：props 平铺的是
+ * sessionId / inputActions / useXxx 钩子等键，**动作面嵌套在 props.inputActions**，
+ * 不在 props 本身。兼容两种形态：优先 inputActions，退回 props 自身（旧形态防御）。
+ */
+function slotActions(slotProps: Record<string, unknown> | undefined): InputActionsLike | undefined {
+  if (!slotProps) return undefined
+  const nested = record(slotProps.inputActions)
+  return (nested ?? slotProps) as unknown as InputActionsLike
 }
 
 /**
@@ -212,7 +225,7 @@ export function createHostBridge(
 ): HostBridge {
   const probe = (): BridgeCapabilities => {
     const slotProps = record(getSlotProps?.())
-    const actions = (slotProps ?? {}) as unknown as InputActionsLike
+    const actions = slotActions(slotProps)
     const routeProps = Boolean(fn(actions?.insertQuote) && fn(actions?.submit))
     const { input, conversation, notes } = resolveRoutes(ctx, sessionId)
     const routeInput = Boolean(fn(input?.insertQuote) && fn(input?.submit))
@@ -230,6 +243,7 @@ export function createHostBridge(
         notify: Boolean(fn(input?.notify)),
       },
       propKeys: slotProps ? Object.keys(slotProps) : [],
+      actionKeys: actions ? Object.keys(actions as unknown as Record<string, unknown>) : [],
       notes,
     }
   }
@@ -237,11 +251,11 @@ export function createHostBridge(
   const sendQuote = async (payload: SendQuotePayload): Promise<SendOutcome> => {
     const note = (payload.note ?? '').trim()
     const slotProps = record(getSlotProps?.())
-    const actions = (slotProps ?? {}) as unknown as InputActionsLike
+    const actions = slotActions(slotProps)
     const { input, conversation, notes } = resolveRoutes(ctx, sessionId)
 
-    // 路线甲：props 自带 InputActions——note 与引用块分开插入，消息最漂亮。
-    if (fn(actions?.insertQuote) && fn(actions?.submit)) {
+    // 路线甲：props.inputActions 动作面——note 与引用块分开插入，消息最漂亮。
+    if (actions && fn(actions.insertQuote) && fn(actions.submit)) {
       try {
         if (note && fn(actions.insertText) && fn(actions.captureInsertion)) {
           const span = (actions.captureInsertion as () => TokenSpanLike)()
@@ -317,7 +331,14 @@ export function createHostBridge(
         const ok = (input!.addReferences as (r: readonly ReferenceInsertLike[]) => boolean)([ref])
         if (!ok) return { ok: false, route: 'input', detail: 'addReferences 被编辑器拒绝（返回 false）' }
         ;(input!.submit as (m?: unknown, s?: string) => void)()
-        return { ok: true, route: 'input', detail: '引用芯片已插入并发送' }
+        // 2026-12-15 实测：自定义 source 的芯片插入返回 true，但宿主提交时报
+        // 「slash: no serializer for reference source」——插入成功≠发送成功。
+        // submit 的失败发生在宿主内部（横幅告警），这里探测不到，只能如实提示。
+        return {
+          ok: true,
+          route: 'input',
+          detail: '芯片已插入并触发提交；自定义 source 宿主可能无序列化器（会横幅告警且不发送），以对话里实际出现为准',
+        }
       } catch (error) {
         notes.push(`引用芯片失败：${(error as Error).message}`)
       }

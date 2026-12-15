@@ -14,7 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 新增
 
-- **deck-intent 阶段 0：直发适配层与「宿主自检」面板**：`client/host-bridge.ts` 把工作台意图送进当前会话对话的三条路线——槽位动作面（insertText+insertQuote+submit）→ 会话输入门面（insertQuote+submit）→ `conversation.send` 整条直发，末级剪贴板降级且 `ok=false` 明示「请手动粘贴」，不冒充成功；全部特征检测、缺席不抛、发送只走会话作用域（不回落根作用域，防串会话）。工具栏下方新增「宿主自检」面板：一键探测通道能力（含槽位 props 键名证据）并跑三条往返实测（引用直发 / 文本追加 / 引用芯片，发前确认）。选择逻辑 13 条单测（`tests/client-host-bridge.test.ts`）；宿主内往返实测与「一键直发」意图条属后续阶段，见 `docs/PLAN-workbench-intent.md` 与 `docs/STATUS.md`。
+- **deck-intent 阶段 0：直发适配层与「宿主自检」面板**：`client/host-bridge.ts` 把工作台意图送进当前会话对话的三条路线——槽位动作面（insertText+insertQuote+submit）→ 会话输入门面（insertQuote+submit）→ `conversation.send` 整条直发，末级剪贴板降级且 `ok=false` 明示「请手动粘贴」，不冒充成功；全部特征检测、缺席不抛、发送只走会话作用域（不回落根作用域，防串会话）。工具栏下方新增「宿主自检」面板：一键探测通道能力（含槽位 props 键名证据）并跑三条往返实测（引用直发 / 文本追加 / 引用芯片，发前确认）。选择逻辑单测（`tests/client-host-bridge.test.ts`）；意图条与元素引用属后续阶段，见 `docs/PLAN-workbench-intent.md` 与 `docs/STATUS.md`。
+
+### 修复
+
+- **槽位动作面读取位置**：2026-12-15 使用者在真实 DSH 会话实测取证——动作面嵌套在槽位 `props.inputActions`，不在 props 平铺键上；适配层改为优先读 `props.inputActions`（平铺形态保留防御），probe 报告新增动作键名清单。路线乙（引用块直发）与路线丙（整条直发）往返实测通过；自定义 source 的引用芯片实测为死路（宿主提交报 `slash: no serializer for reference source`），芯片返回值不再宣称「已发送」，deck-intent 主路定为引用块。逐项证据见 `docs/STATUS.md`「宿主输入门面实测」。
 
 ## [0.3.0] - 2026-12-14
 

@@ -123,7 +123,13 @@ export function SelfCheck({ bridge }: { bridge: HostBridge | null }): React.Reac
           <ul className="ppt-motion-list">
             {caps ? (
               <>
-                <li>{capabilityLine('路线甲·槽位动作面（props 自带 InputActions）', caps.routeProps, `props 键：${caps.propKeys.join('、') || '无'}`)}</li>
+                <li>
+                  {capabilityLine(
+                    '路线甲·槽位动作面（props.inputActions）',
+                    caps.routeProps,
+                    `动作键：${caps.actionKeys.join('、') || '无'}`,
+                  )}
+                </li>
                 <li>
                   {capabilityLine(
                     '路线乙·会话输入门面（conversation.input.for）',

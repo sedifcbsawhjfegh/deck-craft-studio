@@ -35,14 +35,21 @@
 | 媒体元素（`elementType: media`） | `src/core/engine/officekit.ts` 的 `buildMedia` + `src/core/pptd/schema.ts` | 视频/音频写 `p:media` + rels + `p:timing`；click/auto、裁剪、循环、播完行为、跨页 BGM、音量/静音；`tests/media-element.test.ts`（tiny-mp4/mp3 fixture）；配方 `media-playback.md`；spec §6.9 |
 | CFF/OTF 字体嵌入 | `src/core/fonts/cff-to-ttf.ts` + `embed-pipeline.ts` | CFF → TrueType `glyf` → 现有 EOT 链；真机 PowerPoint subset/full 均验证生效（唯一族名 + 无嵌入对照像素哈希不同，见 `cff-embedding.md`）；`tests/fonts-cff.test.ts`；可变 CFF 拒绝 |
 
-## 宿主输入门面实测（deck-intent 阶段 0，进行中）
+## 宿主输入门面实测（deck-intent 阶段 0）
 
-| 项 | 状态 | 证据 |
+使用者于 2026-12-15 在真实 DSH 会话里点按工作台「宿主自检」面板的三个实测按钮并截图回传；逐项结论如下（宿主为使用者本机安装版，面板报告与对话内消息为证）。
+
+| 项 | 结果 | 证据与说明 |
 | --- | --- | --- |
 | 契约核实 | 已完成 | 从宿主安装包提取输入门面类型契约（SessionInput / InputActions / IConversation）与官方队列面板的真实取用路径（`sessions.scope` → `actx.get('conversation')` → `input.for(actx)`），结论落在 `docs/PLAN-workbench-intent.md` |
-| 直发适配层 | 已落地 | `client/host-bridge.ts`：三条路线（槽位动作面 → 会话输入门面 → `conversation.send` 整条直发）+ 剪贴板降级；全特征检测、缺席不抛、只走会话作用域不回落根作用域（防串会话）；降级时 `ok=false` 明示「请手动粘贴」 |
-| 选择逻辑单测 | 已完成 | `tests/client-host-bridge.test.ts` 13 条：路线优先级、note 组合、被拒绝不冒充成功、异常降级链不断、引用芯片忙时如实拒绝、会话作用域缺席不回落 |
-| 宿主内往返实测 | **未完成** | insertQuote+submit、insertText、addReferences 三条往返与忙时入队、多会话不串，都要在真实 DSH 会话里发消息核对；本轮桌面自动化通道（应用/窗口枚举）持续超时，无法驱动 DSH 界面，暂缓。恢复后用「宿主自检」面板一键取证 |
+| 路线乙·会话输入门面 | **实测通过** | `conversation.input.for(actx)` 解析成功，insertQuote / setDraft / addReferences / canInsertReferences / submit / notify 全部在位；「测试一·引用直发」经 insertQuote+submit 后，引用块（摘要 + deck-intent/v1 JSON 原文）出现在会话消息里 |
+| 路线丙·整条直发 | **实测通过** | 「测试二·文本追加」经 `conversation.send` 整条进入会话（排队回合），纯文本消息在对话内可见。该次调用从路线乙降级而来（insertQuote 在忙期抛出被捕获），降级链按设计工作 |
+| 路线甲·槽位动作面 | **形态已取证，修正后待复测** | 实测 props 平铺键为 sessionId、inputActions、useXxx 钩子等——动作面**嵌套在 `props.inputActions`**，不在 props 本身（首版适配层读错位置报 ✗）。已修正为优先读 `props.inputActions`（平铺形态保留防御）；修正后的路线甲往返尚未在宿主内复测 |
+| 引用芯片（addReferences） | **死路（自定义 source）** | 芯片插入返回 true 且输入框可见「@元素 …」，但提交时宿主横幅报 `slash: no serializer for reference source "deck-craft-studio"`——宿主没有自定义 source 的序列化器，消息发不出去，芯片滞留草稿。结论：deck-intent 不走芯片路线，主路用路线乙引用块；适配层返回值已改为「插入并触发提交，发送与否以对话内实际出现为准」，不再宣称已发送 |
+| 忙时入队 / 提交期按钮行为 | **未实测** | 会话运行中发送是否入 next-turn 队列、`canInsertReferences()` 忙期表现，尚无落盘证据 |
+| 多会话不串 | **未实测**（代码层有守） | 适配层只走 `sessions.scope(sessionId)` 会话作用域、不回落根作用域（单测覆盖）；两个真实会话各开工作台的交叉实测未做 |
+
+阶段 0 闸门判定：直发往返（路线乙、丙）通过 → 允许进阶段 1；路线甲复测与忙时/多会话实测随阶段 1 的真会话验收一并补。
 
 ## 引擎词表复核（2026-12-14）
 
@@ -80,10 +87,10 @@
 | 检查 | 结果 |
 | --- | --- |
 | `npm run typecheck` | 通过（host + client 两份 tsconfig） |
-| `npm run build` | 通过；`lib/index.js` 1,317,955 B（内容未变）、`lib/client.js` 289,810 B |
+| `npm run build` | 通过；`lib/index.js` 1,317,955 B（内容未变）、`lib/client.js` 290,314 B |
 | `npm run check:mounts` | 全绿 |
 | `npm run check:pack` | 通过，252 个包文件（入口/图标/挂载/白名单齐全） |
-| **全量 Vitest** | **79 files passed / 1 skipped；657 tests passed / 3 skipped；exit 0，688.6s**（串行 + 12GB 堆；SVG 环境已就绪） |
+| **全量 Vitest** | **79 files passed / 1 skipped；658 tests passed / 3 skipped；exit 0，697.0s**（串行 + 12GB 堆；SVG 环境已就绪） |
 | `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移 |
 | 独立 smoke | `node scripts/smoke-isolated.mjs` 通过（19 工具、2 页渲染、质检 pass、PPTX+PDF postflight ok、成品审计 2 页 Morph byObject），结果落 `.artifacts/isolated-smoke-*/result.json` |
 
@@ -134,7 +141,7 @@ node scripts/smoke-isolated.mjs
 9. **动作路径与三维**：`animMotion` 不支持、`scene3d` 只读不写；需要时用 Morph 位移或预渲染帧序列。
 10. **预览保真**：LibreOffice 对 pattern 填充、图片 `cropShape`、softEdge、文字渐变、`lineHeight` 有实测失真；`ppt_render engine:"auto"` 会把风险页升级到 PowerPoint 实渲，不可用时降级并告警。
 11. **共装冲突**：旧 PPT Maker 与本插件工具名兼容但不允许同时进入同一全局工具层；迁移时一次只启用一个。
-12. **deck-intent 直发通道未经宿主内实测**：三条直发路线的存在性与发送语义以宿主契约为准，选择逻辑有单测，但「消息真的进了会话对话」的往返证据还没有（桌面自动化通道故障，见「宿主输入门面实测」节）。「宿主自检」面板已内置一键实测入口；在拿到往返证据之前，不要把一键直发当已验证能力宣传。
+12. **deck-intent 直发通道**：路线乙（引用块）与路线丙（整条直发）已在真实会话实测通过；路线甲按实测形态修正（props.inputActions 嵌套）后尚未复测；忙时入队与多会话交叉未实测。自定义 source 的引用芯片是死路（宿主无序列化器，提交报 `slash: no serializer`），不要据此宣传「芯片引用」能力。证据与逐项结论见「宿主输入门面实测」节。
 
 ## 本机复核状态（机器测不了的部分）
 

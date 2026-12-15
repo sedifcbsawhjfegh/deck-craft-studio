@@ -44,7 +44,7 @@ describe('probe：路线可达性报告', () => {
     expect(caps.notes.length).toBeGreaterThan(0)
   })
 
-  it('逐路线识别：props / input / send', () => {
+  it('逐路线识别：props.inputActions（嵌套，2026-12-15 实测形态）/ input / send', () => {
     const input = makeSessionInput()
     const conversation: ConversationLike = {
       send: vi.fn(async () => {}),
@@ -53,18 +53,28 @@ describe('probe：路线可达性报告', () => {
     const ctx = makeCtx({ sessions: { scope: () => makeActx(conversation) } })
     const bridge = createHostBridge(ctx, 's1', () => ({
       sessionId: 's1',
-      insertQuote: vi.fn(() => true),
-      submit: vi.fn(),
-      captureInsertion: vi.fn(() => ({ start: 0, end: 0, draftRev: 0 })),
-      insertText: vi.fn(() => true),
+      inputActions: {
+        insertQuote: vi.fn(() => true),
+        submit: vi.fn(),
+        captureInsertion: vi.fn(() => ({ start: 0, end: 0, draftRev: 0 })),
+        insertText: vi.fn(() => true),
+      },
     }))
     const caps = bridge.probe()
     expect(caps.routeProps).toBe(true)
     expect(caps.routeInput).toBe(true)
     expect(caps.routeSend).toBe(true)
     expect(caps.inputMethods.addReferences).toBe(true)
-    expect(caps.propKeys).toContain('insertQuote')
-    expect(caps.propKeys).toContain('sessionId')
+    expect(caps.propKeys).toContain('inputActions')
+    expect(caps.actionKeys).toContain('insertQuote')
+  })
+
+  it('平铺形态防御：动作面直接挂在 props 上也能识别', () => {
+    const bridge = createHostBridge(makeCtx({}), 's1', () => ({
+      insertQuote: vi.fn(() => true),
+      submit: vi.fn(),
+    }))
+    expect(bridge.probe().routeProps).toBe(true)
   })
 
   it('会话作用域缺席时 conversation 也不可用（绝不回落根作用域）', () => {
@@ -75,7 +85,7 @@ describe('probe：路线可达性报告', () => {
 })
 
 describe('sendQuote：组合与路线优先级', () => {
-  it('路线甲优先：props 动作面走 insertText+insertQuote+submit，不动输入门面', async () => {
+  it('路线甲优先：props.inputActions 走 insertText+insertQuote+submit，不动输入门面', async () => {
     const input = makeSessionInput()
     const conversation: ConversationLike = {
       send: vi.fn(async () => {}),
@@ -87,7 +97,11 @@ describe('sendQuote：组合与路线优先级', () => {
       insertQuote: vi.fn(() => true),
       submit: vi.fn(),
     }
-    const bridge = createHostBridge(makeCtx({ sessions: { scope: () => makeActx(conversation) } }), 's1', () => actions)
+    const bridge = createHostBridge(
+      makeCtx({ sessions: { scope: () => makeActx(conversation) } }),
+      's1',
+      () => ({ sessionId: 's1', inputActions: actions }),
+    )
     const outcome = await bridge.sendQuote({ quote: '{"v":"deck-intent/v1"}', summary: SUMMARY, note: '改这页' })
     expect(outcome).toMatchObject({ ok: true, route: 'props' })
     expect(actions.insertText).toHaveBeenCalledWith('改这页', { start: 1, end: 1, draftRev: 2 })
