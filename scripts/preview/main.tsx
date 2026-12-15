@@ -213,6 +213,17 @@ async function settlePreview(): Promise<void> {
       if (b && b.length === 4) {
         const dx = b[0] + b[2] + 40 <= size[0] ? 40 : b[0] - 40 >= 0 ? -40 : 0
         if (dx !== 0) store.actions.addMoveIntent(pick.elementId, [b[0] + dx, b[1], b[2], b[3]])
+        // 再记一条手画运动路线（阶段 3）：一段向下的小波浪，展示路线回显与芯片文案。
+        const cx = b[0] + b[2] / 2
+        const cy = b[1] + b[3] / 2
+        const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v))
+        const wave: Array<[number, number]> = [
+          [cx, cy],
+          [cx + 35, cy + 45],
+          [cx + 70, cy + 15],
+          [cx + 105, cy + 55],
+        ].map(([x, y]) => [clamp(x, size[0]), clamp(y, size[1])] as [number, number])
+        store.actions.addMotionPathIntent(pick.elementId, wave)
       }
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     }

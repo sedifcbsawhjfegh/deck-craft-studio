@@ -68,8 +68,21 @@
 | move 纯逻辑 | 已落地 | `client/intent.ts`：`moveIntent()`（from/to bounds，x/y 取整、w/h 不变，越界或缺字段返回 null）、`screenDeltaToPt()`（按画布缩放换算屏幕位移）、`intentLabel()`（reference/move/motion-path 芯片文案）；`tests/client-intent.test.ts` |
 | 画布拖拽 ghost | 已落地（待真机拖拽验收） | `client/components/Stage.tsx`：选中元素 pointer 拖拽，3px 阈值区分点击；拖动中只改 DOM `transform` 画 ghost、不发编辑请求；松手换算 pt 调 `addMoveIntent`，拖拽后补发的 click 被吞；文本编辑态禁用拖拽；`styles.ts` 加 `ppt-element-draggable`（move 光标 + touch-action:none）。无头预览无法模拟真实 pointer 拖拽，**真机拖拽与误触率待下轮在 DSH 内验收** |
 | 会话/工程持久化 | 已落地 | `state-store.mjs` 会话状态新增按工程分桶的 `intents`（旧档缺字段返回 `{}`，无会话仍为 null；`saveSession` 不传 intents 时保留盘上原值；`loadIntents/saveIntents`，空数组删该工程字段）；`store.mjs` 的 `persistSession` 明确不碰 intents；`routes.mjs` 新增 `GET/POST /api/intents`（统一鉴权 + 会话/工程解析，POST 校验数组、每条字符串 kind、上限 200 条，未知 key 404）；`client/api.ts`、`client/store.ts` 接入：300ms 防抖保存、切工程前立即 flush、切回异步恢复（本地 id 重新分配、不入库）、`closeLocal` 取消待存且不用空列表覆盖磁盘、`dispose` best-effort flush |
-| 测试 | 定向通过 | `client-intent` / `client-store` / `host` / `persist-state` 四个文件 **91 passed**（含 /intents 往返、400/404、旧 state 兼容、空数组清字段、防抖剔除 id、切工程 flush/恢复、关闭不覆盖）；全量串行验收见下方「已执行命令」（本轮跑完回填） |
+| 测试 | 定向通过 | `client-intent` / `client-store` / `host` / `persist-state` 四个文件 **91 passed**（含 /intents 往返、400/404、旧 state 兼容、空数组清字段、防抖剔除 id、切工程 flush/恢复、关闭不覆盖）；全量串行验收见下方「已执行命令」。 |
 | 预览与文档 | 已更新 | `scripts/preview/main.tsx` 的 `#intent=1` 钩子补一条 move 示例并 mock `/intents`；README 中英文、CHANGELOG Unreleased 同步 |
+
+## deck-intent 阶段 3（画路线 + Morph 铺链配方）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| 采样简化纯逻辑 | 已落地 | `client/intent.ts`：`rdp()`（迭代实现，默认 tol 4pt）、`resampleByArcLength()`（按弧长等距重采样）、`motionPathIntent()`（简化 → 封顶 12 点 → 取整；不足 2 点 / 全重合 / 缺 elementId → null）；`tests/client-intent.test.ts` 新增 11 条 |
+| 画路线 overlay | 已落地（待真机画线验收） | `client/components/PathDrawOverlay.tsx` 全画布透明 SVG（viewBox 同 pt 系）；采样最小间距 6pt、坐标 clamp 到画布内；实时虚线折线、已记路线回显（折线 + 首尾圆点，从 `state.intents` 派生）、Esc 取消；`Stage.tsx` 选中框新增「画路线」按钮，画路线模式禁拖拽；`styles.ts` 加 `.ppt-pathdraw*`。无头预览无法模拟真实 pointer 拖画，**真机画笔手感与误触待下轮在 DSH 内验收** |
+| store | 已落地 | `client/store.ts` `addMotionPathIntent()`：同元素同页重画替换旧路线，只 patch 意图并走既有 300ms 防抖持久化，不写工程、revision 不动；`tests/client-store.test.ts` 新增 5 条 |
+| 模型侧配方 | 已落地 | `skills/ppt-maker/SKILL.md`「motion-path 的 Morph 铺链配方」：N 点插 N 页、每页只放该元素、同名 elementId、禁入场、morph 800–1200ms、`deck_motion_audit` 零 duplicate-entrance + `ppt_render` 回读、回执写页数且不承诺真路径动画 |
+| 宿主改动 | 无 | 阶段 3 零宿主改动，`/intents` 路由与 `state-store.mjs` 未动 |
+| 预览与文档 | 已更新 | `scripts/preview/main.tsx` 的 `#intent=1` 钩子补一条 motion-path 示例（三条芯片入镜）；README 浅/深图重截；README / README_en、CHANGELOG Unreleased 同步 |
+| Morph 路线近似实验 | **待做**（需 `ppt_*` / `deck_*` 工具的真实会话） | 本会话没有 PPT 工具，未跑实验工程、未出图；不伪造评级 |
+| 真机验收 | **待做** | 手画画线 → 发给 AI → 模型按配方铺链 → 回读位置一致；留给用户或有 GUI 的会话 |
 
 ## 引擎词表复核（2026-12-14）
 
@@ -107,11 +120,11 @@
 | 检查 | 结果 |
 | --- | --- |
 | `npm run typecheck` | 通过（host + client 两份 tsconfig） |
-| `npm run build` | 通过；`lib/index.js` 1,317,955 B（内容未变）、`lib/client.js` 313,622 B |
-| `npm run build:preview` | 通过；README 浅/深截图按 `#intent=1` 重出（含引用 + move 两条芯片） |
+| `npm run build` | 通过；`lib/index.js` 1,317,955 B（内容未变）、`lib/client.js` 325,823 B |
+| `npm run build:preview` | 通过；README 浅/深截图按 `#intent=1` 重出（含引用 + move + 运动路线三条芯片与路线回显） |
 | `npm run check:mounts` | 全绿 |
 | `npm run check:pack` | 通过，252 个包文件（入口/图标/挂载/白名单齐全） |
-| **全量 Vitest** | **80 files passed / 1 skipped；685 tests passed / 3 skipped；exit 0，454.6s**（串行 + 12GB 堆；SVG 环境已就绪）。首轮在精简 PATH（缺 `C:\Windows\System32`）下字体 4 条因 `reg.exe` 不可达而失败，补齐系统 PATH 后单跑与全量均绿，非代码回归 |
+| **全量 Vitest** | **80 files passed / 1 skipped；701 tests passed / 3 skipped；exit 0，539.6s**（串行 + 12GB 堆；SVG 环境已就绪）。字体用例依赖系统 PATH 里有 `reg.exe`，精简 PATH 下会假失败（非代码回归） |
 | `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移 |
 | 独立 smoke | `node scripts/smoke-isolated.mjs` 通过（19 工具、2 页渲染、质检 pass、PPTX+PDF postflight ok、成品审计 2 页 Morph byObject），结果落 `.artifacts/isolated-smoke-*/result.json` |
 

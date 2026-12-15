@@ -16,21 +16,27 @@ import * as React from 'react'
 import type { PptStore } from '../store'
 import { PptdView, type PptdElement, type PptdPage } from './PptdView'
 import { TextEditor } from './TextEditor'
+import { PathDrawOverlay } from './PathDrawOverlay'
 import { deckTheme } from '../render/resolve'
 import { screenDeltaToPt } from '../intent'
 
 export function Stage({ store }: { store: PptStore }) {
   const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
   const [editing, setEditing] = React.useState<string | null>(null)
+  // 画路线模式（deck-intent 阶段 3）：开着时盖一层透明 SVG 收指针；pathTarget 记着给哪个元素画线。
+  const [pathMode, setPathMode] = React.useState(false)
+  const [pathTarget, setPathTarget] = React.useState<string | null>(null)
 
   // Stage 挂载或翻页时主动拉页 AST；确保 PptdView 与 ElementOverlay 有几何可用
   React.useEffect(() => {
     if (state.activeKey) void store.actions.ensurePageLoaded()
   }, [state.activeKey, state.currentPage, store])
 
-  // 在翻页或切工程时退出编辑态
+  // 在翻页或切工程时退出编辑态与画路线模式
   React.useEffect(() => {
     setEditing(null)
+    setPathMode(false)
+    setPathTarget(null)
   }, [state.activeKey, state.currentPage])
 
   if (!state.activeKey) return <div className="ppt-stage ppt-stage-empty" />
@@ -39,6 +45,13 @@ export function Stage({ store }: { store: PptStore }) {
   const theme = deckTheme(state.deck)
   const page = (state.currentPageData ?? null) as PptdPage | null
   const elements = Array.isArray(page?.elements) ? (page!.elements as PptdElement[]) : []
+  // 选中元素在当前页已记的路线：从 state.intents 派生（删芯片时回显自动消失）。
+  const selectedId = state.selection?.ids[0] ?? null
+  const recordedPath = selectedId
+    ? (state.intents.find(
+        (i) => i.kind === 'motion-path' && i.page === state.currentPage + 1 && i.elementId === selectedId,
+      )?.points ?? null)
+    : null
 
   return (
     <div className="ppt-stage" data-page={state.currentPage + 1}>
@@ -53,11 +66,34 @@ export function Stage({ store }: { store: PptStore }) {
             <ElementOverlay
               elements={elements}
               selection={state.selection}
-              dragDisabled={editing !== null}
+              dragDisabled={editing !== null || pathMode}
               onSelect={(ids) => store.actions.setSelection(ids)}
               onEnterEdit={(elementId) => setEditing(elementId)}
               onIntent={(elementId) => store.actions.addIntent(undefined, elementId)}
               onMoveIntent={(elementId, to) => store.actions.addMoveIntent(elementId, to)}
+              onDrawPath={(elementId) => {
+                setPathTarget(elementId)
+                setPathMode(true)
+                store.actions.setSelection([elementId])
+              }}
+            />
+            <PathDrawOverlay
+              size={size}
+              active={pathMode}
+              recorded={recordedPath}
+              onCommit={(points) => {
+                setPathMode(false)
+                const target = pathTarget
+                setPathTarget(null)
+                if (!target) return
+                const entryId = store.actions.addMotionPathIntent(target, points)
+                if (entryId === null) store.actions.toast('路线太短或元素不在当前页，没记这条意图', 'error')
+                else store.actions.toast('已记一条运动路线意图', 'info')
+              }}
+              onCancel={() => {
+                setPathMode(false)
+                setPathTarget(null)
+              }}
             />
             {editing ? <TextEditor store={store} elementId={editing} onDone={() => setEditing(null)} /> : null}
           </>
@@ -109,6 +145,7 @@ function ElementOverlay({
   onEnterEdit,
   onIntent,
   onMoveIntent,
+  onDrawPath,
 }: {
   elements: PptdElement[]
   selection: { page: number; ids: string[] } | null
@@ -117,6 +154,7 @@ function ElementOverlay({
   onEnterEdit: (elementId: string) => void
   onIntent: (elementId: string) => void
   onMoveIntent: (elementId: string, to: [number, number, number, number]) => void
+  onDrawPath: (elementId: string) => void
 }) {
   const selectedId = selection && selection.ids.length ? selection.ids[0] : null
   // 拖拽过程不需要 React 重渲染，全部走 ref + 直接 DOM transform。
@@ -236,19 +274,34 @@ function ElementOverlay({
             }}
           >
             {isSel ? (
-              <button
-                type="button"
-                className="ppt-element-intent"
-                title="把这个元素记成一条修改意图（执行交给 AI）"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onIntent(id)
-                }}
-                onPointerDown={(e) => e.stopPropagation()}
-                onDoubleClick={(e) => e.stopPropagation()}
-              >
-                记意图
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="ppt-element-intent"
+                  title="把这个元素记成一条修改意图（执行交给 AI）"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onIntent(id)
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                >
+                  记意图
+                </button>
+                <button
+                  type="button"
+                  className="ppt-element-intent ppt-element-path"
+                  title="手画一条运动路线，记成意图（执行交给 AI）"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onDrawPath(id)
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                >
+                  画路线
+                </button>
+              </>
             ) : null}
           </div>
         )

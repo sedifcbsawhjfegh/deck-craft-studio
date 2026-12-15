@@ -15,6 +15,7 @@ import { canvasMediaUrl } from './render/media'
 import { api, ConflictError, type MotionAuditResult, type QaResult, type StatePayload } from './api'
 import {
   intentSummary,
+  motionPathIntent,
   moveIntent,
   referenceIntent,
   serializeIntents,
@@ -686,6 +687,27 @@ export function createPptStore(sessionId: string) {
       intentSeq += 1
       const entry: IntentEntry = { ...intent, id: intentSeq }
       patch({ intents: [...state.intents, entry] })
+      schedulePersistIntents()
+      return entry.id
+    },
+
+    /**
+     * 手画路线收笔记一条 motion-path 意图（deck-intent 阶段 3）：只进列表，不写工程、不产生修订。
+     * 同一元素同一页只留一条路线：重画时先删旧条目再记新的。返回新条目 id，失败返回 null。
+     */
+    addMotionPathIntent(elementId: string, points: Array<[number, number]>): number | null {
+      if (!state.activeKey) return null
+      const page = (state.currentPageData ?? null) as { elements?: IntentElementLike[] } | null
+      const el = (page?.elements ?? []).find((e) => e.elementId === elementId)
+      if (!el) return null
+      const intent = motionPathIntent(state.currentPage, el, points)
+      if (!intent) return null
+      const rest = state.intents.filter(
+        (entry) => !(entry.kind === 'motion-path' && entry.page === intent.page && entry.elementId === elementId),
+      )
+      intentSeq += 1
+      const entry: IntentEntry = { ...intent, id: intentSeq }
+      patch({ intents: [...rest, entry] })
       schedulePersistIntents()
       return entry.id
     },

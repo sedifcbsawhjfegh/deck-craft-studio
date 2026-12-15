@@ -688,4 +688,80 @@ describe('PptStore 意图（deck-intent）：只记录不写工程', () => {
     expect(intents[0]).toMatchObject({ kind: 'move', elementId: 'el-1' })
     store.dispose()
   })
+
+  it('addMotionPathIntent：路线进列表，revision 与 draft 不动（画路线不写工程）', async () => {
+    const store = await readyStore()
+    const beforeRevision = store.getSnapshot().lastSeenRevision
+    const id = store.actions.addMotionPathIntent('el-1', [[50, 50], [120, 90], [200, 50]])
+    expect(id).not.toBeNull()
+    const intent = store.getSnapshot().intents[0]
+    expect(intent).toMatchObject({ kind: 'motion-path', page: 1, elementId: 'el-1' })
+    expect(intent.points).toEqual([[50, 50], [120, 90], [200, 50]])
+    expect(store.getSnapshot().lastSeenRevision).toBe(beforeRevision)
+    expect(store.getSnapshot().draft).toBeNull()
+    expect(mockApi.edit).not.toHaveBeenCalled()
+    store.dispose()
+  })
+
+  it('同一元素重画路线替换旧条目，其他意图不受影响', async () => {
+    const store = await readyStore()
+    store.actions.addIntent('改色', 'el-1')
+    store.actions.addMoveIntent('el-1', [40, 40, 100, 30])
+    expect(store.actions.addMotionPathIntent('el-1', [[10, 10], [100, 100]])).not.toBeNull()
+    const second = store.actions.addMotionPathIntent('el-1', [[20, 20], [200, 100], [300, 30]])
+    expect(second).not.toBeNull()
+    const intents = store.getSnapshot().intents
+    const paths = intents.filter((i) => i.kind === 'motion-path')
+    expect(paths).toHaveLength(1)
+    expect(paths[0].id).toBe(second)
+    expect(paths[0].points).toEqual([[20, 20], [200, 100], [300, 30]])
+    expect(intents.filter((i) => i.kind !== 'motion-path')).toHaveLength(2)
+    store.dispose()
+  })
+
+  it('画路线后 300ms 防抖落盘：载荷含 points 且剔除本地 id', async () => {
+    const store = await readyStore()
+    store.actions.addMotionPathIntent('el-1', [[50, 50], [120, 90], [200, 50]])
+    expect(mockApi.saveIntents).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(mockApi.saveIntents).toHaveBeenCalledTimes(1)
+    const [sid, key, list] = mockApi.saveIntents.mock.calls[0]
+    expect(sid).toBe('s1')
+    expect(key).toBe('k1')
+    expect(list).toHaveLength(1)
+    expect(list[0].id).toBeUndefined()
+    expect(list[0]).toMatchObject({
+      kind: 'motion-path',
+      elementId: 'el-1',
+      points: [[50, 50], [120, 90], [200, 50]],
+    })
+    store.dispose()
+  })
+
+  it('元素不在当前页或路线无效 → null，列表不变', async () => {
+    const store = await readyStore()
+    expect(store.actions.addMotionPathIntent('nope', [[10, 10], [100, 100]])).toBeNull()
+    expect(store.actions.addMotionPathIntent('el-1', [[10, 10]])).toBeNull()
+    expect(store.actions.addMotionPathIntent('el-1', [[10, 10], [10, 10]])).toBeNull()
+    expect(store.getSnapshot().intents).toHaveLength(0)
+    store.dispose()
+  })
+
+  it('混合列表 intentQuote 序列化：motion-path 的 points 保留、本地 id 剔除', async () => {
+    const store = await readyStore()
+    store.actions.addIntent('改色', 'el-1')
+    store.actions.addMoveIntent('el-1', [40, 40, 100, 30])
+    store.actions.addMotionPathIntent('el-1', [[50, 50], [120, 90], [200, 50]])
+    const batch = store.actions.intentQuote()
+    const payload = JSON.parse(batch!.quote.slice(8, -4))
+    expect(payload.intents).toHaveLength(3)
+    for (const it of payload.intents) expect(it.id).toBeUndefined()
+    expect(payload.intents[0].note).toBe('改色')
+    expect(payload.intents[1]).toMatchObject({ kind: 'move', to: [40, 40, 100, 30] })
+    expect(payload.intents[2]).toMatchObject({
+      kind: 'motion-path',
+      points: [[50, 50], [120, 90], [200, 50]],
+    })
+    store.dispose()
+  })
 })

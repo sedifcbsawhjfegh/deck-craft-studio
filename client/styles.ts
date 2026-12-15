@@ -383,6 +383,14 @@ export const CSS = `
 .ppt-element-on:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-alias-interactive-bg-hover)}
 .ppt-element-text{cursor:text}
 .ppt-element-draggable{cursor:move;touch-action:none}
+/* 画路线层（deck-intent 阶段 3）：透明 SVG 盖在画布上，仅激活时收指针事件 */
+.ppt-pathdraw{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.ppt-pathdraw-active{pointer-events:auto;cursor:crosshair;touch-action:none}
+.ppt-pathdraw-live{fill:none;stroke:var(--dsw-alias-label-primary);stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
+.ppt-pathdraw-recorded{fill:none;stroke:var(--dsw-alias-label-primary);stroke-width:2;pointer-events:none;opacity:.75}
+.ppt-pathdraw-dot{fill:var(--dsw-alias-label-primary);pointer-events:none}
+.ppt-pathdraw-hint{position:absolute;left:50%;top:8px;transform:translateX(-50%);padding:4px 10px;font-size:12px;border-radius:4px;background:var(--dsw-alias-bg-layer-1,rgba(0,0,0,.6));color:var(--dsw-alias-label-primary);pointer-events:none;white-space:nowrap}
+.ppt-element-path{right:auto;left:0;cursor:crosshair}
 
 /* ── 就地编辑器（盖在 Stage 上，bounds 与元素对齐）────────── */
 .ppt-textedit{

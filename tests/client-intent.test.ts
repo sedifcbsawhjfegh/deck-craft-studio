@@ -8,8 +8,12 @@ import {
   collectSnapshot,
   intentLabel,
   intentSummary,
+  motionPathIntent,
+  MOTION_PATH_MAX_POINTS,
   moveIntent,
+  rdp,
   referenceIntent,
+  resampleByArcLength,
   screenDeltaToPt,
   serializeIntents,
   type IntentEntry,
@@ -154,5 +158,103 @@ describe('intentSummary', () => {
     const summary = intentSummary('k1', [{ kind: 'reference', page: 3, elementId: 'logo' }])
     expect(summary.title).toBe('1 条修改意图')
     expect(summary.body).toBe('第3页 logo')
+  })
+})
+
+describe('rdp（折线简化）', () => {
+  it('共线中间点被吃掉，只留首尾', () => {
+    expect(rdp([[0, 0], [25, 0], [50, 0], [75, 0], [100, 0]])).toEqual([[0, 0], [100, 0]])
+  })
+
+  it('偏离弦线超过 tol 的折点被保留，小于等于 tol 的丢掉', () => {
+    expect(rdp([[0, 0], [50, 40], [100, 0]])).toEqual([[0, 0], [50, 40], [100, 0]])
+    // 恰等于 tol（4pt）不保留：判定是严格大于
+    expect(rdp([[0, 0], [50, 4], [100, 0]], 4)).toEqual([[0, 0], [100, 0]])
+    expect(rdp([[0, 0], [50, 4], [100, 0]], 3)).toEqual([[0, 0], [50, 4], [100, 0]])
+  })
+
+  it('0/1/2 个点原样返回拷贝；不改入参', () => {
+    expect(rdp([])).toEqual([])
+    expect(rdp([[1, 2]])).toEqual([[1, 2]])
+    const two: Array<[number, number]> = [[1, 2], [3, 4]]
+    const out = rdp(two)
+    expect(out).toEqual(two)
+    expect(out).not.toBe(two)
+    expect(out[0]).not.toBe(two[0])
+
+    const input: Array<[number, number]> = [[0, 0], [10, 0.5], [20, 0]]
+    const snapshot = JSON.parse(JSON.stringify(input))
+    rdp(input)
+    expect(input).toEqual(snapshot)
+  })
+})
+
+describe('resampleByArcLength（按弧长等距重采样）', () => {
+  it('点数 ≤ n：原样取整返回', () => {
+    expect(resampleByArcLength([[0.4, 0.6], [1.2, 2.7]], 5)).toEqual([[0, 1], [1, 3]])
+  })
+
+  it('点数 > n：恰好 n 个点，首尾与原首尾一致，相邻间距近似相等', () => {
+    const line: Array<[number, number]> = Array.from({ length: 9 }, (_, i) => [i * 10, 0])
+    const out = resampleByArcLength(line, 4)
+    expect(out).toHaveLength(4)
+    expect(out[0]).toEqual([0, 0])
+    expect(out[3]).toEqual([80, 0])
+    expect(out.map((p) => p[0])).toEqual([0, 27, 53, 80])
+  })
+
+  it('全部点重合（总弧长 0）：返回空数组', () => {
+    expect(resampleByArcLength([[5, 5], [5, 5], [5, 5]], 2)).toEqual([])
+  })
+})
+
+describe('motionPathIntent', () => {
+  it('正常路径：1-based 页号、points 取整、snapshot 带 bounds 与类型', () => {
+    const intent = motionPathIntent(2, EL, [[100, 200], [140.4, 180.6], [10, 10], [400, 120]])
+    expect(intent).toMatchObject({ kind: 'motion-path', page: 3, elementId: 'title' })
+    expect(intent!.points).toEqual([[100, 200], [140, 181], [10, 10], [400, 120]])
+    expect(intent!.snapshot).toEqual({ elementType: 'text', bounds: [100, 200, 760, 80] })
+    // 首末点保留、坐标取整
+    expect(motionPathIntent(0, EL, [[10.4, 20.6], [300.5, 400.5]])!.points).toEqual([[10, 21], [301, 401]])
+  })
+
+  it('采样点 < 2 或缺 elementId → null', () => {
+    expect(motionPathIntent(0, EL, [])).toBeNull()
+    expect(motionPathIntent(0, EL, [[10, 10]])).toBeNull()
+    expect(motionPathIntent(0, { elementType: 'text', bounds: [0, 0, 10, 10] }, [[0, 0], [5, 5]])).toBeNull()
+  })
+
+  it('超过上限的折线按弧长抽稀封顶 12 点，保首尾', () => {
+    // 锯齿路线：每个点都偏离弦线 > tol，rdp 后仍超过上限
+    const zig: Array<[number, number]> = Array.from({ length: 30 }, (_, i) => [i * 10, (i % 2) * 50])
+    const intent = motionPathIntent(0, EL, zig)
+    expect(intent!.points).toHaveLength(MOTION_PATH_MAX_POINTS)
+    expect(intent!.points![0]).toEqual([0, 0])
+    expect(intent!.points![MOTION_PATH_MAX_POINTS - 1]).toEqual([290, 50])
+  })
+
+  it('所有途经点全重合（零长度路线）→ null', () => {
+    expect(motionPathIntent(0, EL, [[5, 5], [5, 5], [5, 5]])).toBeNull()
+    const manySame: Array<[number, number]> = Array.from({ length: 30 }, () => [5, 5] as [number, number])
+    expect(motionPathIntent(0, EL, manySame)).toBeNull()
+    // 取整后才重合（5.2 与 5.4 都成 5）同样拒掉
+    expect(motionPathIntent(0, EL, [[5.2, 5], [5.4, 5]])).toBeNull()
+  })
+})
+
+describe('serializeIntents 含 motion-path', () => {
+  it('motion-path + move + reference 混合：points/from/to 都在、id 被剔除', () => {
+    const entries: IntentEntry[] = [
+      { id: 1, kind: 'reference', page: 1, elementId: 'a', note: '改色' },
+      { id: 2, kind: 'move', page: 1, elementId: 'a', from: [1, 2, 3, 4], to: [5, 6, 3, 4] },
+      { id: 3, kind: 'motion-path', page: 2, elementId: 'dot', points: [[10, 10], [50, 80], [90, 10]] },
+    ]
+    const text = serializeIntents('k1', [960, 540], entries)
+    const payload = JSON.parse(text.slice(8, -4))
+    expect(payload.intents).toHaveLength(3)
+    for (const it of payload.intents) expect(it.id).toBeUndefined()
+    expect(payload.intents[1].from).toEqual([1, 2, 3, 4])
+    expect(payload.intents[1].to).toEqual([5, 6, 3, 4])
+    expect(payload.intents[2].points).toEqual([[10, 10], [50, 80], [90, 10]])
   })
 })

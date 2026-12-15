@@ -274,10 +274,21 @@ SVG 画布用 deck 尺寸（同比例的 `viewBox`），字体用 deck 里声明
 处理规矩（逐条执行，硬步骤）：
 
 1. **先校验**：`ppt_open` 确认 project 是当前工程；按 page/elementId 读页核对元素存在。snapshot 与现状不一致（用户发送后工程又改过）时以现状为准，并在回执里说明。
-2. **用 `ppt_edit` 执行**：reference 按 note 改（note 为空的纯引用＝用户只让你确认收到，回执确认并等下一条指令，不要自作主张改）；move 写 update_element 的 bounds；motion-path 用 Morph 铺链近似（相邻页共用 elementId、目标页该元素禁入场动画、morph 转场，曲线用少量中间页逼近），不要承诺真路径动画。
+2. **用 `ppt_edit` 执行**：reference 按 note 改（note 为空的纯引用＝用户只让你确认收到，回执确认并等下一条指令，不要自作主张改）；move 写 update_element 的 bounds；motion-path 按下方「motion-path 的 Morph 铺链配方」办（逐页 Morph 近似，不要承诺真路径动画）。
 3. **动效类跑 `deck_motion_audit`**：必须零 duplicate-entrance、零 blocker。
 4. **`ppt_render` 回读核对**：质检通过不等于写进去了，导出/渲染后逐条对照意图确认生效。
 5. **逐条回执**：每个意图报 applied / skipped 及原因（元素不存在、note 无法落地、与现状冲突等），不许合并成一句「都改好了」。
+
+#### motion-path 的 Morph 铺链配方
+
+`points` 是**元素中心应经过的途经点**（pt，画布坐标，N ≥ 2，客户端已封顶 12 个）。这是逐页 Morph 近似，不是真路径动画。
+
+1. 读 `snapshot.bounds` 拿到元素宽高 `w`/`h`（不改尺寸，只挪位置）。
+2. 在意图所在页**之后**插入 N 页（`ppt_edit` 的 `add_page` 带 `index`，页序以 `appliedOps` 回执为准），每页**只放这一个元素**：同名 `elementId`、bounds = `[px - w/2, py - h/2, w, h]`（`px`/`py` 为对应途经点），背景沿用原页 `background`。不要用 `page_duplicate`（会把整页其他元素一起带过去）。
+3. 原页不改；原页 → 第 1 个途经页这一步位移也由 Morph 完成。
+4. **全部插入页里该元素禁止入场动画**；deck 的 `export.transition: morph`，`export.transitionMs` 每段取 800–1200，途经点多时取小值。
+5. 铺完必须 `deck_motion_audit`：零 duplicate-entrance、零 blocker；再 `ppt_render` 逐页出图，核对元素中心落在途经点上。
+6. 回执里必须写：铺了几页、这是逐页 Morph 近似、段落感随页数变化。**不要承诺「沿路径连续动画」**——真路径动画（`animMotion`）本引擎不支持，要做需另行拍板。
 
 ## 七、字体嵌入
 

@@ -142,6 +142,102 @@ export function moveIntent(
   }
 }
 
+/** 途经点上限：客户端封顶，模型不用再抽稀。 */
+export const MOTION_PATH_MAX_POINTS = 12
+
+/** 点 p 到线段 ab 的最短距离（pt）。 */
+function pointToSegmentDistance(p: [number, number], a: [number, number], b: [number, number]): number {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const len2 = dx * dx + dy * dy
+  if (len2 === 0) return Math.hypot(p[0] - a[0], p[1] - a[1])
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2))
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
+}
+
+/**
+ * Ramer–Douglas–Peucker 折线简化（pt 坐标）。tol 默认 4（pt）。
+ * 迭代实现（采样点可能上千，递归会爆栈）；至少保留首尾；返回新数组，不改入参。
+ */
+export function rdp(points: Array<[number, number]>, tol = 4): Array<[number, number]> {
+  const n = points.length
+  if (n <= 2) return points.map((p) => [p[0], p[1]] as [number, number])
+  const keep = new Uint8Array(n)
+  keep[0] = 1
+  keep[n - 1] = 1
+  const stack: Array<[number, number]> = [[0, n - 1]]
+  while (stack.length) {
+    const [a, b] = stack.pop() as [number, number]
+    let maxDist = 0
+    let index = -1
+    for (let i = a + 1; i < b; i += 1) {
+      const d = pointToSegmentDistance(points[i], points[a], points[b])
+      if (d > maxDist) { maxDist = d; index = i }
+    }
+    if (index !== -1 && maxDist > tol) {
+      keep[index] = 1
+      stack.push([a, index], [index, b])
+    }
+  }
+  const out: Array<[number, number]> = []
+  for (let i = 0; i < n; i += 1) if (keep[i]) out.push([points[i][0], points[i][1]])
+  return out
+}
+
+/**
+ * 按累计弧长等距重采样成 n 个点（保首尾，坐标取整）。
+ * 采样点密度不均时按索引抽稀会偏离路线，所以按弧长走。
+ */
+export function resampleByArcLength(points: Array<[number, number]>, n: number): Array<[number, number]> {
+  if (points.length <= n) return points.map((p) => [Math.round(p[0]), Math.round(p[1])] as [number, number])
+  const cum: number[] = [0]
+  for (let i = 1; i < points.length; i += 1) {
+    cum.push(cum[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
+  }
+  const total = cum[cum.length - 1]
+  // 全部点重合：不构成路线，返回空数组，由 motionPathIntent 按「少于 2 点」拒掉。
+  if (total === 0) return []
+  const out: Array<[number, number]> = []
+  let j = 0
+  for (let k = 0; k < n; k += 1) {
+    const target = (total * k) / (n - 1)
+    while (j < points.length - 2 && cum[j + 1] < target) j += 1
+    const seg = cum[j + 1] - cum[j]
+    const t = seg > 0 ? (target - cum[j]) / seg : 0
+    out.push([
+      Math.round(points[j][0] + (points[j + 1][0] - points[j][0]) * t),
+      Math.round(points[j][1] + (points[j + 1][1] - points[j][1]) * t),
+    ])
+  }
+  return out
+}
+
+/**
+ * 由手画采样点建一条 motion-path 意图。pageIndex 是 0-based 页下标。
+ * points 是元素中心应经过的途经点（pt，画布坐标，所见即所画，不归一化）。
+ * 流程：rdp 简化 → 超过 MOTION_PATH_MAX_POINTS 则按弧长重采样封顶 → 坐标取整。
+ * 采样点 < 2、缺 elementId、或简化后 < 2 → null。
+ * 不做越界校验（越界点由 UI 采样阶段 clamp 到画布内）。
+ */
+export function motionPathIntent(
+  pageIndex: number,
+  el: IntentElementLike,
+  points: Array<[number, number]>,
+): DeckIntent | null {
+  if (!el.elementId || !Array.isArray(points) || points.length < 2) return null
+  const simplified = rdp(points, 4)
+  if (simplified.length < 2) return null
+  const finalPoints = simplified.length > MOTION_PATH_MAX_POINTS
+    ? resampleByArcLength(simplified, MOTION_PATH_MAX_POINTS)
+    : simplified.map((p) => [Math.round(p[0]), Math.round(p[1])] as [number, number])
+  if (finalPoints.length < 2) return null
+  // 全部途经点重合 = 零长度路线，不构成运动，按无效拒掉。
+  if (!finalPoints.some((p) => p[0] !== finalPoints[0][0] || p[1] !== finalPoints[0][1])) return null
+  const snapshot: IntentSnapshot = { elementType: el.elementType }
+  if (Array.isArray(el.bounds) && el.bounds.length === 4) snapshot.bounds = [...el.bounds] as IntentSnapshot['bounds']
+  return { kind: 'motion-path', page: pageIndex + 1, elementId: el.elementId, points: finalPoints, snapshot }
+}
+
 /** 屏幕像素位移 → pt 位移：画布整体按 scale 缩放，指针差值要除回缩放比。 */
 export function screenDeltaToPt(delta: number, scale: number): number {
   return scale > 0 ? delta / scale : delta
