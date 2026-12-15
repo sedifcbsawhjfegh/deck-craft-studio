@@ -29,6 +29,7 @@ import { Inspector } from './components/Inspector'
 import { HistoryDrawer } from './components/HistoryDrawer'
 import { Toolbar } from './components/Toolbar'
 import { SelfCheck } from './components/SelfCheck'
+import { IntentBar } from './components/IntentBar'
 import type { HostBridge } from './host-bridge'
 
 /** 右侧栏标签页（tab chip）里那个小标题：品牌图 + 「DeckCraft 工作台」。 */
@@ -311,7 +312,11 @@ export function SkeletonPanel({ store, bridge }: { store: PptStore; bridge?: Hos
             </button>
           )}
 
-          <Stage store={store} />
+          {/* 中栏：画布 + 意图条（选中元素或攒了意图时出现） */}
+          <div className="ppt-center">
+            <Stage store={store} />
+            <IntentBar store={store} bridge={bridge ?? null} />
+          </div>
 
           {/* 右栏：属性面板（选中元素才渲染；收起即完全消失，不留把手） */}
           {rightOpen ? (

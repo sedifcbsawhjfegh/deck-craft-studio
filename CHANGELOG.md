@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 新增
 
-- **deck-intent 阶段 0：直发适配层与「宿主自检」面板**：`client/host-bridge.ts` 把工作台意图送进当前会话对话的三条路线——槽位动作面（insertText+insertQuote+submit）→ 会话输入门面（insertQuote+submit）→ `conversation.send` 整条直发，末级剪贴板降级且 `ok=false` 明示「请手动粘贴」，不冒充成功；全部特征检测、缺席不抛、发送只走会话作用域（不回落根作用域，防串会话）。工具栏下方新增「宿主自检」面板：一键探测通道能力（含槽位 props 键名证据）并跑三条往返实测（引用直发 / 文本追加 / 引用芯片，发前确认）。选择逻辑单测（`tests/client-host-bridge.test.ts`）；意图条与元素引用属后续阶段，见 `docs/PLAN-workbench-intent.md` 与 `docs/STATUS.md`。
+- **deck-intent 阶段 1：元素引用 + 意图条 + 一键直发**：点选元素后画布下方出现意图条——「想怎么改」输入框 + 「发给 AI」（元素现状快照 + 意图句经直发适配层一键进当前会话对话）+ 「记一条」攒意图列表（逐条删除 / 全部发送合成一条消息）；选中元素角上另有「记意图」快捷入口。意图格式 deck-intent/v1（fenced JSON，坐标与 PPTD 同系 pt、载荷带 deck 尺寸，1-based 页号），只记录不写工程；`skills/ppt-maker/SKILL.md` 新增「工作台意图」章节（校验 → ppt_edit 执行 → 动效审计 → 渲染回读 → 逐条回执）。不新增工具（19 个不变）。纯逻辑与 store 决策单测（`tests/client-intent.test.ts`、client-store 意图用例）；真会话端到端验收待补（见 STATUS）。
+- **deck-intent 阶段 0：直发适配层与「宿主自检」面板**：`client/host-bridge.ts` 把工作台意图送进当前会话对话的三条路线——槽位动作面（insertText+insertQuote+submit）→ 会话输入门面（insertQuote+submit）→ `conversation.send` 整条直发，末级剪贴板降级且 `ok=false` 明示「请手动粘贴」，不冒充成功；全部特征检测、缺席不抛、发送只走会话作用域（不回落根作用域，防串会话）。工具栏下方新增「宿主自检」面板：一键探测通道能力（含槽位 props 键名证据）并跑三条往返实测（引用直发 / 文本追加 / 引用芯片，发前确认）。选择逻辑单测（`tests/client-host-bridge.test.ts`）；逐项实测证据见 `docs/STATUS.md`。
 
 ### 修复
 

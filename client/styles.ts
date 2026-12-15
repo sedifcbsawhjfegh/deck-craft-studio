@@ -45,6 +45,50 @@ export const CSS = `
   padding:6px;display:flex;flex-direction:column;gap:6px;
 }
 .ppt-stage{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;padding:10px;min-height:0}
+/* 中栏容器：画布 + 意图条竖排（意图条只在选中/有意图时渲染，不占常驻高度） */
+.ppt-center{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0}
+/* ── 意图条（deck-intent）：画布下方，选中元素或攒了意图时出现 ── */
+.ppt-intentbar{
+  flex:none;display:flex;flex-direction:column;gap:6px;
+  padding:6px 8px;border-top:1px solid var(--dsw-alias-border-l2);
+  background:var(--dsw-alias-bg-layer-1);font-size:11.5px;
+}
+.ppt-intentbar-row{display:flex;align-items:center;gap:6px;min-width:0}
+.ppt-intentbar-target{
+  flex:none;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--dsw-alias-label-secondary);
+}
+.ppt-intentbar-input{
+  flex:1 1 auto;min-width:0;padding:3px 8px;font-size:11.5px;
+  color:var(--dsw-alias-label-primary);
+  background:var(--dsw-alias-bg-base);
+  border:1px solid var(--dsw-alias-border-l2);border-radius:6px;outline:none;
+}
+.ppt-intentbar-input:focus{border-color:var(--dsw-alias-border-l1)}
+.ppt-intentbar-list{flex-wrap:wrap}
+.ppt-intentbar-list .ppt-spacer{flex:1 1 auto}
+.ppt-intent-chip{
+  display:inline-flex;align-items:center;gap:4px;max-width:220px;
+  padding:2px 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;
+  background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);
+}
+.ppt-intent-chip-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppt-intent-chip-x{
+  flex:none;width:14px;height:14px;padding:0;border:none;background:none;cursor:pointer;
+  color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1;
+}
+.ppt-intent-chip-x:hover{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
+/* 选中元素角上的「记意图」小钮：随 overlay 缩放，顶在元素框右上角外侧 */
+.ppt-element-intent{
+  position:absolute;top:-22px;right:0;padding:1px 6px;
+  font-size:11px;line-height:1.5;white-space:nowrap;cursor:pointer;
+  color:var(--dsw-alias-label-primary);
+  background:var(--dsw-alias-bg-layer-2);
+  border:1px solid var(--dsw-alias-border-l1);border-radius:5px;
+}
+.ppt-element-intent:hover{
+  background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover),var(--dsw-alias-interactive-bg-hover));
+}
 .ppt-inspector{
   width:180px;flex:none;overflow-y:auto;
   border-left:1px solid var(--dsw-alias-border-l2);

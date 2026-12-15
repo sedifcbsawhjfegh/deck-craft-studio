@@ -54,6 +54,7 @@ export function Stage({ store }: { store: PptStore }) {
               selection={state.selection}
               onSelect={(ids) => store.actions.setSelection(ids)}
               onEnterEdit={(elementId) => setEditing(elementId)}
+              onIntent={(elementId) => store.actions.addIntent(undefined, elementId)}
             />
             {editing ? <TextEditor store={store} elementId={editing} onDone={() => setEditing(null)} /> : null}
           </>
@@ -73,11 +74,13 @@ function ElementOverlay({
   selection,
   onSelect,
   onEnterEdit,
+  onIntent,
 }: {
   elements: PptdElement[]
   selection: { page: number; ids: string[] } | null
   onSelect: (ids: string[]) => void
   onEnterEdit: (elementId: string) => void
+  onIntent: (elementId: string) => void
 }) {
   const selectedId = selection && selection.ids.length ? selection.ids[0] : null
   return (
@@ -127,7 +130,22 @@ function ElementOverlay({
                 onSelect([id])
               }
             }}
-          />
+          >
+            {isSel ? (
+              <button
+                type="button"
+                className="ppt-element-intent"
+                title="把这个元素记成一条修改意图（执行交给 AI）"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onIntent(id)
+                }}
+                onDoubleClick={(e) => e.stopPropagation()}
+              >
+                记意图
+              </button>
+            ) : null}
+          </div>
         )
       })}
     </div>

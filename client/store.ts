@@ -13,6 +13,15 @@
  */
 import { canvasMediaUrl } from './render/media'
 import { api, ConflictError, type MotionAuditResult, type QaResult, type StatePayload } from './api'
+import {
+  intentSummary,
+  referenceIntent,
+  serializeIntents,
+  type IntentAnimationLike,
+  type IntentElementLike,
+  type IntentEntry,
+} from './intent'
+import type { QuoteSummaryLike } from './host-bridge'
 
 export interface Toast {
   id: number
@@ -75,6 +84,8 @@ export interface PptState {
   qa: QaResult | null
   /** 最近一次动效审计（只读）；null = 还没跑或已关闭。 */
   motion: MotionAuditResult | null
+  /** 攒下的修改意图（deck-intent，只记录不写工程）：按会话隔离，切工程即清。 */
+  intents: IntentEntry[]
   toast: Toast | null
 }
 
@@ -103,6 +114,7 @@ function initialState(sessionId: string): PptState {
     externalChange: null,
     qa: null,
     motion: null,
+    intents: [],
     toast: null,
   }
 }
@@ -111,6 +123,7 @@ export function createPptStore(sessionId: string) {
   let state = initialState(sessionId)
   const listeners = new Set<() => void>()
   let toastSeq = 0
+  let intentSeq = 0
   const toastTimers = new Set<ReturnType<typeof setTimeout>>()
   // 输入防抖：stage 之后过这么久才 flush（继续打字顺延窗口）。
   const STAGE_DEBOUNCE_MS = 400
@@ -229,6 +242,8 @@ export function createPptStore(sessionId: string) {
         conflict: null,
         externalChange: null,
         qa: null,
+        // 意图属于工程：换了工程就清；同工程强制重载（采用外部修改）保留攒下的意图。
+        intents: reload ? state.intents : [],
         pagesAst: {},
       })
       return true
@@ -558,6 +573,73 @@ export function createPptStore(sessionId: string) {
       patch({ selection: ids.length ? { page: state.currentPage, ids } : null })
     },
 
+    /**
+     * 记一条修改意图（deck-intent）：取选中元素（或指定 id）在当前页的现状快照。
+     * 只进意图列表，不写工程、不产生修订（用户拍板：执行交给 AI）。
+     */
+    addIntent(note?: string, elementId?: string): number | null {
+      if (!state.activeKey) {
+        toast('还没有打开工程', 'error')
+        return null
+      }
+      const id = elementId ?? (state.selection?.ids.length ? state.selection.ids[0] : null)
+      if (!id) {
+        toast('先在画布上点选一个元素', 'error')
+        return null
+      }
+      const page = (state.currentPageData ?? null) as {
+        elements?: IntentElementLike[]
+        animations?: IntentAnimationLike[]
+      } | null
+      const el = (page?.elements ?? []).find((e) => e.elementId === id)
+      if (!el) {
+        toast('当前页找不到这个元素，先翻页或重新点选', 'error')
+        return null
+      }
+      const intent = referenceIntent(state.currentPage, el, note, page?.animations)
+      if (!intent) return null
+      intentSeq += 1
+      const entry: IntentEntry = { ...intent, id: intentSeq }
+      patch({ intents: [...state.intents, entry] })
+      return entry.id
+    },
+
+    removeIntent(id: number) {
+      patch({ intents: state.intents.filter((entry) => entry.id !== id) })
+    },
+
+    clearIntents() {
+      patch({ intents: [] })
+    },
+
+    /** 当前选中元素 + 意图句 → 直发载荷（不进意图列表）；没选中返回 null。 */
+    selectionQuote(note?: string): { quote: string; summary: QuoteSummaryLike } | null {
+      if (!state.activeKey || !state.selection?.ids.length) return null
+      const page = (state.currentPageData ?? null) as {
+        elements?: IntentElementLike[]
+        animations?: IntentAnimationLike[]
+      } | null
+      const el = (page?.elements ?? []).find((e) => e.elementId === state.selection!.ids[0])
+      if (!el) return null
+      const intent = referenceIntent(state.currentPage, el, note, page?.animations)
+      if (!intent) return null
+      const size = (state.deck?.size ?? [960, 540]) as [number, number]
+      return {
+        quote: serializeIntents(state.activeKey, size, [intent]),
+        summary: intentSummary(state.activeKey, [intent]),
+      }
+    },
+
+    /** 攒下的意图列表 → 直发载荷；列表空返回 null。 */
+    intentQuote(): { quote: string; summary: QuoteSummaryLike } | null {
+      if (!state.activeKey || !state.intents.length) return null
+      const size = (state.deck?.size ?? [960, 540]) as [number, number]
+      return {
+        quote: serializeIntents(state.activeKey, size, state.intents),
+        summary: intentSummary(state.activeKey, state.intents),
+      }
+    },
+
     /** 工作台的媒体地址由活动工程的宿主路由提供。 */
     mediaUrl(src: string): string {
       const key = state.activeKey
@@ -824,7 +906,7 @@ export function createPptStore(sessionId: string) {
     },
 
     closeLocal() {
-      patch({ activeKey: null, draft: null, conflict: null, externalChange: null, qa: null, motion: null, status: 'empty' })
+      patch({ activeKey: null, draft: null, conflict: null, externalChange: null, qa: null, motion: null, intents: [], status: 'empty' })
     },
 
     /**

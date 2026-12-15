@@ -11,7 +11,7 @@
 
 ## Workbench preview
 
-The right-sidebar workbench edits the same PPTD project the agent works on: page through, select, edit text, run QA and motion audits, roll back history, export. Both shots below come from the **real client components** via `npm run build:preview` (light / dark); only the network layer is replaced by a local fixture.
+The right-sidebar workbench edits the same PPTD project the agent works on: page through, select, edit text, run QA and motion audits, roll back history, export. Both shots below come from the **real client components** via `npm run build:preview` (light / dark); only the network layer is replaced by a local fixture, so the intent bar's send buttons are disabled in the preview (no host channel).
 
 ![DeckCraft workbench, light](docs/workbench-light.png)
 
@@ -37,6 +37,8 @@ deck_motion_audit { pptx: "<exported deck.pptx>" }
 It checks shared object names, `p159:morph option="byObject"`, entrance animation targets and `p:timing`. A passing structural audit does not prove actual playback; export MP4 with PowerPoint and inspect frames when available.
 
 `deck_storyboard` is the read-only continuity planner for the storyboard stage: for each adjacent page pair it recommends which `elementId`s to reuse, break, keep shared, or rename, each with a reason, expected gain, risk and a patch hint. It never modifies the project; verify real Morph with `deck_motion_audit pptx=` after export.
+
+**Workbench intents (deck-intent).** Select an element and an intent bar appears under the canvas: type what you want changed and hit "send to AI" — the element reference (a snapshot of bounds / font size / color / text excerpt) plus your sentence go straight into the current session's conversation as a `deck-intent/v1` fenced JSON block; or queue several intents and send them as one message. Intents are recorded, never written to the project — the model executes them via `ppt_edit` and reports back per intent (the skill carries the parse-and-verify contract). A "host self-check" panel probes the three direct-send routes and falls back to clipboard with an explicit warning when no channel exists.
 
 `deck_font_contract` is the read-only font contract preflight: per family × slot it reports the pages that use it, resolution source (project `assets/fonts/` / system / missing), fsType license, CFF and missing-weight gates, and substitution suggestions — so you can decide between embedding and swapping fonts before export.
 

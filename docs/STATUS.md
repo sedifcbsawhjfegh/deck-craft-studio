@@ -51,6 +51,16 @@
 
 阶段 0 闸门判定：直发往返（路线乙、丙）通过 → 允许进阶段 1；路线甲复测与忙时/多会话实测随阶段 1 的真会话验收一并补。
 
+## deck-intent 阶段 1（元素引用 + 意图条 + 一键直发）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| 意图格式与纯逻辑 | 已落地 | `client/intent.ts`：deck-intent/v1（fenced JSON、坐标与 PPTD 同系 pt、载荷带 deck 尺寸、1-based 页号、snapshot 只取相关字段）；`tests/client-intent.test.ts` 9 条 |
+| 意图条 UI 与 store | 已落地 | `client/components/IntentBar.tsx`（输入框 / 发给 AI / 记一条 / 逐条删除 / 全部发送）、Stage 选中元素角标「记意图」、store 意图状态（切工程清、同工程强制重载保留）；client-store 意图用例 6 条（含「不产生编辑请求、revision 不动」断言） |
+| 模型侧契约 | 已落地 | `skills/ppt-maker/SKILL.md`「工作台意图（deck-intent/v1）」章节：校验 → ppt_edit 执行 → 动效审计 → 渲染回读 → 逐条回执；纯引用（空 note）只确认收到不自作主张改 |
+| 预览页 | 已重出 | `npm run build:preview`（意图条在预览里可攒意图，发送按钮禁用并说明「预览模式没有宿主直发通道」） |
+| 真会话端到端 | **未验收** | 点选 → 填意图 → 一键发送 → 模型 ppt_edit 执行 → 渲染回读一致，需在真实 DSH 会话里走一遍；路线甲（props.inputActions）修正后的复测同批补 |
+
 ## 引擎词表复核（2026-12-14）
 
 依赖实际为 `@office-kit/pptx@0.30.0`，而规格与 `schema.ts` 的版本锚曾写作 0.24.0。用一次性脚本把 `ANIMATION_ENTRANCE` / `ANIMATION_EMPHASIS` / `ANIMATION_EXIT` / `TRANSITION_EFFECTS` / `TRANSITION_PRESETS` 与引擎类型声明逐项对拍：动画 95 项、转场 42 项、`prstTrans` 预设 12 项，**双向集合差为空**。结论：词表无漂移，锚已更新为 0.30.0；升级引擎时必须重新对拍（写错名字会静默失效，没有报错）。复核脚本与输出留在本地 `.artifacts/`，不入包。
@@ -87,10 +97,10 @@
 | 检查 | 结果 |
 | --- | --- |
 | `npm run typecheck` | 通过（host + client 两份 tsconfig） |
-| `npm run build` | 通过；`lib/index.js` 1,317,955 B（内容未变）、`lib/client.js` 290,314 B |
+| `npm run build` | 通过；`lib/index.js` 1,317,955 B（内容未变）、`lib/client.js` 305,236 B |
 | `npm run check:mounts` | 全绿 |
 | `npm run check:pack` | 通过，252 个包文件（入口/图标/挂载/白名单齐全） |
-| **全量 Vitest** | **79 files passed / 1 skipped；658 tests passed / 3 skipped；exit 0，697.0s**（串行 + 12GB 堆；SVG 环境已就绪） |
+| **全量 Vitest** | **80 files passed / 1 skipped；673 tests passed / 3 skipped；exit 0，647.2s**（串行 + 12GB 堆；SVG 环境已就绪） |
 | `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移 |
 | 独立 smoke | `node scripts/smoke-isolated.mjs` 通过（19 工具、2 页渲染、质检 pass、PPTX+PDF postflight ok、成品审计 2 页 Morph byObject），结果落 `.artifacts/isolated-smoke-*/result.json` |
 

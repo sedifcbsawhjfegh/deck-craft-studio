@@ -259,6 +259,26 @@ SVG 画布用 deck 尺寸（同比例的 `viewBox`），字体用 deck 里声明
 - **要大改或重新设计**：用 `ppt_import` 全量逆向成 PPTD 工程，改完再 `ppt_export`。常见的原生图表会变成可编辑的 `chart`，有可用绘图缓存的 SmartArt 展开成一组可编辑形状，组合关系记在 `group` 里。导入后先读 `import.report.yml`：`dropped` 是没能转换、原位放了占位的对象（无可用绘图缓存的 SmartArt、OLE、媒体、三维、少见图表类型等），`degraded` 是转换时有损失的属性（如自动缩字、带字形状被拆成形状加文字、SmartArt 展开后不再自动排版）。把这些如实告诉用户。导出以原文件为骨架：没改的页原样沿用；改过的页按 PPTD 重建，页上的占位会从原文件拷回原件。占位只是原件的替身，不要去编辑它的内容，要改就整个换成你自己画的元素。只改几个字、换张图时，`ppt_patch` 仍然更轻更稳。
 - **复刻图片或 PDF**：尽量 1:1。看不清处放大观察；照片、头像等无法用图形近似的内容裁出来存 `media/` 作为图片插入。
 
+### 工作台意图（deck-intent/v1）
+
+用户在右侧栏工作台点选元素、填「想怎么改」，一键直发进对话的消息里会带一个 fenced JSON 块：
+
+```json
+{ "v": "deck-intent/v1", "project": "<工程 key>", "size": [960, 540],
+  "intents": [ { "kind": "reference", "page": 3, "elementId": "title",
+    "snapshot": { "bounds": [100, 200, 760, 80], "fontSize": 28 }, "note": "改竖排" } ] }
+```
+
+坐标与 PPTD 同系（pt，`size` 为 deck 尺寸）；`page` 是 1-based 页号；`snapshot` 是发送时的现状（bounds/字号/颜色/文本摘录/现有动画），帮你核对元素，不是要写回的目标值。`kind` 三种：`reference`（改这个元素，按 note 办）、`move`（from/to bounds，把元素挪过去）、`motion-path`（points 途经点，想要的运动路线）。
+
+处理规矩（逐条执行，硬步骤）：
+
+1. **先校验**：`ppt_open` 确认 project 是当前工程；按 page/elementId 读页核对元素存在。snapshot 与现状不一致（用户发送后工程又改过）时以现状为准，并在回执里说明。
+2. **用 `ppt_edit` 执行**：reference 按 note 改（note 为空的纯引用＝用户只让你确认收到，回执确认并等下一条指令，不要自作主张改）；move 写 update_element 的 bounds；motion-path 用 Morph 铺链近似（相邻页共用 elementId、目标页该元素禁入场动画、morph 转场，曲线用少量中间页逼近），不要承诺真路径动画。
+3. **动效类跑 `deck_motion_audit`**：必须零 duplicate-entrance、零 blocker。
+4. **`ppt_render` 回读核对**：质检通过不等于写进去了，导出/渲染后逐条对照意图确认生效。
+5. **逐条回执**：每个意图报 applied / skipped 及原因（元素不存在、note 无法落地、与现状冲突等），不许合并成一句「都改好了」。
+
 ## 七、字体嵌入
 
 导出时自动把实际用到的字体嵌入 .pptx，对方电脑没装字体也能正常显示。`deck.pptd` 的 `export.fontEmbed` 有三档：`subset`（默认，只嵌用到的字符；对方新增文字可能缺字）、`full`（整字体嵌入，可自由编辑，体积大）、`off`（不嵌入）。字体文件放在工程的 `assets/fonts/` 下。

@@ -194,6 +194,19 @@ async function settlePreview(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 40))
   }
   await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  // README 截图用：#intent=1 时预选一个文本元素并攒一条示例意图，让意图条入镜。
+  if (previewParams.get('intent') === '1') {
+    const page = store.getSnapshot().currentPageData as {
+      elements?: Array<{ elementId?: string; elementType?: string }>
+    } | null
+    const withId = (page?.elements ?? []).filter((el) => el.elementId)
+    const pick = withId.find((el) => el.elementType === 'text') ?? withId[0]
+    if (pick?.elementId) {
+      store.actions.setSelection([pick.elementId])
+      store.actions.addIntent('示例：标题想换个更有力的字体', pick.elementId)
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    }
+  }
   await Promise.all(
     Array.from(document.images).map((image) =>
       image.complete

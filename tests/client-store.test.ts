@@ -534,3 +534,87 @@ describe('PptStore 横幅动作与导出基线', () => {
     store.dispose()
   })
 })
+
+describe('PptStore 意图（deck-intent）：只记录不写工程', () => {
+  async function readyStore(): Promise<PptStore> {
+    const store = seedStore()
+    await store.actions.init()
+    await store.actions.ensurePageLoaded()
+    return store
+  }
+
+  it('没选中元素时 addIntent 拒绝并提示；不产生任何编辑请求', async () => {
+    const store = await readyStore()
+    expect(store.actions.addIntent('改竖排')).toBeNull()
+    expect(store.getSnapshot().intents).toHaveLength(0)
+    expect(store.getSnapshot().toast?.kind).toBe('error')
+    expect(mockApi.edit).not.toHaveBeenCalled()
+    store.dispose()
+  })
+
+  it('选中后 addIntent：1-based 页号 + 现状快照进列表，revision 不动', async () => {
+    const store = await readyStore()
+    store.actions.setSelection(['el-1'])
+    const id = store.actions.addIntent('  改竖排  ')
+    expect(id).not.toBeNull()
+    const snap = store.getSnapshot()
+    expect(snap.intents).toHaveLength(1)
+    expect(snap.intents[0]).toMatchObject({
+      kind: 'reference',
+      page: 1,
+      elementId: 'el-1',
+      note: '改竖排',
+      snapshot: { elementType: 'text', bounds: [10, 10, 100, 30], text: 'hi' },
+    })
+    expect(snap.lastSeenRevision).toBe(1)
+    expect(mockApi.edit).not.toHaveBeenCalled()
+    store.dispose()
+  })
+
+  it('指定 elementId（舞台角标入口）不依赖 selection；找不到元素如实拒绝', async () => {
+    const store = await readyStore()
+    expect(store.actions.addIntent(undefined, 'el-1')).not.toBeNull()
+    expect(store.actions.addIntent(undefined, 'nope')).toBeNull()
+    expect(store.getSnapshot().intents).toHaveLength(1)
+    store.dispose()
+  })
+
+  it('removeIntent / clearIntents 逐条与整列清理', async () => {
+    const store = await readyStore()
+    const a = store.actions.addIntent('一', 'el-1')!
+    store.actions.addIntent('二', 'el-1')
+    store.actions.removeIntent(a)
+    expect(store.getSnapshot().intents.map((i) => i.note)).toEqual(['二'])
+    store.actions.clearIntents()
+    expect(store.getSnapshot().intents).toHaveLength(0)
+    store.dispose()
+  })
+
+  it('selectionQuote 直发载荷不进列表；intentQuote 序列化整列（fenced、剔除 id）', async () => {
+    const store = await readyStore()
+    store.actions.setSelection(['el-1'])
+    const direct = store.actions.selectionQuote('换个颜色')
+    expect(direct!.quote.startsWith('```json\n')).toBe(true)
+    expect(store.getSnapshot().intents).toHaveLength(0)
+    store.actions.addIntent('改竖排', 'el-1')
+    const batch = store.actions.intentQuote()
+    const payload = JSON.parse(batch!.quote.slice(8, -4))
+    expect(payload.v).toBe('deck-intent/v1')
+    expect(payload.project).toBe('k1')
+    expect(payload.size).toEqual([960, 540])
+    expect(payload.intents[0].id).toBeUndefined()
+    expect(batch!.summary.title).toBe('1 条修改意图')
+    store.dispose()
+  })
+
+  it('切工程清意图；同工程强制重载（采用外部修改）保留意图', async () => {
+    const store = await readyStore()
+    store.actions.addIntent('改竖排', 'el-1')
+    await store.actions.acceptExternal()
+    expect(store.getSnapshot().intents).toHaveLength(1)
+    await store.actions.openProject('k2')
+    expect(store.getSnapshot().activeKey).toBe('k2')
+    expect(store.getSnapshot().intents).toHaveLength(0)
+    store.dispose()
+  })
+})

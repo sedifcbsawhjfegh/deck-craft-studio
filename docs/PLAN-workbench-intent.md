@@ -46,15 +46,16 @@
 {
   "v": "deck-intent/v1",
   "project": "<工程 key>",
+  "size": [960, 540],
   "intents": [
-    { "kind": "reference", "page": 3, "elementId": "title", "snapshot": { "bounds": [0.1, 0.1, 0.8, 0.12], "fontSize": 28 }, "note": "改竖排" },
-    { "kind": "move", "page": 3, "elementId": "logo", "from": [0.8, 0.85, 0.15, 0.1], "to": [0.05, 0.05, 0.15, 0.1] },
-    { "kind": "motion-path", "page": 4, "elementId": "dot", "points": [[0.1, 0.5], [0.5, 0.2], [0.9, 0.5]] }
+    { "kind": "reference", "page": 3, "elementId": "title", "snapshot": { "bounds": [100, 200, 760, 80], "fontSize": 28 }, "note": "改竖排" },
+    { "kind": "move", "page": 3, "elementId": "logo", "from": [800, 400, 100, 60], "to": [40, 40, 100, 60] },
+    { "kind": "motion-path", "page": 4, "elementId": "dot", "points": [[100, 270], [480, 108], [860, 270]] }
   ]
 }
 ```
 
-坐标一律 PPTD 归一化页面坐标；`snapshot` 只带与意图相关的现状字段（几何/字号/颜色/动画），不整页 dump。
+**坐标口径（实施时纠正）**：初稿写「归一化页面坐标」，与规格 §1.2 不符——PPTD bounds 单位是 pt（1pt = 1px 逻辑）。意图坐标一律**与 PPTD 同系的 pt**，载荷带 `size`（deck 尺寸）供模型理解量级；模型拿到 bounds 可直接写 `ppt_edit`，零换算、零舍入误差。`snapshot` 只带与意图相关的现状字段（几何/字号/颜色/动画），不整页 dump。
 
 ### 第一层：元素引用 + 一键直发
 
