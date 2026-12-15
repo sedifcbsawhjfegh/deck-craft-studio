@@ -15,8 +15,10 @@ import { canvasMediaUrl } from './render/media'
 import { api, ConflictError, type MotionAuditResult, type QaResult, type StatePayload } from './api'
 import {
   intentSummary,
+  moveIntent,
   referenceIntent,
   serializeIntents,
+  type DeckIntent,
   type IntentAnimationLike,
   type IntentElementLike,
   type IntentEntry,
@@ -213,6 +215,64 @@ export function createPptStore(sessionId: string) {
     toastTimers.add(timer)
   }
 
+  // ── 意图持久化（deck-intent 阶段 2）──────────────────────────────
+  // 意图按「会话 + 工程」存在宿主状态文件；改动防抖落盘，切工程前立即补发，
+  // 切到新工程后从盘上恢复。意图不进工程文件、不产生 revision。
+  const INTENT_SAVE_DEBOUNCE_MS = 300
+  let intentSaveTimer: ReturnType<typeof setTimeout> | null = null
+
+  function stripIntentIds(list: IntentEntry[]): DeckIntent[] {
+    return list.map(({ id: _id, ...rest }) => rest)
+  }
+
+  function schedulePersistIntents() {
+    if (intentSaveTimer) clearTimeout(intentSaveTimer)
+    const key = state.activeKey
+    const sessionId = state.sessionId
+    if (!key) return
+    intentSaveTimer = setTimeout(() => {
+      intentSaveTimer = null
+      if (state.activeKey !== key) return
+      void api
+        .saveIntents(sessionId, key, stripIntentIds(state.intents))
+        .catch(() => toast('意图没能存到宿主状态，刷新后可能丢失', 'error'))
+    }, INTENT_SAVE_DEBOUNCE_MS)
+  }
+
+  /** 切工程/卸载前把防抖窗内的意图立即发掉（best-effort，不阻塞切换）。 */
+  function flushPersistIntents() {
+    if (intentSaveTimer) {
+      clearTimeout(intentSaveTimer)
+      intentSaveTimer = null
+    }
+    const key = state.activeKey
+    if (!key) return
+    void api.saveIntents(state.sessionId, key, stripIntentIds(state.intents)).catch(() => {})
+  }
+
+  /** 关闭面板但保留盘上记录：撤掉待发防抖，不用空列表覆盖存档。 */
+  function cancelPersistIntents() {
+    if (intentSaveTimer) {
+      clearTimeout(intentSaveTimer)
+      intentSaveTimer = null
+    }
+  }
+
+  /** 切到新工程后恢复意图；旧宿主无此路由或读盘失败时按空列表，不挡打开工程。 */
+  async function restoreIntents(key: string) {
+    try {
+      const res = await api.intents(state.sessionId, key)
+      if (state.activeKey !== key) return
+      const restored: IntentEntry[] = (Array.isArray(res.intents) ? res.intents : []).map((raw) => {
+        intentSeq += 1
+        return { ...(raw as DeckIntent), id: intentSeq }
+      })
+      patch({ intents: restored })
+    } catch {
+      /* 按空列表继续 */
+    }
+  }
+
   /**
    * 打开 / 切到某个工程：GET /project 拉整棵 deck（面板据此画 ThumbStrip + Stage）。
    * 草稿 / 冲突 / 外部修改横幅一同清零（draft 本来就是 per 工程的状态）。
@@ -223,6 +283,8 @@ export function createPptStore(sessionId: string) {
     if (!key) return true
     const reload = key === state.activeKey
     if (reload && !options.force) return true
+    // 切走前把旧工程防抖窗内的意图落盘；同工程强制重载（reload）不切 key，无需补发/恢复。
+    if (!reload) flushPersistIntents()
     try {
       const res = await api.project(state.sessionId, key)
       patch({
@@ -246,6 +308,8 @@ export function createPptStore(sessionId: string) {
         intents: reload ? state.intents : [],
         pagesAst: {},
       })
+      // 跨工程切换：从宿主状态恢复该工程攒下的意图（异步，竞态由 key 比对兜住）。
+      if (!reload) void restoreIntents(key)
       return true
     } catch (error) {
       const message = `打开工程失败：${(error as Error).message}`
@@ -601,15 +665,39 @@ export function createPptStore(sessionId: string) {
       intentSeq += 1
       const entry: IntentEntry = { ...intent, id: intentSeq }
       patch({ intents: [...state.intents, entry] })
+      schedulePersistIntents()
+      return entry.id
+    },
+
+    /**
+     * 拖拽松手记一条 move 意图（deck-intent 阶段 2）：只进列表，不写工程、不产生修订。
+     * 越界 / 元素找不到时返回 null（Stage 侧据此提示）。
+     */
+    addMoveIntent(elementId: string, to: [number, number, number, number]): number | null {
+      if (!state.activeKey) return null
+      const page = (state.currentPageData ?? null) as {
+        elements?: IntentElementLike[]
+      } | null
+      const el = (page?.elements ?? []).find((e) => e.elementId === elementId)
+      if (!el) return null
+      const size = (state.deck?.size ?? [960, 540]) as [number, number]
+      const intent = moveIntent(state.currentPage, el, to, size)
+      if (!intent) return null
+      intentSeq += 1
+      const entry: IntentEntry = { ...intent, id: intentSeq }
+      patch({ intents: [...state.intents, entry] })
+      schedulePersistIntents()
       return entry.id
     },
 
     removeIntent(id: number) {
       patch({ intents: state.intents.filter((entry) => entry.id !== id) })
+      schedulePersistIntents()
     },
 
     clearIntents() {
       patch({ intents: [] })
+      schedulePersistIntents()
     },
 
     /** 当前选中元素 + 意图句 → 直发载荷（不进意图列表）；没选中返回 null。 */
@@ -906,6 +994,7 @@ export function createPptStore(sessionId: string) {
     },
 
     closeLocal() {
+      cancelPersistIntents()
       patch({ activeKey: null, draft: null, conflict: null, externalChange: null, qa: null, motion: null, intents: [], status: 'empty' })
     },
 
@@ -940,6 +1029,8 @@ export function createPptStore(sessionId: string) {
       // 冲突未决时不发——那必然再撞一次 409，草稿要留着让用户在横幅上决定。
       // 不 await：调用方是同步的卸载路径，请求由面板宿主侧继续跑完。
       if (state.draft && state.draft.ops.length && !state.conflict) void flushNow()
+      // 意图防抖窗里若还有最后几笔，立即补发（best-effort）。
+      flushPersistIntents()
       for (const timer of toastTimers) clearTimeout(timer)
       toastTimers.clear()
       if (stageTimer) {

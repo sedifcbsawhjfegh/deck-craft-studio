@@ -111,6 +111,55 @@ export function referenceIntent(
 }
 
 /**
+ * 由一次拖拽建一条 move 意图。pageIndex 是 0-based 页下标；from 取元素当前 bounds，
+ * to 为 ghost 松手位置（w/h 不变，阶段 2 不支持缩放）。x/y 四舍五入到整数 pt。
+ * 缺 elementId/bounds 或目标整体越出页面时返回 null（调用方提示，不记脏意图）。
+ */
+export function moveIntent(
+  pageIndex: number,
+  el: IntentElementLike,
+  to: [number, number, number, number],
+  size: [number, number],
+): DeckIntent | null {
+  if (!el.elementId || !Array.isArray(el.bounds) || el.bounds.length !== 4) return null
+  const from = [...el.bounds] as [number, number, number, number]
+  const next: [number, number, number, number] = [Math.round(to[0]), Math.round(to[1]), from[2], from[3]]
+  if (
+    next[0] < 0
+    || next[1] < 0
+    || next[0] + next[2] > size[0]
+    || next[1] + next[3] > size[1]
+  ) {
+    return null
+  }
+  return {
+    kind: 'move',
+    page: pageIndex + 1,
+    elementId: el.elementId,
+    from,
+    to: next,
+    snapshot: { elementType: el.elementType, bounds: from },
+  }
+}
+
+/** 屏幕像素位移 → pt 位移：画布整体按 scale 缩放，指针差值要除回缩放比。 */
+export function screenDeltaToPt(delta: number, scale: number): number {
+  return scale > 0 ? delta / scale : delta
+}
+
+/** 单条意图在列表芯片上的人话文案。 */
+export function intentLabel(entry: DeckIntent): string {
+  const head = `第${entry.page}页 ${entry.elementId}`
+  if (entry.kind === 'move' && entry.from && entry.to) {
+    return `${head}：移到 (${entry.to[0]}, ${entry.to[1]})（原 ${entry.from[0]}, ${entry.from[1]}）`
+  }
+  if (entry.kind === 'motion-path') {
+    return `${head}：运动路线 ${entry.points?.length ?? 0} 个途经点`
+  }
+  return entry.note ? `${head}：${entry.note}` : head
+}
+
+/**
  * 序列化成消息原文：fenced JSON 块。剔除本地序号 id；空 note 不写。
  * size 带上 deck 尺寸（pt），模型据此理解坐标量级。
  */

@@ -20,6 +20,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as sessionStore from '../plugin/host/store.mjs'
+import * as intentStore from '../plugin/host/state-store.mjs'
 import { API_PREFIX, createApiHandler, MAX_ASSET_BYTES, sameOrigin } from '../plugin/host/routes.mjs'
 import {
   createProject,
@@ -864,5 +865,83 @@ describe('版本历史路由', () => {
       body: { sessionId: SESSION, key, revision: 0 },
     })
     expect(noBase.status).toBe(400)
+  })
+})
+
+describe('deck-intent 意图持久化 /intents', () => {
+  it('GET 空列表 → POST 覆盖保存 → GET 读回一致', async () => {
+    await startServer()
+    const { key } = await seedProject()
+
+    const empty = await apiJson(`${API_PREFIX}/intents?sessionId=${SESSION}&key=${key}`)
+    expect(empty.status).toBe(200)
+    expect(empty.json!.intents).toEqual([])
+
+    const list = [
+      { kind: 'reference', page: 1, elementId: 'title', note: '改色' },
+      { kind: 'move', page: 2, elementId: 'logo', from: [1, 2, 3, 4], to: [5, 6, 3, 4] },
+    ]
+    const saved = await apiJson(`${API_PREFIX}/intents`, {
+      method: 'POST',
+      body: { sessionId: SESSION, key, intents: list },
+    })
+    expect(saved.status).toBe(200)
+    expect(saved.json!.count).toBe(2)
+
+    const got = await apiJson(`${API_PREFIX}/intents?sessionId=${SESSION}&key=${key}`)
+    expect(got.json!.intents).toEqual(list)
+  })
+
+  it('POST 非数组 / 缺 kind / 超 200 条 → 400；未知 key → 404', async () => {
+    await startServer()
+    const { key } = await seedProject()
+
+    const notArray = await apiJson(`${API_PREFIX}/intents`, {
+      method: 'POST',
+      body: { sessionId: SESSION, key, intents: {} },
+    })
+    expect(notArray.status).toBe(400)
+
+    const badItem = await apiJson(`${API_PREFIX}/intents`, {
+      method: 'POST',
+      body: { sessionId: SESSION, key, intents: [{ page: 1 }] },
+    })
+    expect(badItem.status).toBe(400)
+
+    const tooMany = await apiJson(`${API_PREFIX}/intents`, {
+      method: 'POST',
+      body: { sessionId: SESSION, key, intents: Array.from({ length: 201 }, () => ({ kind: 'reference' })) },
+    })
+    expect(tooMany.status).toBe(400)
+
+    const unknownKey = await apiJson(`${API_PREFIX}/intents`, {
+      method: 'POST',
+      body: { sessionId: SESSION, key: 'nope', intents: [] },
+    })
+    expect(unknownKey.status).toBe(404)
+  })
+
+  it('空数组清除该工程存档；旧 state.json（无 intents）前向兼容；saveSession 不冲意图', async () => {
+    // 旧版本落盘形态：只有 activeKey/projects。
+    const oldFile = intentStore.stateFile()
+    await mkdir(path.dirname(oldFile), { recursive: true })
+    await writeFile(
+      oldFile,
+      JSON.stringify({ sessions: { [SESSION]: { activeKey: null, projects: { k1: 'proj' } } } }),
+      'utf8',
+    )
+    expect(intentStore.loadSession(SESSION)?.intents).toEqual({})
+    expect(intentStore.loadIntents(SESSION, 'k1')).toEqual([])
+
+    intentStore.saveIntents(SESSION, 'k1', [{ kind: 'move', page: 1, elementId: 'a' }])
+    // store.mjs 的工程登记写入（不带 intents）必须保留已有意图。
+    intentStore.saveSession(SESSION, { activeKey: 'k1', projects: { k1: 'proj' } })
+    expect(intentStore.loadIntents(SESSION, 'k1')).toHaveLength(1)
+
+    // 空列表删除该 key 字段。
+    intentStore.saveIntents(SESSION, 'k1', [])
+    expect(intentStore.loadIntents(SESSION, 'k1')).toEqual([])
+    const raw = JSON.parse(await readFile(oldFile, 'utf8'))
+    expect(raw.sessions[SESSION].intents).toEqual({})
   })
 })

@@ -51,6 +51,7 @@ function persistSession(sessionId) {
   try {
     const record = sessions.get(String(sessionId || ''))
     if (!record) return
+    // 不传 intents：state-store 保留盘上按工程存的意图（意图不进内存 Map，唯一权威在磁盘）。
     persisted.saveSession(sessionId, {
       activeKey: record.activeKey,
       projects: Object.fromEntries(record.projects)

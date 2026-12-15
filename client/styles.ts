@@ -382,6 +382,7 @@ export const CSS = `
 .ppt-element-on{border-color:var(--dsw-alias-border-l1);border-style:solid;background:transparent}
 .ppt-element-on:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-alias-interactive-bg-hover)}
 .ppt-element-text{cursor:text}
+.ppt-element-draggable{cursor:move;touch-action:none}
 
 /* ── 就地编辑器（盖在 Stage 上，bounds 与元素对齐）────────── */
 .ppt-textedit{

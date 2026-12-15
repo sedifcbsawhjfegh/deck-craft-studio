@@ -24,6 +24,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 
 import * as sessionStore from './store.mjs'
+import * as intentStore from './state-store.mjs'
 
 export const API_PREFIX = '/deck-craft-studio/api'
 
@@ -424,6 +425,15 @@ export function createApiHandler({ resolveCwd, requestRejection, log = () => {},
         return json(res, 200, { ok: true, path: pagePath, page, revision: loaded.manifest.revision })
       }
 
+      /* ── 工作台意图（deck-intent）：按会话+工程持久化，不碰工程文件 ────── */
+
+      if (route === 'GET /intents') {
+        const { sessionId, cwd } = sessionOf({}, url)
+        const key = String(url.searchParams.get('key') || '')
+        projectOf(ss, sessionId, cwd, key) // key 缺失 400 / 未登记 404
+        return json(res, 200, { ok: true, intents: intentStore.loadIntents(sessionId, key) })
+      }
+
       /* ── 版本历史：列表 / 快照预览（只读） ─────────────────────────── */
 
       if (route === 'GET /history') {
@@ -651,6 +661,22 @@ export function createApiHandler({ resolveCwd, requestRejection, log = () => {},
         const result = await restoreProject(cwd, dir, revision, { baseRevision })
         ss.markSeenRevision(sessionId, key, result.revision)
         return json(res, 200, { ok: true, revision: result.revision, undoneOps: result.undoneOps, warnings: result.warnings })
+      }
+
+      if (route === 'POST /intents') {
+        const { sessionId, cwd } = sessionOf(body, url)
+        const key = String(body.key || '')
+        projectOf(ss, sessionId, cwd, key)
+        const list = body.intents
+        if (!Array.isArray(list)) return fail(res, 400, 'intents 必须是数组')
+        if (list.length > 200) return fail(res, 400, '单次最多保存 200 条意图')
+        for (const item of list) {
+          if (!item || typeof item !== 'object' || typeof item.kind !== 'string') {
+            return fail(res, 400, '每条意图必须是带 kind 的对象')
+          }
+        }
+        const count = intentStore.saveIntents(sessionId, key, list)
+        return json(res, 200, { ok: true, count })
       }
 
       if (route === 'POST /active') {

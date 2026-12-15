@@ -221,7 +221,7 @@ export function motionPathIntent(
 
 ### 2.5 实验（本轮做到「实验工程 + 出图 + 结论」为止）
 
-在 `D:\Projects` 下新建实验工程（例如 `deckcraft-motion-path-lab`，属测试工程不入包）：
+在本机工程根目录（与本仓库同级的工作区目录）下新建实验工程（例如 `deckcraft-motion-path-lab`，属测试工程不入包）：
 
 - 例 1（直线）：3 页链，一个圆点沿 [100,270] → [860,270]。
 - 例 2（曲线）：5 页链，同一 elementId 沿一条弧线的 5 个途经点。

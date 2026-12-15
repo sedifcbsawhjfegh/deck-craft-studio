@@ -35,7 +35,7 @@ describe('state-store.mjs 读写', () => {
   it('saveSession/loadSession 往返一致', () => {
     saveSession(SESSION, { activeKey: 'k1', projects: { k1: 'proj-a', k2: 'proj-b' } })
     const got = loadSession(SESSION)
-    expect(got).toEqual({ activeKey: 'k1', projects: { k1: 'proj-a', k2: 'proj-b' } })
+    expect(got).toEqual({ activeKey: 'k1', projects: { k1: 'proj-a', k2: 'proj-b' }, intents: {} })
   })
 
   it('activeKey 为 null 也落盘', () => {

@@ -17,6 +17,7 @@ import type { PptStore } from '../store'
 import { PptdView, type PptdElement, type PptdPage } from './PptdView'
 import { TextEditor } from './TextEditor'
 import { deckTheme } from '../render/resolve'
+import { screenDeltaToPt } from '../intent'
 
 export function Stage({ store }: { store: PptStore }) {
   const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
@@ -52,9 +53,11 @@ export function Stage({ store }: { store: PptStore }) {
             <ElementOverlay
               elements={elements}
               selection={state.selection}
+              dragDisabled={editing !== null}
               onSelect={(ids) => store.actions.setSelection(ids)}
               onEnterEdit={(elementId) => setEditing(elementId)}
               onIntent={(elementId) => store.actions.addIntent(undefined, elementId)}
+              onMoveIntent={(elementId, to) => store.actions.addMoveIntent(elementId, to)}
             />
             {editing ? <TextEditor store={store} elementId={editing} onDone={() => setEditing(null)} /> : null}
           </>
@@ -64,25 +67,84 @@ export function Stage({ store }: { store: PptStore }) {
   )
 }
 
+/** 拖拽起判阈值（屏幕像素）：小于它的松手仍按单击选中处理。 */
+const DRAG_THRESHOLD_PX = 3
+
+/** 从元素向上找带 scale 的 .pptd-canvas，解析 2D 变换矩阵的 a 分量；失败兜底 1。 */
+function parseCanvasScale(target: HTMLElement): number {
+  const canvas = target.closest('.pptd-canvas') as HTMLElement | null
+  if (!canvas) return 1
+  const transform = getComputedStyle(canvas).transform
+  if (!transform || transform === 'none') return 1
+  const match = transform.match(/matrix\(([^)]+)\)/)
+  if (!match) return 1
+  const a = Number.parseFloat(match[1].split(',')[0] ?? '')
+  return Number.isFinite(a) && a > 0 ? a : 1
+}
+
+interface DragSession {
+  id: string
+  pointerId: number
+  startClientX: number
+  startClientY: number
+  origX: number
+  origY: number
+  w: number
+  h: number
+  scale: number
+  active: boolean
+}
+
 /**
- * 透明选择框：每元素一个绝对定位的 div，单击 setSelection([id])、双击 onEnterEdit。
- * 坐标与 PptdView 逻辑画布同系（pt），随整体 scale——因此天然与渲染元素对齐。
- * 双击后组件就地卸载（TextEditor 直接顶在这个位置）。
+ * 透明选择框：每元素一个绝对定位 div，单击 setSelection([id])、双击 onEnterEdit。
+ * 选中元素可按住拖拽：拖动中只改本地 transform 画 ghost（**不写工程、不发请求**），
+ * 松手把目标 bounds 作为 move 意图交给 onMoveIntent；未过阈值仍算单击。
+ * 坐标与 PptdView 逻辑画布同系（pt），随整体 scale——指针位移要除回缩放比。
  */
 function ElementOverlay({
   elements,
   selection,
+  dragDisabled,
   onSelect,
   onEnterEdit,
   onIntent,
+  onMoveIntent,
 }: {
   elements: PptdElement[]
   selection: { page: number; ids: string[] } | null
+  dragDisabled: boolean
   onSelect: (ids: string[]) => void
   onEnterEdit: (elementId: string) => void
   onIntent: (elementId: string) => void
+  onMoveIntent: (elementId: string, to: [number, number, number, number]) => void
 }) {
   const selectedId = selection && selection.ids.length ? selection.ids[0] : null
+  // 拖拽过程不需要 React 重渲染，全部走 ref + 直接 DOM transform。
+  const dragRef = React.useRef<DragSession | null>(null)
+  // 拖拽松手后浏览器会补发一次 click；用它吞掉，避免误触发选中逻辑。
+  const suppressClickIdRef = React.useRef<string | null>(null)
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>, commit: boolean) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    if (commit && drag.active) {
+      const dx = screenDeltaToPt(e.clientX - drag.startClientX, drag.scale)
+      const dy = screenDeltaToPt(e.clientY - drag.startClientY, drag.scale)
+      // 先清 ghost 再通知上层（上层会 patch 触发重渲染）。
+      e.currentTarget.style.transform = ''
+      suppressClickIdRef.current = drag.id
+      onMoveIntent(drag.id, [drag.origX + dx, drag.origY + dy, drag.w, drag.h])
+    } else if (drag.active) {
+      e.currentTarget.style.transform = ''
+    }
+    dragRef.current = null
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    } catch {
+      /* 指针已释放时忽略 */
+    }
+  }
+
   return (
     // 容器接收「点空白」→ 取消选择；元素框自己 stopPropagation，不会误触取消。
     // 容器要 pointer-events:auto 才收得到空白点击（样式里 overlay 默认 none，这里覆盖）。
@@ -100,6 +162,7 @@ function ElementOverlay({
         const [x, y, w, h] = bounds
         const isSel = selectedId === id
         const isText = el.elementType === 'text'
+        const draggable = isSel && !dragDisabled
         return (
           <div
             key={id}
@@ -108,18 +171,59 @@ function ElementOverlay({
             aria-pressed={isSel}
             data-element-id={id}
             data-element-type={el.elementType || ''}
-            className={`ppt-element${isSel ? ' ppt-element-on' : ''}${isText ? ' ppt-element-text' : ''}`}
-            style={{ left: x, top: y, width: w, height: h }}
+            className={`ppt-element${isSel ? ' ppt-element-on' : ''}${isText ? ' ppt-element-text' : ''}${draggable ? ' ppt-element-draggable' : ''}`}
+            style={{ left: x, top: y, width: w, height: h, touchAction: draggable ? 'none' : undefined }}
             onClick={(e) => {
               e.stopPropagation()
+              if (suppressClickIdRef.current === id) {
+                suppressClickIdRef.current = null
+                return
+              }
               onSelect([id])
             }}
             onDoubleClick={(e) => {
               e.stopPropagation()
               if (isText) onEnterEdit(id)
             }}
+            onPointerDown={(e) => {
+              if (!draggable || e.button !== 0) return
+              e.preventDefault()
+              e.stopPropagation()
+              dragRef.current = {
+                id,
+                pointerId: e.pointerId,
+                startClientX: e.clientX,
+                startClientY: e.clientY,
+                origX: x,
+                origY: y,
+                w,
+                h,
+                scale: parseCanvasScale(e.currentTarget),
+                active: false,
+              }
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId)
+              } catch {
+                /* 不支持指针捕获时仍可在元素上收到 move/up */
+              }
+            }}
+            onPointerMove={(e) => {
+              const drag = dragRef.current
+              if (!drag || drag.id !== id || drag.pointerId !== e.pointerId) return
+              const dxScreen = e.clientX - drag.startClientX
+              const dyScreen = e.clientY - drag.startClientY
+              if (!drag.active) {
+                if (Math.hypot(dxScreen, dyScreen) < DRAG_THRESHOLD_PX) return
+                drag.active = true
+              }
+              const dx = screenDeltaToPt(dxScreen, drag.scale)
+              const dy = screenDeltaToPt(dyScreen, drag.scale)
+              e.currentTarget.style.transform = `translate(${dx}px, ${dy}px)`
+            }}
+            onPointerUp={(e) => endDrag(e, true)}
+            onPointerCancel={(e) => endDrag(e, false)}
             aria-label={elementLabel(el)}
-            title={isText ? '双击、Enter 或 F2 改字' : undefined}
+            title={isText ? '双击、Enter 或 F2 改字；选中后可拖动记移动意图' : isSel ? '拖动以记录移动意图（不会直接改工程）' : undefined}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === 'F2') {
                 e.preventDefault()
@@ -140,6 +244,7 @@ function ElementOverlay({
                   e.stopPropagation()
                   onIntent(id)
                 }}
+                onPointerDown={(e) => e.stopPropagation()}
                 onDoubleClick={(e) => e.stopPropagation()}
               >
                 记意图

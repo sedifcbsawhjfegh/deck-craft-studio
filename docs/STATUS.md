@@ -1,6 +1,6 @@
 # DeckCraft Studio 实测状态
 
-更新时间：2026-12-14（Asia/Shanghai）
+更新时间：2026-12-16（Asia/Shanghai）
 
 本文件只记**已执行并留有证据**的状态；未验证的项目一律写在「已知限制」里，不当成能力宣传。文中不含开发机绝对路径，工程一律以仓库内相对路径或工程名指代。
 
@@ -61,6 +61,16 @@
 | 预览页 | 已重出 | `npm run build:preview`（意图条在预览里可攒意图，发送按钮禁用并说明「预览模式没有宿主直发通道」） |
 | 真会话端到端 | **实测通过**（2026-12-16） | 真实 DSH 会话全流程走通：选中第 4 页标题 → 意图条填「把这个标题的字号从 32 改成 36」→「发给 AI」→ deck-intent/v1 引用块（含 snapshot）入会话 → 模型定位工程执行（`pages/04.page` 标题 fontSize 32→36，manifest revision 与 checksum 同步更新，导出 `轮盘章节导航-fontsize36.pptx`）→ 渲染回读一致（工作台重载新版，Inspector 字号显示 36）→ 回执（产物表 + 「字号 36pt 在当前 bounds 内未超出」）。已知注意点：载荷 `project` 为工程 id 非路径，模型需自行在磁盘定位工程目录，全盘搜索会超时（实测中模型自行缩小范围后命中） |
 
+## deck-intent 阶段 2（拖拽 move 意图 + 意图持久化）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| move 纯逻辑 | 已落地 | `client/intent.ts`：`moveIntent()`（from/to bounds，x/y 取整、w/h 不变，越界或缺字段返回 null）、`screenDeltaToPt()`（按画布缩放换算屏幕位移）、`intentLabel()`（reference/move/motion-path 芯片文案）；`tests/client-intent.test.ts` |
+| 画布拖拽 ghost | 已落地（待真机拖拽验收） | `client/components/Stage.tsx`：选中元素 pointer 拖拽，3px 阈值区分点击；拖动中只改 DOM `transform` 画 ghost、不发编辑请求；松手换算 pt 调 `addMoveIntent`，拖拽后补发的 click 被吞；文本编辑态禁用拖拽；`styles.ts` 加 `ppt-element-draggable`（move 光标 + touch-action:none）。无头预览无法模拟真实 pointer 拖拽，**真机拖拽与误触率待下轮在 DSH 内验收** |
+| 会话/工程持久化 | 已落地 | `state-store.mjs` 会话状态新增按工程分桶的 `intents`（旧档缺字段返回 `{}`，无会话仍为 null；`saveSession` 不传 intents 时保留盘上原值；`loadIntents/saveIntents`，空数组删该工程字段）；`store.mjs` 的 `persistSession` 明确不碰 intents；`routes.mjs` 新增 `GET/POST /api/intents`（统一鉴权 + 会话/工程解析，POST 校验数组、每条字符串 kind、上限 200 条，未知 key 404）；`client/api.ts`、`client/store.ts` 接入：300ms 防抖保存、切工程前立即 flush、切回异步恢复（本地 id 重新分配、不入库）、`closeLocal` 取消待存且不用空列表覆盖磁盘、`dispose` best-effort flush |
+| 测试 | 定向通过 | `client-intent` / `client-store` / `host` / `persist-state` 四个文件 **91 passed**（含 /intents 往返、400/404、旧 state 兼容、空数组清字段、防抖剔除 id、切工程 flush/恢复、关闭不覆盖）；全量串行验收见下方「已执行命令」（本轮跑完回填） |
+| 预览与文档 | 已更新 | `scripts/preview/main.tsx` 的 `#intent=1` 钩子补一条 move 示例并 mock `/intents`；README 中英文、CHANGELOG Unreleased 同步 |
+
 ## 引擎词表复核（2026-12-14）
 
 依赖实际为 `@office-kit/pptx@0.30.0`，而规格与 `schema.ts` 的版本锚曾写作 0.24.0。用一次性脚本把 `ANIMATION_ENTRANCE` / `ANIMATION_EMPHASIS` / `ANIMATION_EXIT` / `TRANSITION_EFFECTS` / `TRANSITION_PRESETS` 与引擎类型声明逐项对拍：动画 95 项、转场 42 项、`prstTrans` 预设 12 项，**双向集合差为空**。结论：词表无漂移，锚已更新为 0.30.0；升级引擎时必须重新对拍（写错名字会静默失效，没有报错）。复核脚本与输出留在本地 `.artifacts/`，不入包。
@@ -97,10 +107,11 @@
 | 检查 | 结果 |
 | --- | --- |
 | `npm run typecheck` | 通过（host + client 两份 tsconfig） |
-| `npm run build` | 通过；`lib/index.js` 1,317,955 B（内容未变）、`lib/client.js` 305,236 B |
+| `npm run build` | 通过；`lib/index.js` 1,317,955 B（内容未变）、`lib/client.js` 313,622 B |
+| `npm run build:preview` | 通过；README 浅/深截图按 `#intent=1` 重出（含引用 + move 两条芯片） |
 | `npm run check:mounts` | 全绿 |
 | `npm run check:pack` | 通过，252 个包文件（入口/图标/挂载/白名单齐全） |
-| **全量 Vitest** | **80 files passed / 1 skipped；673 tests passed / 3 skipped；exit 0，647.2s**（串行 + 12GB 堆；SVG 环境已就绪） |
+| **全量 Vitest** | **80 files passed / 1 skipped；685 tests passed / 3 skipped；exit 0，454.6s**（串行 + 12GB 堆；SVG 环境已就绪）。首轮在精简 PATH（缺 `C:\Windows\System32`）下字体 4 条因 `reg.exe` 不可达而失败，补齐系统 PATH 后单跑与全量均绿，非代码回归 |
 | `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移 |
 | 独立 smoke | `node scripts/smoke-isolated.mjs` 通过（19 工具、2 页渲染、质检 pass、PPTX+PDF postflight ok、成品审计 2 页 Morph byObject），结果落 `.artifacts/isolated-smoke-*/result.json` |
 

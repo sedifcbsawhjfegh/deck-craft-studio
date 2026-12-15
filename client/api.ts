@@ -277,6 +277,17 @@ export const api = {
   setActive: (sessionId: string, key: string) =>
     call<{ ok: true }>(`/active`, { method: 'POST', body: JSON.stringify({ sessionId, key }) }),
 
+  /** 读取某工程攒下的意图（deck-intent 持久化；宿主原样存取，结构由客户端负责）。 */
+  intents: (sessionId: string, key: string) =>
+    call<{ ok: true; intents: unknown[] }>(`/intents?${q({ sessionId, key })}`),
+
+  /** 覆盖保存某工程的意图列表；空数组即清除该工程的存档。 */
+  saveIntents: (sessionId: string, key: string, intents: unknown[]) =>
+    call<{ ok: true; count: number }>(`/intents`, {
+      method: 'POST',
+      body: JSON.stringify({ sessionId, key, intents }),
+    }),
+
   project: (sessionId: string, key: string) =>
     call<{ ok: true } & ProjectPayload>(`/project?${q({ sessionId, key })}`),
 

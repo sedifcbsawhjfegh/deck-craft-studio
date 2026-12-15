@@ -10,6 +10,7 @@
 import * as React from 'react'
 import type { PptStore } from '../store'
 import type { HostBridge, SendOutcome } from '../host-bridge'
+import { intentLabel } from '../intent'
 
 const ROUTE_LABEL: Record<string, string> = {
   props: '槽位动作面',
@@ -114,9 +115,9 @@ export function IntentBar({ store, bridge }: { store: PptStore; bridge: HostBrid
       {intents.length ? (
         <div className="ppt-intentbar-row ppt-intentbar-list">
           {intents.map((entry) => (
-            <span key={entry.id} className="ppt-intent-chip" title={entry.note || `第${entry.page}页 ${entry.elementId}`}>
+            <span key={entry.id} className="ppt-intent-chip" title={entry.note || intentLabel(entry)}>
               <span className="ppt-intent-chip-text">
-                {`第${entry.page}页 ${entry.elementId}${entry.note ? `：${entry.note}` : ''}`}
+                {intentLabel(entry)}
               </span>
               <button
                 type="button"

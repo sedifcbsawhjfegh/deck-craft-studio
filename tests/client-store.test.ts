@@ -19,6 +19,8 @@ const mockApi = vi.hoisted(() => ({
   uploadMedia: vi.fn(),
   check: vi.fn(),
   exportPptxToProject: vi.fn(),
+  intents: vi.fn(),
+  saveIntents: vi.fn(),
   mediaUrl: vi.fn(() => '/deck-craft-studio/api/media'),
 }))
 vi.mock('../client/api', async (importOriginal) => {
@@ -66,6 +68,8 @@ function seedStore(): PptStore {
   mockApi.undo.mockResolvedValue({ ok: true, revision: 3, undoneOps: [] })
   mockApi.redo.mockResolvedValue({ ok: true, revision: 2, undoneOps: [] })
   mockApi.uploadMedia.mockResolvedValue({ ok: true, src: 'media/x.png', bytes: 1 })
+  mockApi.intents.mockResolvedValue({ ok: true, intents: [] })
+  mockApi.saveIntents.mockResolvedValue({ ok: true, count: 0 })
   return createPptStore('s1')
 }
 
@@ -615,6 +619,73 @@ describe('PptStore 意图（deck-intent）：只记录不写工程', () => {
     await store.actions.openProject('k2')
     expect(store.getSnapshot().activeKey).toBe('k2')
     expect(store.getSnapshot().intents).toHaveLength(0)
+    store.dispose()
+  })
+
+  it('addMoveIntent：from/to bounds 进列表且 revision、draft 都不动（拖拽不写工程）', async () => {
+    const store = await readyStore()
+    const beforeRevision = store.getSnapshot().lastSeenRevision
+    const id = store.actions.addMoveIntent('el-1', [120, 80, 100, 30])
+    expect(id).not.toBeNull()
+    const intent = store.getSnapshot().intents[0]
+    expect(intent).toMatchObject({
+      kind: 'move',
+      page: 1,
+      elementId: 'el-1',
+      from: [10, 10, 100, 30],
+      to: [120, 80, 100, 30],
+    })
+    expect(store.getSnapshot().lastSeenRevision).toBe(beforeRevision)
+    expect(store.getSnapshot().draft).toBeNull()
+    expect(mockApi.edit).not.toHaveBeenCalled()
+    // 越界目标不记
+    expect(store.actions.addMoveIntent('el-1', [9999, 9999, 100, 30])).toBeNull()
+    store.dispose()
+  })
+
+  it('意图增删后 300ms 防抖落盘：发往 /intents 的内容剔除本地 id', async () => {
+    const store = await readyStore()
+    store.actions.addIntent('改竖排', 'el-1')
+    store.actions.addMoveIntent('el-1', [40, 40, 100, 30])
+    // 防抖窗内还没发
+    expect(mockApi.saveIntents).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(mockApi.saveIntents).toHaveBeenCalledTimes(1)
+    const [sid, key, list] = mockApi.saveIntents.mock.calls[0]
+    expect(sid).toBe('s1')
+    expect(key).toBe('k1')
+    expect(list).toHaveLength(2)
+    expect(list[0].id).toBeUndefined()
+    expect(list[1].kind).toBe('move')
+
+    store.actions.removeIntent(store.getSnapshot().intents[0].id)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(mockApi.saveIntents).toHaveBeenCalledTimes(2)
+    expect(mockApi.saveIntents.mock.calls[1][2]).toHaveLength(1)
+    store.dispose()
+  })
+
+  it('切工程时防抖窗内的旧工程意图立即补发，不等 300ms', async () => {
+    const store = await readyStore()
+    store.actions.addIntent('改竖排', 'el-1')
+    await store.actions.openProject('k2')
+    expect(mockApi.saveIntents).toHaveBeenCalledWith('s1', 'k1', expect.any(Array))
+    store.dispose()
+  })
+
+  it('切到新工程后从 /intents 恢复列表并重编本地 id；接口失败按空列表不炸', async () => {
+    const store = await readyStore()
+    mockApi.intents.mockResolvedValueOnce({
+      ok: true,
+      intents: [{ kind: 'move', page: 1, elementId: 'el-1', from: [1, 2, 3, 4], to: [5, 6, 3, 4] }],
+    })
+    await store.actions.openProject('k2')
+    // restoreIntents 是 switchProject 内的 void 异步，冲掉微任务
+    await vi.advanceTimersByTimeAsync(0)
+    const intents = store.getSnapshot().intents
+    expect(intents).toHaveLength(1)
+    expect(intents[0].id).toEqual(expect.any(Number))
+    expect(intents[0]).toMatchObject({ kind: 'move', elementId: 'el-1' })
     store.dispose()
   })
 })

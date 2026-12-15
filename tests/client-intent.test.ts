@@ -6,8 +6,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   collectSnapshot,
+  intentLabel,
   intentSummary,
+  moveIntent,
   referenceIntent,
+  screenDeltaToPt,
   serializeIntents,
   type IntentEntry,
 } from '../client/intent'
@@ -88,6 +91,51 @@ describe('serializeIntents', () => {
     ])
     const payload = JSON.parse(text.slice(8, -4))
     expect(payload.intents[0].note).toBeUndefined()
+  })
+})
+
+describe('moveIntent', () => {
+  const size: [number, number] = [960, 540]
+
+  it('from 取当前 bounds，to 取整 x/y 且 w/h 不变，页号 1-based', () => {
+    const intent = moveIntent(3, EL, [102.4, 208.6, 760, 80], size)
+    expect(intent).toMatchObject({
+      kind: 'move',
+      page: 4,
+      elementId: 'title',
+      from: [100, 200, 760, 80],
+      to: [102, 209, 760, 80],
+    })
+    expect(intent!.snapshot?.bounds).toEqual([100, 200, 760, 80])
+  })
+
+  it('目标整体越出页面（负坐标或超宽高）返回 null', () => {
+    expect(moveIntent(0, EL, [-1, 200, 760, 80], size)).toBeNull()
+    expect(moveIntent(0, EL, [100, 500, 760, 80], size)).toBeNull() // 底沿 580 > 540
+    expect(moveIntent(0, EL, [300, 200, 760, 80], size)).toBeNull() // 右沿 1060 > 960
+  })
+
+  it('缺 elementId 或 bounds 返回 null', () => {
+    expect(moveIntent(0, { elementType: 'text' }, [0, 0, 1, 1], size)).toBeNull()
+    expect(moveIntent(0, { elementId: 'x' }, [0, 0, 1, 1], size)).toBeNull()
+  })
+
+  it('screenDeltaToPt 除以画布缩放比；非法 scale 兜底为原值', () => {
+    expect(screenDeltaToPt(30, 2)).toBe(15)
+    expect(screenDeltaToPt(30, 0)).toBe(30)
+  })
+})
+
+describe('intentLabel', () => {
+  it('reference 带 note / 纯引用、move、motion-path 各有人话文案', () => {
+    expect(intentLabel({ kind: 'reference', page: 1, elementId: 'a', note: '改色' })).toBe('第1页 a：改色')
+    expect(intentLabel({ kind: 'reference', page: 1, elementId: 'a' })).toBe('第1页 a')
+    expect(
+      intentLabel({ kind: 'move', page: 2, elementId: 'logo', from: [1, 2, 3, 4], to: [5, 6, 3, 4] }),
+    ).toContain('移到 (5, 6)')
+    expect(
+      intentLabel({ kind: 'motion-path', page: 3, elementId: 'dot', points: [[0, 0], [1, 1], [2, 2]] }),
+    ).toContain('3 个途经点')
   })
 })
 

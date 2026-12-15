@@ -43,6 +43,9 @@ window.fetch = async (input: RequestInfo | URL): Promise<Response> => {
       ? new Response('Not found', { status: 404 })
       : new Response(source, { headers: { 'content-type': 'image/svg+xml' } })
   }
+  if (route === '/intents') {
+    return json({ ok: true, intents: [] })
+  }
   return json({ ok: false, error: `预览为只读模式：${route}` }, 405)
 }
 
@@ -196,14 +199,21 @@ async function settlePreview(): Promise<void> {
   await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
   // README 截图用：#intent=1 时预选一个文本元素并攒一条示例意图，让意图条入镜。
   if (previewParams.get('intent') === '1') {
+    const size = (store.getSnapshot().deck?.size ?? [960, 540]) as [number, number]
     const page = store.getSnapshot().currentPageData as {
-      elements?: Array<{ elementId?: string; elementType?: string }>
+      elements?: Array<{ elementId?: string; elementType?: string; bounds?: [number, number, number, number] }>
     } | null
     const withId = (page?.elements ?? []).filter((el) => el.elementId)
     const pick = withId.find((el) => el.elementType === 'text') ?? withId[0]
     if (pick?.elementId) {
       store.actions.setSelection([pick.elementId])
       store.actions.addIntent('示例：标题想换个更有力的字体', pick.elementId)
+      // 再攒一条拖拽 move 意图，展示坐标文案（目标越界就反向挪）。
+      const b = pick.bounds
+      if (b && b.length === 4) {
+        const dx = b[0] + b[2] + 40 <= size[0] ? 40 : b[0] - 40 >= 0 ? -40 : 0
+        if (dx !== 0) store.actions.addMoveIntent(pick.elementId, [b[0] + dx, b[1], b[2], b[3]])
+      }
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     }
   }
