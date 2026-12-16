@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 变更
+
+- **deck-intent 阶段 3 降级为实验性**：真机画线后确认 `animMotion` 动作路径在本引擎不支持（PPTD `Animation` 接口无 `points`/`motionPath`，`applyAnimations` 不写路径数据，库层 `setShapeAnimation` 无路径插值入口），motion-path 只能用 Morph 逐页铺链近似、N 点插 N 页会膨胀页数并切断内容流。代码不动，仅降级标注：`skills/ppt-maker/SKILL.md` 配方加「（实验性）」与代价提示，README 中英文加实验性说明，ROADMAP 标阶段 3b「未启动、需用户拍板」。已知遗留：路线回显要求「当前页 + 选中该元素」才显示，降级后不修（记在 STATUS）。
+
 ### 新增
 
 - **deck-intent 阶段 3：画路线（motion-path 意图）+ Morph 铺链配方**：选中元素角上新增「画路线」按钮，盖一层全画布透明 SVG（viewBox 与画布同 pt 系、随缩放）；按住拖动画出实时虚线折线，松手经 `rdp()` 简化并按弧长等距抽稀封顶 12 个途经点，记一条 `motion-path` 意图（元素中心应经过的途经点，pt；越界点采样时 clamp；全重合或不足 2 点不记）。同一元素同一页只留一条路线（重画替换）；已记路线以折线 + 首尾圆点回显（从意图列表派生，删芯片即消失）；Esc 取消。画路线全程只记意图，不写工程、revision 不动。`skills/ppt-maker/SKILL.md` 新增「motion-path 的 Morph 铺链配方」：N 个途经点插 N 页、每页只放该元素、同名 elementId、禁入场、morph 800–1200ms、铺完审计 + 渲染回读，回执写明页数且不承诺真路径动画。新增单测 16 条（`client-intent` 11、`client-store` 5）；真实画笔手感与 Morph 放映效果待真机验收（见 STATUS）。

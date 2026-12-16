@@ -274,12 +274,14 @@ SVG 画布用 deck 尺寸（同比例的 `viewBox`），字体用 deck 里声明
 处理规矩（逐条执行，硬步骤）：
 
 1. **先校验**：`ppt_open` 确认 project 是当前工程；按 page/elementId 读页核对元素存在。snapshot 与现状不一致（用户发送后工程又改过）时以现状为准，并在回执里说明。
-2. **用 `ppt_edit` 执行**：reference 按 note 改（note 为空的纯引用＝用户只让你确认收到，回执确认并等下一条指令，不要自作主张改）；move 写 update_element 的 bounds；motion-path 按下方「motion-path 的 Morph 铺链配方」办（逐页 Morph 近似，不要承诺真路径动画）。
+2. **用 `ppt_edit` 执行**：reference 按 note 改（note 为空的纯引用＝用户只让你确认收到，回执确认并等下一条指令，不要自作主张改）；move 写 update_element 的 bounds；motion-path（实验性）按下方「motion-path 的 Morph 铺链配方」办（逐页 Morph 近似，不要承诺真路径动画；页数会膨胀，先按配方说明代价）。
 3. **动效类跑 `deck_motion_audit`**：必须零 duplicate-entrance、零 blocker。
 4. **`ppt_render` 回读核对**：质检通过不等于写进去了，导出/渲染后逐条对照意图确认生效。
 5. **逐条回执**：每个意图报 applied / skipped 及原因（元素不存在、note 无法落地、与现状冲突等），不许合并成一句「都改好了」。
 
-#### motion-path 的 Morph 铺链配方
+#### motion-path 的 Morph 铺链配方（实验性）
+
+> **实验性能力，不是路径动画。** 本引擎的 PPTD `Animation` 接口没有 `points` / `motionPath` 字段，`applyAnimations` 不写路径数据，库层 `setShapeAnimation` 也没有路径插值入口——PowerPoint 的 `animMotion` 动作路径**不支持**。本配方只是用逐页 Morph 近似：**N 个途经点 = 插 N 页**，每页只有这一个元素、其余全是背景，页数会膨胀，放映时是连续换页而非连续运动。不适合把 motion-path 当核心卖点；用户没明确要时就别主动推荐。
 
 `points` 是**元素中心应经过的途经点**（pt，画布坐标，N ≥ 2，客户端已封顶 12 个）。这是逐页 Morph 近似，不是真路径动画。
 

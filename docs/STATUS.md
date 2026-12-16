@@ -84,6 +84,27 @@
 | Morph 路线近似实验 | **待做**（需 `ppt_*` / `deck_*` 工具的真实会话） | 本会话没有 PPT 工具，未跑实验工程、未出图；不伪造评级 |
 | 真机验收 | **待做** | 手画画线 → 发给 AI → 模型按配方铺链 → 回读位置一致；留给用户或有 GUI 的会话 |
 
+## deck-intent 阶段 3 降级（2026-12-16）
+
+阶段 3 画路线功能**降级为实验性**，不启动阶段 3b（真 `animMotion` 注入）。代码一字未删（`motionPathIntent` / `rdp` / `resampleByArcLength` / `PathDrawOverlay` / `addMotionPathIntent` 全部保留），只改标注与文档。
+
+**真机画线验收结论**（用户在工作台实画一条路线后反馈）：
+
+- 交互可用：路线能画、能记、能持久化。
+- 回显条件过严：`client/components/Stage.tsx:50-53` 要求「当前页 = 意图所在页」且「选中该元素」才显示路线，用户反馈需要手动切页才能看到——降级后**不修**，如实记在此处。
+- 下游无法兑现：motion-path 只能用 Morph 逐页铺链近似，12 个途经点 = 插 12 页，每页只剩这一个元素、其余全是背景，放映时是连续换页而非连续运动；插在原文中间还会切断内容流。用户判断「效果一般」，定案降级。
+
+**`animMotion` 不支持的证据**（DSH 会话实测核对）：
+
+- PPTD `Animation` 接口（`src/core/pptd/schema.ts` 约 547 行）只有 `effect` / `direction` / `trigger` / `durationMs` / `delayMs` / `build` 等字段，**没有 `points` / `motionPath`**。
+- `applyAnimations`（`src/core/engine/officekit.ts` 约 2159 行）调 `setShapeAnimation` 时只转发上述已知字段，**不写任何路径数据**。
+- 库层 `setShapeAnimation(shape, opts: AnimationOptions)` 未暴露可用的路径插值入口。
+- 历史结论「`animMotion`（动作路径）不支持」成立。
+
+**同步改动**：`skills/ppt-maker/SKILL.md` 的铺链配方加「（实验性）」标题与「不是路径动画」提示块、第 2 步的 motion-path 半句加「（实验性）」；`README.md` / `README_en.md` 的 motion-path 句加实验性标注与代价说明；`CHANGELOG.md` 记一条；`ROADMAP.md` 把阶段 3b 标为「未启动、需用户拍板」。
+
+**真机遗留（未解）**：DSH 实验会话的 `wheel-label-b` 文字溢出 blocker（高度 20 装不下 18pt 文字，溢出 15.8px，建议高度 ≥38）与意图快照过时问题在 DSH 侧未处理；实验工程 `deckcraft-wheel-nav-final\deck` 仍是 6 页、revision 31。
+
 ## 引擎词表复核（2026-12-14）
 
 依赖实际为 `@office-kit/pptx@0.30.0`，而规格与 `schema.ts` 的版本锚曾写作 0.24.0。用一次性脚本把 `ANIMATION_ENTRANCE` / `ANIMATION_EMPHASIS` / `ANIMATION_EXIT` / `TRANSITION_EFFECTS` / `TRANSITION_PRESETS` 与引擎类型声明逐项对拍：动画 95 项、转场 42 项、`prstTrans` 预设 12 项，**双向集合差为空**。结论：词表无漂移，锚已更新为 0.30.0；升级引擎时必须重新对拍（写错名字会静默失效，没有报错）。复核脚本与输出留在本地 `.artifacts/`，不入包。
