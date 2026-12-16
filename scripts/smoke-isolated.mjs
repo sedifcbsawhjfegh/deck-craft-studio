@@ -74,7 +74,8 @@ const expectedTools = [
   'ppt_create', 'ppt_themes', 'ppt_edit', 'ppt_undo', 'ppt_redo', 'ppt_open',
   'ppt_svg', 'ppt_render', 'ppt_check', 'ppt_export', 'ppt_import', 'ppt_patch',
   'ppt_wheel_recipe', 'ppt_arc_window_recipe', 'ppt_compass_wheel_recipe',
-  'deck_motion_audit', 'deck_storyboard', 'deck_font_contract', 'deck_visual_balance'
+  'deck_motion_audit', 'deck_storyboard', 'deck_font_contract', 'deck_visual_balance',
+  'deck_image_generate'
 ]
 for (const name of expectedTools) {
   if (!tools.has(name)) throw new Error(`Tool was not registered: ${name}`)

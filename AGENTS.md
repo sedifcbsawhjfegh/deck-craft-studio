@@ -6,7 +6,7 @@
 ## 项目概览
 
 DeckCraft Studio（精演工坊）是基于 dsh-ppt-maker 2.1.0 修改的独立 DSH 插件 + 随包技能，做 PPT 的设计、生成、编辑、连续动效审计、逆向与本地导出。
-宿主半侧注册 19 个工具（15 个 `ppt_*`，含 `ppt_wheel_recipe` / `ppt_arc_window_recipe` / `ppt_compass_wheel_recipe` 三个配方生成器；另有 `deck_motion_audit`、`deck_storyboard`、`deck_font_contract`、`deck_visual_balance`）与 webServer 路由；浏览器半侧是右侧栏「DeckCraft 工作台」标签页；`skills/ppt-maker/` 是为兼容上游资源路径保留的技能资源目录，注册技能名为 `deck-craft-studio`。
+宿主半侧注册 20 个工具（15 个 `ppt_*`，含 `ppt_wheel_recipe` / `ppt_arc_window_recipe` / `ppt_compass_wheel_recipe` 三个配方生成器；另有 `deck_motion_audit`、`deck_storyboard`、`deck_font_contract`、`deck_visual_balance` 四个只读工具与配图工具 `deck_image_generate`）与 webServer 路由；浏览器半侧是右侧栏「DeckCraft 工作台」标签页；`skills/ppt-maker/` 是为兼容上游资源路径保留的技能资源目录，注册技能名为 `deck-craft-studio`。
 
 | 项 | 事实 |
 |---|---|
@@ -59,7 +59,7 @@ Windows PowerShell 里先设环境变量，再跑第二句：`$env:NODE_OPTIONS=
 宿主路由    plugin/host/*.mjs （纯 JS，被 src/index.ts 动态 import；不 import lib/）
 ```
 
-- `src/index.ts` 的 `apply()` 做三件事：注册 DeckCraft 技能、懒展开注册 15 个 ppt_* 工具（含 ppt_wheel_recipe、ppt_arc_window_recipe、ppt_compass_wheel_recipe）与 deck_motion_audit / deck_storyboard / deck_font_contract / deck_visual_balance（共 19 个）、起 webServer 前缀路由。
+- `src/index.ts` 的 `apply()` 做三件事：注册 DeckCraft 技能、懒展开注册 15 个 ppt_* 工具（含 ppt_wheel_recipe、ppt_arc_window_recipe、ppt_compass_wheel_recipe）与 deck_motion_audit / deck_storyboard / deck_font_contract / deck_visual_balance / deck_image_generate（共 20 个）、起 webServer 前缀路由。
 - 工具链：`src/tools/*.ts`（raw JSON-Schema 注册）→ `src/core/project/store.ts`（PPTD 工程读写）→ `src/core/engine/officekit.ts`（引擎实现）→ 产物。
 - 工作台链：浏览器每 3s 轮询 `/deck-craft-studio/api/*` → `plugin/host/routes.mjs` → 经 `deps.core` 注入的同一批 `src/core` 函数（路由侧不 import `lib/`）。每个请求先过宿主准入：`ctx.connection.requestRejection` 存在（宿主 <= 0.2.2-rc.5，WebServer 不传 Peer）时调用它，不存在（>= 0.2.3-alpha.1）时要求 handler 第三参 Peer 的 `principal.kind` 为 `owner`，否则 403；通过后再执行 `sameOrigin` 纵深校验与业务处理。
 - 引擎隔离：`src/core/engine/types.ts` 是接口层，换引擎只动 `officekit.ts`。新增引擎能力先扩接口，再在 `officekit.ts` 实现，其它模块只依赖 `types.ts`。
@@ -138,7 +138,7 @@ NODE_OPTIONS=--max-old-space-size=12288 npx vitest run --no-file-parallelism
 
 视觉改动要两条渲染链分别看：工作台 DOM 显示，与导出的 PPTX → PDF → PDFium 渲染图；两者一致才算通过。
 
-面板与工作台的改动另有一步机器测不了的验收：在宿主里跑一遍——侧栏出现「DeckCraft 工作台」页签、新会话 invoke `deck-craft-studio` 技能后 19 个工具进场、`ppt_import` 导入一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字、导出的产物能在 PowerPoint 打开。
+面板与工作台的改动另有一步机器测不了的验收：在宿主里跑一遍——侧栏出现「DeckCraft 工作台」页签、新会话 invoke `deck-craft-studio` 技能后 20 个工具进场、`ppt_import` 导入一份 `tests/corpus/` 的 pptx 后可翻页/点选/改字、导出的产物能在 PowerPoint 打开。
 
 ## 提交与协作
 

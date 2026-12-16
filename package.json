@@ -2,7 +2,7 @@
   "name": "deck-craft-studio",
   "version": "0.3.0",
   "type": "module",
-  "description": "DeckCraft Studio (精演工坊): an independent DSH design and presentation workbench forked from dsh-ppt-maker 2.1.0. Ships its own PPTD engine, fifteen ppt_* tools plus four deck_* tools (19 tools), three wheel recipes (chapter navigation ring, chapter compass with mechanical/compass/dial styles, refracting arc window), DeckCraft typography and continuity audit with motion-design rules, right-sidebar editor, font embedding, QA and PPTX/PDF export.",
+  "description": "DeckCraft Studio (精演工坊): an independent DSH design and presentation workbench forked from dsh-ppt-maker 2.1.0. Ships its own PPTD engine, fifteen ppt_* tools plus four read-only deck_* tools and deck_image_generate (20 tools), three wheel recipes (chapter navigation ring, chapter compass with mechanical/compass/dial styles, refracting arc window), DeckCraft typography and continuity audit with motion-design rules, right-sidebar editor, font embedding, QA and PPTX/PDF export.",
   "author": "DeckCraft Studio contributors; upstream dsh-ppt-maker by OMSociety (https://github.com/OMSociety)",
   "license": "MIT",
   "keywords": [

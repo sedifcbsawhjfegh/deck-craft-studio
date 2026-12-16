@@ -14,7 +14,7 @@
 | 运行依赖 | 未声明/未导入 `dsh-ppt-maker`；自带 office-kit、libreoffice-kit、PPTD、工具与工作台；运行期依赖含 `temml`、`mathml2omml` |
 | 许可 | MIT；上游与 DeckCraft 原作者版权保留；Font Awesome Free 图标按 CC BY 4.0 署名（见 `THIRD_PARTY_NOTICES.md`） |
 
-## 注册面（19 个工具）
+## 注册面（20 个工具）
 
 | 组 | 工具 |
 | --- | --- |
@@ -24,8 +24,21 @@
 | 改稿 | `ppt_import`、`ppt_patch` |
 | 轮盘配方 | `ppt_wheel_recipe`（章节导航环）、`ppt_compass_wheel_recipe`（章节罗盘 mechanical/compass/dial）、`ppt_arc_window_recipe`（弧形亮窗折射窗） |
 | 只读审计 / 规划 | `deck_motion_audit`（连续性 + motion-design 设计规则）、`deck_storyboard`（分镜阶段建议 elementId 复用/断开/改名）、`deck_font_contract`（字体契约）、`deck_visual_balance`（视觉平衡） |
+| 配图 | `deck_image_generate`（豆包 CLI → 硅基流动 Kolors → 商汤 sensenova-u1.5-lite → Iconify 图标兜底；只写 media/，不改页面与 revision） |
 
-工具名集合与注册数由 `tests/tools-e2e.test.ts`、`tests/host-contract.test.ts` 硬断言。
+工具名集合与注册数由 `tests/tools-e2e.test.ts`、`tests/host-contract.test.ts`、`tests/host-bundle.test.ts`、`scripts/smoke-isolated.mjs` 硬断言。
+
+## 配图生成渠道（2026-12-16）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| 工具 | 已落地 | `src/tools/deck-image-generate.ts` 注册 `deck_image_generate`（第 20 个工具）；`src/core/image/`：`generate.ts`（编排）、`doubao-cli.ts`、`siliconflow.ts`、`sensenova.ts`、`iconify.ts`、`config.ts`、`png.ts`、`save.ts`、`run.ts`、`types.ts` |
+| 优先级 | 已落地 | `auto`：doubao-cli → siliconflow → sensenova → iconify；第一个就绪即用；执行失败 auto 顺延；显式 provider 不回退；全部失败返回 `AllProvidersFailed` + `manual`，不抛异常 |
+| 接口核对 | 已核对（两处与方案书初稿不同） | 硅基流动官方返回键是 `images[0].url`（不是 OpenAI 的 `data[0].url`，两者库内都兼容）；商汤端点是 `https://token.sensenova.cn/v1/images/generations`（不是 `api.sensenova.cn`），请求体 `size/output_format/response_format/watermark/prompt_extend`，`size` 需 32 的倍数、512–4096、比例 ≤3:1（库内自动规整） |
+| 配置 | 已落地 | `$DSH_HOME/deck-craft-studio/config.json`（与 state.json 同级，原子写、损坏按默认）；`configure: { provider, apiKey }` 只写配置不生图；返回只给前 4 位 + `***`。实现放在 `src/core/image/config.ts`（不是方案书的 `plugin/host/config-store.mjs`：读它的工具随 `lib/index.js` 运行，TS 侧不能静态 import `.mjs`，放 core 才进打包产物） |
+| 单测 | 31 passed | `tests/image-generate.test.ts`：优先级 / 显式不回退 / Iconify 降级 / 全失败 / configure 不回显 key / 豆包输出解析 / PNG 校验 / 配置读写 / 提示词模板 / 尺寸规整 |
+| SKILL 配方 | 已写 | `skills/ppt-maker/SKILL.md`「配图生成」章节；frontmatter 工具数 19 → 20 |
+| 已验证 / 未验证 | 机器测全部通过；**真机验收未做** | 真机待办：新会话 invoke 后工具表 20 个；豆包 CLI 实际出一张图落进 `media/` 并 `ppt_edit` 引用可渲染；缺 key 的 `needConfig` 文案可照做；全部渠道不可用时降级符合预期。方案书阶段只实测过豆包 CLI 能出图（2 分 11 秒 1536×1536 PNG）与 Iconify 可达，硅基流动 / 商汤只核对到官方接口格式（无 key 未真调） |
 
 ## 0.3.0 新增能力（分镜 / 媒体 / CFF 嵌入）
 
@@ -175,7 +188,7 @@ node scripts/smoke-isolated.mjs
 
 | 验收项 | 证据 |
 | --- | --- |
-| 注册面 | 19 个工具（15 个 `ppt_*` + 4 个 `deck_*`），1 个 `deck-craft-studio` 技能，路由 `/deck-craft-studio/api` |
+| 注册面 | 20 个工具（15 个 `ppt_*` + 4 个只读 `deck_*` + `deck_image_generate`），1 个 `deck-craft-studio` 技能，路由 `/deck-craft-studio/api` |
 | 创建 / 编辑 | 2 页 PPTD，revision 1 |
 | 渲染 | 2 张 1280×720 真实 PNG（LibreOffice 链路），已目视：径向光晕、平滑曲线、图标正确；公式按线性兜底显示（预期） |
 | 质检 | `pass:true`；2 条 warning：本机缺 Noto Sans SC bold 字形、TEMP 渲染回退（0x507） |

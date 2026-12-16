@@ -773,7 +773,7 @@
               56
             ],
             "content": {
-              "text": "19 个工具  /  PPTD → PPTX",
+              "text": "20 个工具  /  PPTD → PPTX",
               "fontFamily": "Noto Sans SC",
               "fontSize": 14,
               "bold": true,
@@ -1007,7 +1007,7 @@
               298
             ],
             "content": {
-              "text": "19",
+              "text": "20",
               "fontFamily": "Noto Sans SC",
               "fontSize": 180,
               "bold": true,
@@ -1041,7 +1041,7 @@
               26
             ],
             "content": {
-              "text": "创作 10　质量 5　交付 4",
+              "text": "创作 11　质量 5　交付 4",
               "fontFamily": "Noto Sans SC",
               "fontSize": 13,
               "color": "#b5ad9e"
@@ -1135,7 +1135,7 @@
               "rows": [
                 [
                   "创作",
-                  10,
+                  11,
                   null,
                   null
                 ],
@@ -1211,7 +1211,7 @@
             "xAxis": {
               "type": "value",
               "min": 0,
-              "max": 10,
+              "max": 11,
               "axisLine": false,
               "gridLine": false,
               "label": false

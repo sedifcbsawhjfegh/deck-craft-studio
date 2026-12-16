@@ -1,6 +1,6 @@
 ---
 name: deck-craft-studio
-description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、19 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
+description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint、PPTX、幻灯片、演示文稿、答辩、路演、汇报、课件的制作、设计、排版、美化、重构、编辑、审查或演示，就优先加载本技能。插件自带完整 PPTX/PDF 引擎、PPTD 工程、20 个 ppt_*/deck_* 工具与右侧栏工作台，不依赖其他 PPT 插件。默认追求精美、去模板感/AI味、内容驱动版式、视觉层级、可读性与可编辑性；制作或美化时默认尝试连续场景动效（Morph / Shared Element Transition）、页内 build 与实际放映验证。纯内容提取或格式转换不强行添加动画。
 ---
 
 # DeckCraft · 精演工坊
@@ -97,7 +97,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 
 ## 一、工具
 
-十九个工具全部由本插件注册（15 个 `ppt_*` + `deck_motion_audit`、`deck_storyboard`、`deck_font_contract`、`deck_visual_balance`），参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库；只有 `scripts/motion/` 里的参考渲染器用于**生成位图素材**，不是工具。
+二十个工具全部由本插件注册（15 个 `ppt_*` + `deck_motion_audit`、`deck_storyboard`、`deck_font_contract`、`deck_visual_balance`、`deck_image_generate`），参数里的 `dir` 是工程目录（相对会话工作目录）。做 PPT 一律走工具，不要自己写脚本调库；只有 `scripts/motion/` 里的参考渲染器用于**生成位图素材**，不是工具。
 
 | 工具 | 用途 | 关键返回 |
 |---|---|---|
@@ -119,6 +119,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 | `deck_storyboard` | 只读分镜规划：逐对相邻页给出 elementId 复用/断开/已共享/改名建议，每条带理由、收益、风险与 patch 提示；`dir` 查 PPTD | `pageCount`、`threadIds[]`、`pairs[].decisions[]`、`summary` |
 | `deck_font_contract` | 只读字体契约：逐字面（family × slot）报用量页码、来源、fsType 许可、CFF 与字重闸、缺失替代 | `contract.faces[]`、`summary`、`decisions[]` |
 | `deck_visual_balance` | 只读视觉平衡：从 PPTD 模型算字号阶梯、色系聚类、字体族数、文字占位（网格并集）、三卡同构、版式节奏 | `pages[]`、`issues[]`、`summary`、`limitations[]` |
+| `deck_image_generate` | 配图生成/获取：按优先级自动选渠道（豆包 CLI → 硅基流动 Kolors → 商汤 sensenova-u1.5-lite → Iconify 图标兜底），图存进 `<dir>/media/`；传 `configure: { provider, apiKey }` 只写配置不生图 | `provider`、`path`、`bytes`、`width`/`height`、`warnings[]`；失败时 `needConfig` 或 `error`+`manual` |
 
 **0.2 起可直接用的表达手段**（不必绕 SVG 页）：
 
@@ -307,3 +308,23 @@ otes` 字段，同样按需添加。
 ## 九、Python 逃生舱
 
 `scripts/` 下的 `pptd_to_pptx.py`、`pptd_to_png.py`、`check_fonts.py` 只用于引擎拒收的破损文件，或工具确实覆盖不了的边角场景。它们对表格、图表、动画只支持一个子集，常规创建、编辑、导出不要走这条路。依赖 `PyYAML`、`Pillow`、`python-pptx`，缺包时先装齐。
+
+## 十、配图生成（deck_image_generate）
+
+**什么时候调**：页面需要配图（轮盘扇段、章节页背景、插图位）而工程 `media/` 里没有合适素材时。不要为了填满版面硬加图；纯文字/图表页不需要配图。调用：`deck_image_generate { dir, prompt, saveAs?, size?, provider? }`。
+
+**渠道与优先级**：`provider` 缺省 `auto`，按 **豆包 CLI → 硅基流动（`Kwai-Kolors/Kolors`，免费模型）→ 商汤（`sensenova-u1.5-lite`，公测期免费额度）→ Iconify（免费免 key，只能出单色 SVG 图标）** 依次探测，第一个就绪的直接用；显式指定 `provider` 时不回退。豆包 CLI 免费但要求本机装了 `@bytedance/doubao-cli` 并已 `doubao login`；硅基流动与商汤要 API Key，用户把 key 给你后，调一次 `deck_image_generate { dir, configure: { provider: "siliconflow" | "sensenova", apiKey: "<key>" } }` 即写入本机配置（只写配置不生图），**不要在回复里复述完整 key**。
+
+**怎么写 prompt**：主体 + 风格 + 构图 + 配色，配色与 deck 的设计系统一致；轮盘扇段要写「主体居中、四周留白」，因为它会被 `cropPath` 裁成扇形；要的尺寸用 `size` 传（缺省 `1024x1024`）。Iconify 只认英文关键词，会取 prompt 里的英文词搜索。
+
+**生图慢**：豆包 CLI 一次约 **1–3 分钟**（工具最多等 300 秒），调用前先告诉用户「正在生成配图，约需 1–3 分钟」，不要静默干等，也不要反复重试。
+
+**拿到路径后怎么用**（工具只往 `media/` 写文件，不改页面；插进页面由你用 `ppt_edit` 做，记得带 `baseRevision`）：
+
+- 普通配图：`ppt_edit` 加 `elementType: "image"`、`position`/`bounds`、`src: "media/xxx.png"`。
+- 轮盘扇段：照 [radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md) 的 image 元素 + `cropPath` 配方，把 `src` 换成返回的 `path`。
+- 中心 hub：`fill: { type: "image", src: "media/xxx.png" }`。
+
+**降级读法**：返回 `provider: "iconify"` 说明拿到的是**图标 SVG，不是生成图**（`warnings` 里会写明「已降级为图标」）——只能当小图标/占位，别当照片或插画塞进大版面，也不要用位图 `src` 的用法硬引用。
+
+**失败与回执**：返回 `needConfig` 时，把 `missing[]` 里的 `reason` 与 `fix` 原样告诉用户（例如没装豆包 CLI 的安装命令、缺 key 的注册地址），等用户说要不要配置；返回 `manual` 说明所有渠道都不可用，转告用户手动放图到 `media/`。回执必须写明**用了哪个渠道、存到哪个 `media/` 路径、文件多大/多大尺寸**；有降级（Iconify）或 `warnings`（商汤限时免费提示、豆包慢等）要明说，不要假装是生成图。

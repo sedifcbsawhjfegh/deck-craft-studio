@@ -4,7 +4,7 @@ DeckCraft Studio（精演工坊）是基于 **dsh-ppt-maker 2.1.0** 修改的独
 
 ## 使用方式
 
-在 DSH 中安装本目录后，新开会话说“用 DeckCraft 做一份演示”，或显式调用 `deck-craft-studio` 技能。技能成功加载后，19 个工具才会进入工具表：12 个继承的 `ppt_*` + 3 个轮盘配方（`ppt_wheel_recipe`、`ppt_compass_wheel_recipe`、`ppt_arc_window_recipe`）+ 4 个只读审计/规划（`deck_motion_audit`、`deck_storyboard`、`deck_font_contract`、`deck_visual_balance`）。
+在 DSH 中安装本目录后，新开会话说“用 DeckCraft 做一份演示”，或显式调用 `deck-craft-studio` 技能。技能成功加载后，20 个工具才会进入工具表：12 个继承的 `ppt_*` + 3 个轮盘配方（`ppt_wheel_recipe`、`ppt_compass_wheel_recipe`、`ppt_arc_window_recipe`）+ 4 个只读审计/规划（`deck_motion_audit`、`deck_storyboard`、`deck_font_contract`、`deck_visual_balance`）+ 配图工具 `deck_image_generate`。
 
 ## 核心能力
 

@@ -242,13 +242,14 @@ afterEach(async () => {
 })
 
 describe('宿主注册契约（严格桩，照抄 dsh-tools register/createSuccessResult）', () => {
-  it('19 个工具全部满足 output { schema, render } 契约，一个都不许静默丢失', () => {
+  it('20 个工具全部满足 output { schema, render } 契约，一个都不许静默丢失', () => {
     const { ctx, fire } = strictCtx(cwd)
     apply(ctx)
     reveal(fire)
     // 关键判据：工具数量与名称集合必须同时匹配，缺一个即失败。
     expect([...defs.keys()].sort()).toEqual([
       'deck_font_contract',
+      'deck_image_generate',
       'deck_motion_audit',
       'deck_storyboard',
       'deck_visual_balance',
@@ -268,7 +269,7 @@ describe('宿主注册契约（严格桩，照抄 dsh-tools register/createSucce
       'ppt_undo',
       'ppt_wheel_recipe'
     ])
-    expect(registered).toHaveLength(19)
+    expect(registered).toHaveLength(20)
   })
 
   it('output.schema 必须落在宿主支持的子集内；parameters 只要求 lossless JSON', () => {

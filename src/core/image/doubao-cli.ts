@@ -1,0 +1,204 @@
+/**
+ * 渠道一（优先）：豆包 CLI —— 免费、无需 API Key，需要本机装有 `doubao` CLI 且已用豆包账号登录。
+ *
+ * 实测用法（2026-12-16）：
+ *   doubao auth status                      → 输出含「登录成功」= 已登录
+ *   doubao --service-status / --service-start   → 后台服务未开时先起服务
+ *   doubao -C <dir> -p "<提示词>" --output-format json --permission-mode always_allow
+ * 返回 JSON 的 result.content 是落盘后的绝对路径；耗时约 1–3 分钟（超时放 300s）。
+ *
+ * 注意：npm 包 @bytedance/doubao-cli 的 LICENSE 为「北京春田知韵科技有限公司…All rights reserved」，
+ * 没有再分发授权，所以本插件不内置它，只做探测与引导安装。
+ */
+import { existsSync, mkdirSync, readFileSync, statSync, copyFileSync } from 'node:fs'
+import { delimiter, isAbsolute, join } from 'node:path'
+import { inspectPng } from './png.js'
+import type { CommandRunner, RunResult } from './run.js'
+import { runCommand } from './run.js'
+import type { GeneratedFile, ProviderProbe } from './types.js'
+
+export const DOUBAO_INSTALL_FIX = 'npm install -g @bytedance/doubao-cli --foreground-scripts'
+export const DOUBAO_LOGIN_FIX = '在终端执行 doubao login（用豆包账号扫码/登录）后重试'
+export const DOUBAO_PLATFORM_FIX = '豆包 CLI 仅支持 Windows x64 / macOS Apple Silicon / Linux x64'
+/** 实测一次约 2 分 11 秒。 */
+export const DOUBAO_GENERATE_TIMEOUT_MS = 300_000
+
+/** 豆包 CLI 支持 platform-arch 组合（与 npm 包真二进制下载矩阵一致）。 */
+export function doubaoPlatformSupported(platform: string, arch: string): boolean {
+  return (platform === 'win32' && arch === 'x64') || (platform === 'darwin' && arch === 'arm64') || (platform === 'linux' && arch === 'x64')
+}
+
+/**
+ * 把 doubao 命令解析成具体 argv（照抄 doubao-cli.js 的逻辑，不 import 该包）。
+ * Windows 优先走 `node <APPDATA>\npm\node_modules\@bytedance\doubao-cli\scripts\run.cjs`。
+ */
+export function resolveDoubaoCommand(env: NodeJS.ProcessEnv = process.env, platform: string = process.platform, exists: (p: string) => boolean = existsSync): string[] {
+  if (platform === 'win32') {
+    const runCjs = join(env.APPDATA || '', 'npm', 'node_modules', '@bytedance', 'doubao-cli', 'scripts', 'run.cjs')
+    if (exists(runCjs)) return [process.execPath, runCjs]
+    for (const dir of (env.PATH || env.Path || '').split(delimiter)) {
+      if (!dir) continue
+      const candidate = join(dir, 'node_modules', '@bytedance', 'doubao-cli', 'scripts', 'run.cjs')
+      if (exists(candidate)) return [process.execPath, candidate]
+    }
+  }
+  return ['doubao']
+}
+
+function combined(result: RunResult): string {
+  return `${result.stdout}\n${result.stderr}`.trim()
+}
+
+/**
+ * 探测豆包 CLI：平台 → 是否安装 → 是否登录 → 后台服务（没开则尝试拉起）。
+ * @param run 注入的子进程执行器（测试用假 runner）
+ */
+export async function probeDoubaoCli(opts: { run?: CommandRunner; env?: NodeJS.ProcessEnv; platform?: string; arch?: string } = {}): Promise<ProviderProbe> {
+  const { run = runCommand, env = process.env, platform = process.platform, arch = process.arch } = opts
+  if (!doubaoPlatformSupported(platform, arch)) {
+    return { provider: 'doubao-cli', ready: false, reason: `平台不支持（${platform}-${arch}）`, fix: DOUBAO_PLATFORM_FIX }
+  }
+  const prefix = resolveDoubaoCommand(env, platform)
+  const auth = await run([...prefix, 'auth', 'status'], { timeoutMs: 20_000 })
+  if (auth.error && !auth.code && /ENOENT|not found|ENOENT/i.test(auth.error)) {
+    return { provider: 'doubao-cli', ready: false, reason: 'CLI 未安装', fix: DOUBAO_INSTALL_FIX }
+  }
+  const authText = combined(auth)
+  if (!authText.includes('登录成功')) {
+    if (auth.ok || /登录成功|登录|login/i.test(authText)) {
+      return { provider: 'doubao-cli', ready: false, reason: 'CLI 未登录', fix: DOUBAO_LOGIN_FIX }
+    }
+    return { provider: 'doubao-cli', ready: false, reason: 'CLI 不可用（auth status 失败）', fix: `先确认已安装并登录：${DOUBAO_INSTALL_FIX}；${DOUBAO_LOGIN_FIX}` }
+  }
+  // 已登录：确认后台服务；没开则拉起（失败不判死，生成失败时会给出真实原因）
+  const status = await run([...prefix, '--service-status'], { timeoutMs: 20_000 })
+  if (!combined(status).includes('已开启')) {
+    await run([...prefix, '--service-start'], { timeoutMs: 60_000 })
+  }
+  return { provider: 'doubao-cli', ready: true }
+}
+
+/** 提示词模板：必须写明绝对保存路径（CLI 内部用 Bash 从 CDN 下载到该路径）。 */
+export function buildDoubaoPrompt(prompt: string, absoluteSavePath: string, size?: string): string {
+  const sizeHint = size ? `，画面尺寸 ${size}` : ''
+  return `请生成一张图片：${prompt}${sizeHint}。把生成的图片保存到 ${absoluteSavePath}（PNG 格式）。完成后只回复文件路径。`
+}
+
+/** 解析 `--output-format json` 的输出：抽出 result.content 文本与 is_error。 */
+export function parseDoubaoOutput(stdout: string): { ok: boolean; content: string; message?: string } {
+  const text = stdout.trim()
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    const start = text.indexOf('{')
+    const end = text.lastIndexOf('}')
+    if (start < 0 || end <= start) return { ok: false, content: '', message: '豆包 CLI 输出不是 JSON' }
+    try {
+      parsed = JSON.parse(text.slice(start, end + 1))
+    } catch {
+      return { ok: false, content: '', message: '豆包 CLI 输出不是 JSON' }
+    }
+  }
+  const obj = (parsed ?? {}) as Record<string, unknown>
+  const result = obj.result as Record<string, unknown> | undefined
+  const content = typeof result?.content === 'string' ? result.content : typeof obj.content === 'string' ? obj.content : ''
+  if (obj.is_error === true || obj.subtype === 'error') {
+    return { ok: false, content, message: content || String(obj.subtype ?? '豆包 CLI 报告失败') }
+  }
+  return { ok: true, content }
+}
+
+/** 从文本里提取绝对路径（优先 Windows 盘符路径，其次 POSIX 路径）。 */
+export function extractAbsolutePath(text: string): string | null {
+  const win = /[A-Za-z]:\\[^\r\n"'<>|*?]+?\.(?:png|jpg|jpeg|webp)/i.exec(text)
+  if (win) return win[0].trim()
+  const posix = /\/(?:[^\s"'<>|*?]+\/)*[^\s"'<>|*?]+\.(?:png|jpg|jpeg|webp)/i.exec(text)
+  if (posix) return posix[0].trim()
+  return null
+}
+
+export interface DoubaoGenerateOptions {
+  prompt: string
+  /** 工程绝对路径。 */
+  projectDir: string
+  /** media/ 下的文件名。 */
+  saveAs: string
+  size?: string
+  run?: CommandRunner
+  env?: NodeJS.ProcessEnv
+  platform?: string
+  timeoutMs?: number
+}
+
+/** 调豆包 CLI 生成一张图并校验落盘，返回 GeneratedFile；失败抛 Error（由编排层包装）。 */
+export async function generateWithDoubao(opts: DoubaoGenerateOptions): Promise<GeneratedFile> {
+  const { prompt, projectDir, saveAs, size, env = process.env, platform = process.platform, timeoutMs = DOUBAO_GENERATE_TIMEOUT_MS } = opts
+  const run = opts.run ?? runCommand
+  const mediaDir = join(projectDir, 'media')
+  mkdirSync(mediaDir, { recursive: true })
+  const expectPath = join(mediaDir, saveAs)
+  const argv = [
+    ...resolveDoubaoCommand(env, platform),
+    '-C',
+    projectDir,
+    '-p',
+    buildDoubaoPrompt(prompt, expectPath, size),
+    '--output-format',
+    'json',
+    '--permission-mode',
+    'always_allow'
+  ]
+  const result = await run(argv, { timeoutMs, cwd: projectDir })
+  if (result.error && /timeout/i.test(result.error)) {
+    throw new Error(`豆包 CLI 超时（${Math.round(timeoutMs / 1000)} 秒未完成）；生图通常需 1–3 分钟，可重试或改用其他渠道`)
+  }
+  if (!result.ok) {
+    const tail = combined(result).slice(-300)
+    throw new Error(`豆包 CLI 执行失败（退出码 ${String(result.code ?? result.error ?? '?')}）：${tail || '无输出'}`)
+  }
+  const parsed = parseDoubaoOutput(result.stdout)
+  if (!parsed.ok) throw new Error(`豆包 CLI 返回失败：${parsed.message ?? '未知原因'}`)
+
+  // 落盘位置：先看约定路径；CLI 存到了别处就取 result.content 里的绝对路径并挪回约定路径。
+  let finalPath: string | null = null
+  if (existsSync(expectPath)) finalPath = expectPath
+  else {
+    const reported = extractAbsolutePath(parsed.content)
+    if (reported && isAbsolute(reported) && existsSync(reported)) {
+      copyFileSync(reported, expectPath)
+      finalPath = expectPath
+    }
+  }
+  if (finalPath === null) {
+    throw new Error(`豆包 CLI 报告完成，但图片没有落到 ${expectPath}（result.content：${parsed.content.slice(0, 200)}）`)
+  }
+  const bytes = statSync(finalPath).size
+  if (bytes <= 0) throw new Error('豆包 CLI 产出的文件为空（0 字节）')
+  const data = readFileSync(finalPath)
+  const info = inspectPng(data)
+  if (info === null) {
+    // 非 PNG：不删用户/CLI 产物，但明确拒绝当配图交付
+    throw new Error(`豆包 CLI 产出的文件不是合法 PNG（${bytes} 字节）；已保留在 ${saveAs}，建议重试或换渠道`)
+  }
+  return {
+    provider: 'doubao-cli',
+    path: `media/${saveAs}`,
+    absolutePath: finalPath,
+    bytes,
+    width: info.width,
+    height: info.height,
+    warnings: []
+  }
+}
+
+/** 测试用：生成一个最小合法 PNG 头（33 字节，IHDR 带指定宽高），避免测试依赖真实生图。 */
+export function minimalPng(width = 1, height = 1): Buffer {
+  const buf = Buffer.alloc(33)
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0)
+  buf.writeUInt32BE(13, 8)
+  buf.write('IHDR', 12, 'ascii')
+  buf.writeUInt32BE(width, 16)
+  buf.writeUInt32BE(height, 20)
+  return buf
+}

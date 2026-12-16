@@ -6,7 +6,7 @@
 
 ## Related projects
 
-- **[deck-craft](https://github.com/sedifcbsawhjfegh/deck-craft)** (the DeckCraft skill): the same design methodology in skill form, without an engine — skill entry, font-contract and continuity references, PowerPoint motion-check and playback-export scripts. This plugin (DeckCraft Studio) is its engineered form: the same methodology built into a standalone plugin with its own PPTD engine, 19 tools and the right-sidebar workbench. The two repositories install independently and do not depend on each other: use the skill for methodology and reusable prompts, use this plugin for the full create → edit → check → export pipeline.
+- **[deck-craft](https://github.com/sedifcbsawhjfegh/deck-craft)** (the DeckCraft skill): the same design methodology in skill form, without an engine — skill entry, font-contract and continuity references, PowerPoint motion-check and playback-export scripts. This plugin (DeckCraft Studio) is its engineered form: the same methodology built into a standalone plugin with its own PPTD engine, 20 tools and the right-sidebar workbench. The two repositories install independently and do not depend on each other: use the skill for methodology and reusable prompts, use this plugin for the full create → edit → check → export pipeline.
 - **[dsh-ppt-maker](https://github.com/OMSociety/dsh-ppt-maker)** (upstream): this repository is forked from 2.1.0 at commit `d2472187919bb3e3e51410cd9f6456be6390b5e6` and evolves independently; runtime does not depend on the upstream plugin.
 
 ## Workbench preview
@@ -19,13 +19,15 @@ The right-sidebar workbench edits the same PPTD project the agent works on: page
 
 ## Self-contained engine
 
-The package owns its PPTD store, `@office-kit/pptx` engine, fifteen `ppt_*` tools plus four `deck_*` tools, final-render preview, rule-based QA, font embedding, PPTX/PDF export and right-sidebar workbench. It does not import or require the installed `dsh-ppt-maker` plugin at runtime.
+The package owns its PPTD store, `@office-kit/pptx` engine, fifteen `ppt_*` tools plus four read-only `deck_*` tools and `deck_image_generate`, final-render preview, rule-based QA, font embedding, PPTX/PDF export and right-sidebar workbench. It does not import or require the installed `dsh-ppt-maker` plugin at runtime.
 
 DeckCraft adds purpose-driven Chinese/Latin font contracts, anti-template layout rules, Morph continuity discipline, three-stage acceptance (static / OOXML / actual playback), and a real `deck_motion_audit` tool.
 
-## Nineteen tools
+## Twenty tools
 
-The inherited `ppt_*` tools cover project creation, themes, atomic edits, undo/redo, SVG sources, rendering, QA, export, reverse import, surgical patch and opening the workbench. DeckCraft adds three wheel recipes (`ppt_wheel_recipe`, `ppt_arc_window_recipe`, `ppt_compass_wheel_recipe`) and four read-only `deck_*` tools (`deck_motion_audit`, `deck_font_contract`, `deck_visual_balance`, `deck_storyboard`), for nineteen in total.
+The inherited `ppt_*` tools cover project creation, themes, atomic edits, undo/redo, SVG sources, rendering, QA, export, reverse import, surgical patch and opening the workbench. DeckCraft adds three wheel recipes (`ppt_wheel_recipe`, `ppt_arc_window_recipe`, `ppt_compass_wheel_recipe`), four read-only `deck_*` tools (`deck_motion_audit`, `deck_font_contract`, `deck_visual_balance`, `deck_storyboard`) and the image tool `deck_image_generate`, for twenty in total.
+
+**`deck_image_generate`** produces or fetches illustrations for a PPTD project and saves them under `<project>/media/`, returning a path you can reference from `ppt_edit`. Auto mode tries, in order: the local Doubao CLI (free, needs a logged-in Doubao account), SiliconFlow's free `Kwai-Kolors/Kolors` model (API key), SenseTime `sensenova-u1.5-lite` (API key; free public-beta quota), then falls back to Iconify (free, no key — SVG icons only, not generated art). Passing `configure: { provider, apiKey }` writes the local config at `$DSH_HOME/deck-craft-studio/config.json` without generating. If every channel fails it returns a structured error plus manual instructions — it never throws at the model.
 
 `deck_motion_audit` is the read-only continuity audit:
 

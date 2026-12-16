@@ -4,7 +4,7 @@
  *
  * 常驻成本只有技能目录里的一行 name+description；当模型调 `skill` 工具
  * invoke 了 "deck-craft-studio"（工具结果 isError===false），才把 15 个 ppt_* 工具
- * 与四个 deck_* 只读工具（共 19 个）经 ctx.tools.register 注册进场——此后新组装的轮次/会话
+ * 与四个 deck_* 只读工具加配图工具 deck_image_generate（共 20 个）经 ctx.tools.register 注册进场——此后新组装的轮次/会话
  * 的工具表即包含它们。
  *
  * 三个进场通道（任一命中即展开，幂等）：
