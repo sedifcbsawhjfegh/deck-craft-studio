@@ -73,6 +73,7 @@ export function renderImageResult(_args: unknown, result: never): unknown {
     if (r.action === 'setup') {
       const lines = [String(r.message ?? '')]
       if (Array.isArray(r.steps)) lines.push(...renderSteps(r.steps as SetupStep[]))
+      if (Array.isArray(r.warnings) && r.warnings.length > 0) lines.push(`提示：\n${(r.warnings as string[]).map((w) => `- ${w}`).join('\n')}`)
       return [{ type: 'text', text: lines.filter(Boolean).join('\n') }]
     }
     if (r.action === 'run') {
@@ -85,8 +86,9 @@ export function renderImageResult(_args: unknown, result: never): unknown {
         lines.push('确认后由模型以同一 operation + confirm:true 再调用；登录步骤始终由你本人完成。')
       } else if (r.executed === true) {
         lines.push(`${String(r.title ?? '')} 已执行${r.ok === true ? '并重新探测为就绪' : '，但重新探测仍未就绪'}。`)
-        const probe = r.probe as { code?: string; reason?: string } | undefined
+        const probe = r.probe as { code?: string; reason?: string; warnings?: string[] } | undefined
         if (probe) lines.push(`当前状态：${probe.code ?? '?'}${probe.reason ? `（${probe.reason}）` : ''}`)
+        if (probe && Array.isArray(probe.warnings) && probe.warnings.length > 0) lines.push(`提示：\n${probe.warnings.map((w) => `- ${w}`).join('\n')}`)
         if (typeof r.outputTail === 'string' && r.outputTail !== '') lines.push(`输出摘要：${r.outputTail}`)
       }
       return [{ type: 'text', text: lines.join('\n') }]

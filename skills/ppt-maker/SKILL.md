@@ -329,6 +329,7 @@ otes` 字段，同样按需添加。
 4. 登录步骤必须交还用户本人：在终端执行 `doubao login` 并完成扫码/账号登录，工具不代跑交互式登录、不接触凭据；等用户回来说完成后，再 `action: "doctor"` 复查。
 5. 硅基流动/商汤：用户把 API Key 交给当前会话后，调 `deck_image_generate { dir, configure: { provider: "siliconflow" | "sensenova", apiKey: "<key>" } }`。写入前做格式校验，原子保存；硅基流动会按官方只读接口验证并返回 `saved/verified/formatOnly/verificationStatus`，商汤若没有可核对接口会明确 `verified: false, formatOnly: true`，都不能伪称已验证。**不要在回复里复述完整 key**。
 6. configure 后再调一次 `action: "doctor"` 确认状态，然后才开始生图。
+7. 若 doctor/setup/生图返回带豆包 CLI 版本 warning（例如低于 2.0.0、高于已实测 2.38.4 或版本读取失败），必须原样转告用户“仍会尝试使用”，不能自行当成不可用或阻断；只有实际探测/生图报错时才给升级命令。
 
 **拿到路径后怎么用**（工具只往 `media/` 写文件，不改页面；插进页面由你用 `ppt_edit` 做，记得带 `baseRevision`）：
 

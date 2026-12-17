@@ -6,6 +6,7 @@
  * 明确返回 verified:false、formatOnly:true，不伪称 key 有效。
  */
 import { maskKey, redactSensitive, validateApiKey, writeProviderKey, type ImageConfig, type KeyedProvider } from './config.js'
+import { errorClassOf, writeImageDebugLog } from './debug-log.js'
 import { defaultProbeCache } from './probe-cache.js'
 import type { FetchLike } from './types.js'
 
@@ -35,6 +36,29 @@ function isTimeout(err: unknown): boolean {
 }
 
 export async function verifyProviderKey(
+  provider: KeyedProvider,
+  apiKey: string,
+  opts: { fetch?: FetchLike; timeoutMs?: number; env?: NodeJS.ProcessEnv } = {}
+): Promise<KeyVerification> {
+  const startedAt = Date.now()
+  const env = opts.env ?? process.env
+  try {
+    const result = await verifyProviderKeyInner(provider, apiKey, opts)
+    writeImageDebugLog(
+      { stage: 'key.verify', provider, ok: result.verified || result.formatOnly, status: result.status, durationMs: Date.now() - startedAt },
+      env
+    )
+    return result
+  } catch (err) {
+    writeImageDebugLog(
+      { stage: 'key.verify', provider, ok: false, status: 'exception', errorClass: errorClassOf(err), durationMs: Date.now() - startedAt },
+      env
+    )
+    throw err
+  }
+}
+
+async function verifyProviderKeyInner(
   provider: KeyedProvider,
   apiKey: string,
   opts: { fetch?: FetchLike; timeoutMs?: number } = {}
@@ -94,11 +118,24 @@ export async function configureProvider(
   apiKey: string,
   opts: { env?: NodeJS.ProcessEnv; fetch?: FetchLike; timeoutMs?: number } = {}
 ): Promise<ConfigureProviderResult> {
-  const checked = validateApiKey(provider, apiKey)
-  if (!checked.valid || !checked.value) throw new Error(checked.reason ?? 'API Key 格式不正确')
-  const value = checked.value
-  const config = writeProviderKey(provider, value, opts.env)
-  defaultProbeCache.clear(`key:${provider}:`)
-  const verification = await verifyProviderKey(provider, value, { fetch: opts.fetch, timeoutMs: opts.timeoutMs })
-  return { ...verification, provider, keyMasked: maskKey(value), config }
+  const startedAt = Date.now()
+  try {
+    const checked = validateApiKey(provider, apiKey)
+    if (!checked.valid || !checked.value) throw new Error(checked.reason ?? 'API Key 格式不正确')
+    const value = checked.value
+    const config = writeProviderKey(provider, value, opts.env)
+    defaultProbeCache.clear(`key:${provider}:`)
+    const verification = await verifyProviderKey(provider, value, { fetch: opts.fetch, timeoutMs: opts.timeoutMs, env: opts.env })
+    writeImageDebugLog(
+      { stage: 'configure', provider, ok: true, status: verification.status, durationMs: Date.now() - startedAt },
+      opts.env ?? process.env
+    )
+    return { ...verification, provider, keyMasked: maskKey(value), config }
+  } catch (err) {
+    writeImageDebugLog(
+      { stage: 'configure', provider, ok: false, status: 'exception', errorClass: errorClassOf(err), durationMs: Date.now() - startedAt },
+      opts.env ?? process.env
+    )
+    throw err
+  }
 }

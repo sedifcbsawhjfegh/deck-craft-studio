@@ -15,6 +15,7 @@ export interface SetupReport {
   recommendedProvider: SetupProvider | null
   message: string
   steps: SetupStep[]
+  warnings?: string[]
   doctor: DoctorReport
 }
 
@@ -36,6 +37,8 @@ export function isSetupProvider(value: unknown): value is SetupProvider {
 export async function runSetup(projectDir: string, opts: DoctorDeps & { provider?: unknown } = {}): Promise<SetupReport> {
   const doctor = await runDoctor(projectDir, opts)
   const requested = isSetupProvider(opts.provider) ? opts.provider : null
+  const warningsFor = (provider: SetupProvider | null): string[] =>
+    provider === 'doubao-cli' ? doctor.probes['doubao-cli']?.warnings ?? [] : []
 
   if (requested !== null) {
     const check = doctor.checks.find((c) => c.id === requested)
@@ -47,6 +50,7 @@ export async function runSetup(projectDir: string, opts: DoctorDeps & { provider
         recommendedProvider: requested,
         message: '按以下步骤配置豆包 CLI；带确认标记的动作需你明确同意后才由 AI 执行，登录必须你本人完成。',
         steps: dedupeSteps(check?.steps ?? []),
+        warnings: warningsFor('doubao-cli'),
         doctor
       }
     }
@@ -68,6 +72,7 @@ export async function runSetup(projectDir: string, opts: DoctorDeps & { provider
       recommendedProvider: requested,
       message: `已可生图：${doctor.probes[requested]?.ready ? requested : '当前渠道'} 已就绪，无需重复配置。`,
       steps: [],
+      warnings: warningsFor(requested),
       doctor
     }
   }
@@ -84,6 +89,7 @@ export async function runSetup(projectDir: string, opts: DoctorDeps & { provider
         ? `${ready} API Key 已配置但尚未验证；可尝试生图，若鉴权失败请重新 configure 或 doctor，无需重复配置步骤。`
         : `已可生图：默认优先使用 ${ready}，无需配置；若想改用其他渠道可指定 provider 参数。`,
       steps: [],
+      warnings: warningsFor(ready),
       doctor
     }
   }
@@ -104,6 +110,7 @@ export async function runSetup(projectDir: string, opts: DoctorDeps & { provider
         ? '当前没有就绪的 AI 生图渠道（auto 会先用本地纹理底图）。推荐优先配置豆包 CLI：完成下列最小步骤即可；登录需你本人操作，带确认标记的动作需你同意后才执行。'
         : '当前平台不支持豆包 CLI，且没有就绪的 AI 生图渠道（auto 会先用本地纹理底图）。推荐配置硅基流动 API Key。',
     steps: dedupeSteps(check?.steps ?? []),
+    warnings: warningsFor(pick),
     doctor
   }
 }

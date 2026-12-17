@@ -26,6 +26,68 @@ export const DOUBAO_SERVICE_FIX = '豆包已登录但后台服务未开启；经
 export const DOUBAO_PLATFORM_FIX = '豆包 CLI 仅支持 Windows x64 / macOS Apple Silicon / Linux x64'
 /** 实测一次约 2 分 11 秒。 */
 export const DOUBAO_GENERATE_TIMEOUT_MS = 300_000
+export const DOUBAO_UPDATE_FIX = 'npm install -g @bytedance/doubao-cli --foreground-scripts'
+
+/** 已知兼容范围：2.x，实测最高版本 2.38.4。范围外只给 warning，不直接判死。 */
+export const DOUBAO_KNOWN_MIN_VERSION = '2.0.0'
+export const DOUBAO_KNOWN_MAX_VERSION = '2.38.4'
+
+export type DoubaoVersionStatus = 'verified' | 'newer_untested' | 'older_untested' | 'unknown'
+
+export interface DoubaoVersionAssessment {
+  status: DoubaoVersionStatus
+  warning: string | null
+}
+
+function parseSemver(value: string): [number, number, number] | null {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:[-+][\w.-]+)?$/.exec(value.trim())
+  if (!m) return null
+  return [Number(m[1]), Number(m[2]), Number(m[3])]
+}
+
+function compareSemver(a: [number, number, number], b: [number, number, number]): number {
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1
+  }
+  return 0
+}
+
+/**
+ * 判断豆包 CLI 版本是否在已知兼容范围内。
+ * - 2.0.0–2.38.4：verified，无提示；
+ * - 高于 2.38.4（含 3.x）或低于 2.0.0：给 warning，仍允许尝试；
+ * - 读不到或解析不了版本：unknown，同样只给 warning，不阻断探测。
+ */
+export function assessDoubaoVersion(version: string | null | undefined): DoubaoVersionAssessment {
+  if (typeof version !== 'string' || version.trim() === '') {
+    return {
+      status: 'unknown',
+      warning: `无法读取豆包 CLI 版本；仍会尝试使用，若探测或生图异常，请运行 ${DOUBAO_UPDATE_FIX} 更新后重试`
+    }
+  }
+  const parsed = parseSemver(version)
+  if (parsed === null) {
+    return {
+      status: 'unknown',
+      warning: `无法解析豆包 CLI 版本（${version}）；仍会尝试使用，若探测或生图异常，请运行 ${DOUBAO_UPDATE_FIX} 更新后重试`
+    }
+  }
+  const min = parseSemver(DOUBAO_KNOWN_MIN_VERSION)!
+  const max = parseSemver(DOUBAO_KNOWN_MAX_VERSION)!
+  if (compareSemver(parsed, min) < 0) {
+    return {
+      status: 'older_untested',
+      warning: `豆包 CLI 版本 ${version} 低于已知兼容范围（${DOUBAO_KNOWN_MIN_VERSION}–${DOUBAO_KNOWN_MAX_VERSION}）；仍会尝试使用，若探测或生图异常，请运行 ${DOUBAO_UPDATE_FIX} 更新`
+    }
+  }
+  if (compareSemver(parsed, max) > 0) {
+    return {
+      status: 'newer_untested',
+      warning: `豆包 CLI 版本 ${version} 高于已实测版本 ${DOUBAO_KNOWN_MAX_VERSION}，行为兼容性未验证；仍会尝试使用，若异常请核对 CLI 更新说明或回退到已验证版本`
+    }
+  }
+  return { status: 'verified', warning: null }
+}
 
 /** 豆包 CLI 支持 platform-arch 组合（与 npm 包真二进制下载矩阵一致）。 */
 export function doubaoPlatformSupported(platform: string, arch: string): boolean {
@@ -58,6 +120,8 @@ export interface DoubaoProbeDetails {
   commandPrefix: string[]
   installed: boolean | null
   version: string | null
+  versionStatus: DoubaoVersionStatus | null
+  versionWarning: string | null
   loggedIn: boolean | null
   serviceOn: boolean | null
 }
@@ -78,6 +142,8 @@ export async function probeDoubaoCliDetailed(opts: { run?: CommandRunner; env?: 
     commandPrefix: prefix,
     installed: null,
     version: null,
+    versionStatus: null,
+    versionWarning: null,
     loggedIn: null,
     serviceOn: null
   }
@@ -97,11 +163,15 @@ export async function probeDoubaoCliDetailed(opts: { run?: CommandRunner; env?: 
     const m = /\d+\.\d+\.\d+(?:[-+][\w.-]+)?/.exec(verText)
     if (m) details.version = m[0]
   }
+  const assessment = assessDoubaoVersion(details.version)
+  details.versionStatus = assessment.status
+  details.versionWarning = assessment.warning
+  const versionWarnings = assessment.warning ? [assessment.warning] : []
   const authText = combined(auth)
   if (!authText.includes('登录成功')) {
     if (/未登录|请.*登录|登录.*(过期|失效)|login/i.test(authText)) {
       details.loggedIn = false
-      return { probe: { provider: 'doubao-cli', ready: false, code: 'not_logged_in', reason: 'CLI 未登录或登录已失效', fix: DOUBAO_LOGIN_FIX }, details }
+      return { probe: { provider: 'doubao-cli', ready: false, code: 'not_logged_in', reason: 'CLI 未登录或登录已失效', fix: DOUBAO_LOGIN_FIX, warnings: versionWarnings }, details }
     }
     return {
       probe: {
@@ -109,7 +179,8 @@ export async function probeDoubaoCliDetailed(opts: { run?: CommandRunner; env?: 
         ready: false,
         code: 'unavailable',
         reason: 'CLI 不可用（auth status 失败）',
-        fix: `先确认已安装并登录：${DOUBAO_INSTALL_FIX}；${DOUBAO_LOGIN_FIX}`
+        fix: `先确认已安装并登录：${DOUBAO_INSTALL_FIX}；${DOUBAO_LOGIN_FIX}`,
+        warnings: versionWarnings
       },
       details
     }
@@ -119,10 +190,10 @@ export async function probeDoubaoCliDetailed(opts: { run?: CommandRunner; env?: 
   const status = await run([...prefix, '--service-status'], { timeoutMs: 20_000 })
   if (!combined(status).includes('已开启')) {
     details.serviceOn = false
-    return { probe: { provider: 'doubao-cli', ready: false, code: 'service_stopped', reason: 'CLI 已登录，但后台服务未开启', fix: DOUBAO_SERVICE_FIX }, details }
+    return { probe: { provider: 'doubao-cli', ready: false, code: 'service_stopped', reason: 'CLI 已登录，但后台服务未开启', fix: DOUBAO_SERVICE_FIX, warnings: versionWarnings }, details }
   }
   details.serviceOn = true
-  return { probe: { provider: 'doubao-cli', ready: true, code: 'ready' }, details }
+  return { probe: { provider: 'doubao-cli', ready: true, code: 'ready', warnings: versionWarnings }, details }
 }
 
 /** 兼容入口：只返回就绪探测结果。 */

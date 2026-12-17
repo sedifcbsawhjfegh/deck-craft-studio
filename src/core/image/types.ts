@@ -84,6 +84,8 @@ export interface ProviderProbe {
   fix?: string
   /** 机器可读分步流程。 */
   steps?: SetupStep[]
+  /** 非阻断提示（例：豆包 CLI 版本高于已验证范围）；就绪时也应原样展示。 */
+  warnings?: string[]
 }
 
 /** 一次成功落盘的产物。 */

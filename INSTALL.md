@@ -45,6 +45,8 @@ npm run build
 
 1. 重开 DSH 页面（Client bundle 在页面加载时读取）。
 2. 新会话确认技能目录有 **deck-craft-studio**；调用一次技能后应有 20 个工具：15 个 `ppt_*` + `deck_motion_audit` + `deck_storyboard` + `deck_font_contract` + `deck_visual_balance` + `deck_image_generate`。配图不需要预先配置：没有 AI 渠道时会用离线本地纹理；要配置豆包 CLI 或 API Key，可让 AI 先调 `deck_image_generate` 的 `action: "doctor"` / `"setup"`，安装或启动服务会在你确认后才执行，`doubao login` 由你本人完成。
+   - 配置文件为 `$DSH_HOME/deck-craft-studio/config.json`，带 `schemaVersion: 1`；旧版无该字段的配置可直接读取并自动补齐默认值，无需手改。
+   - 遇到配图异常时，可临时设置环境变量 `DECK_CRAFT_IMAGE_DEBUG=1` 后重开会话再调用；诊断日志追加到 `$DSH_HOME/deck-craft-studio/image-debug.log`，只记录阶段、耗时、状态码/错误类型和平台，不记录完整 API Key、带签名 URL 或完整提示词。排查完取消该变量即可停止写入。
 3. 右侧栏出现 **DeckCraft 工作台**。
 4. 运行独立实测：
 

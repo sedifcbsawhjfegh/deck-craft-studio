@@ -10,6 +10,7 @@
 import { existsSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { redactSensitive } from './config.js'
+import { errorClassOf, writeImageDebugLog } from './debug-log.js'
 import { probeDoubaoCliDetailed, resolveDoubaoCommand, type DoubaoProbeDetails } from './doubao-cli.js'
 import { defaultProbeCache, type ProbeCache } from './probe-cache.js'
 import { runCommand, type CommandRunner } from './run.js'
@@ -167,8 +168,12 @@ export async function runSetupOperation(
     return { ...base, ok: true, needsConfirmation: true, detail: `${spec.detail} 尚未执行：需要用户明确确认后传 confirm:true。` }
   }
 
+  const startedAt = Date.now()
   const built = buildArgv(operation, { env, platform, exists })
-  if (built.error) return { ...base, error: built.error }
+  if (built.error) {
+    writeImageDebugLog({ stage: 'run', operation, ok: false, code: built.error.code, durationMs: Date.now() - startedAt }, env)
+    return { ...base, error: built.error }
+  }
 
   const timedOutDefault = operation === 'install_doubao_cli' ? 180_000 : 30_000
   const result = await run(built.argv, { timeoutMs: opts.timeoutMs ?? timedOutDefault, cwd: opts.cwd })
@@ -210,5 +215,16 @@ export async function runSetupOperation(
       message: `${why}${result.error && !timedOut ? `：${redactSensitive(result.error, [])}` : ''}`
     }
   }
+  writeImageDebugLog(
+    {
+      stage: 'run',
+      operation,
+      ok,
+      status: out.error?.code ?? (ok ? 'ok' : 'failed'),
+      errorClass: result.error ? errorClassOf(result.error) : undefined,
+      durationMs: Date.now() - startedAt
+    },
+    env
+  )
   return out
 }

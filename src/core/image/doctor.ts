@@ -6,6 +6,7 @@ import { accessSync, constants, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { configFile, KEYED_PROVIDERS, loadImageConfig, maskKey, validateApiKey, type ImageConfig, type KeyedProvider } from './config.js'
+import { writeImageDebugLog } from './debug-log.js'
 import { parseTextureSize } from './local-texture.js'
 import { defaultProbeCache, type ProbeCache } from './probe-cache.js'
 import { cachedDoubaoProbe, cachedIconifyProbe, cachedKeyVerification } from './probe-service.js'
@@ -71,6 +72,7 @@ function canWritePath(target: string, isDir: boolean): { ok: boolean; detail: st
 }
 
 export async function runDoctor(projectDir: string, deps: DoctorDeps = {}): Promise<DoctorReport> {
+  const startedAt = Date.now()
   const env = deps.env ?? process.env
   const platform = deps.platform ?? process.platform
   const arch = deps.arch ?? process.arch
@@ -135,7 +137,7 @@ export async function runDoctor(projectDir: string, deps: DoctorDeps = {}): Prom
       id: 'doubao-cli',
       ok: doubaoProbe.ready,
       status: doubaoProbe.code ?? (doubaoProbe.ready ? 'ready' : 'unavailable'),
-      detail: `${parts.join('，')}${doubaoProbe.reason ? `；${doubaoProbe.reason}` : ''}`,
+      detail: `${parts.join('，')}${doubaoProbe.reason ? `；${doubaoProbe.reason}` : ''}${d.versionWarning ? `；版本提示：${d.versionWarning}` : ''}`,
       steps: doubaoProbe.ready ? [] : stepsForDoubao(doubaoProbe.code)
     })
   } catch (err) {
@@ -193,7 +195,7 @@ export async function runDoctor(projectDir: string, deps: DoctorDeps = {}): Prom
       })
       continue
     }
-    const verification = await cachedKeyVerification(provider, checked.value, { fetch: deps.fetch, timeoutMs: 5000, cache })
+    const verification = await cachedKeyVerification(provider, checked.value, { fetch: deps.fetch, timeoutMs: 5000, cache, env })
     const ok = verification.verified || verification.formatOnly
     const probe: ProviderProbe = ok
       ? { provider, ready: true, code: 'ready' }
@@ -244,6 +246,10 @@ export async function runDoctor(projectDir: string, deps: DoctorDeps = {}): Prom
     recommendedAction = '当前无就绪 AI 渠道，将使用本地纹理底图；可运行 setup 配置硅基流动/商汤 API Key 或豆包 CLI'
   }
 
+  for (const check of checks) {
+    writeImageDebugLog({ stage: 'doctor.check', provider: check.id, ok: check.ok, status: check.status }, env)
+  }
+  writeImageDebugLog({ stage: 'doctor', ok: true, status: defaultProvider, durationMs: Date.now() - startedAt }, env)
   return { ok: true, action: 'doctor', checks, recommendedAction, defaultProvider, probes }
 }
 

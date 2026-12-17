@@ -9,6 +9,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { KEYED_PROVIDERS, loadImageConfig, maskKey, type ImageConfig } from './config.js'
+import { errorClassOf, writeImageDebugLog } from './debug-log.js'
 import { generateWithDoubao } from './doubao-cli.js'
 import { generateWithLocalTexture } from './local-texture.js'
 import { defaultProbeCache, type ProbeCache } from './probe-cache.js'
@@ -233,6 +234,32 @@ function invalidProvider(provider: ImageProvider, probe: ProviderProbe | undefin
  * 生成一张配图。请求参数非法时抛 Error（由工具层转 InvalidArgument）；渠道失败不抛，返回结构化失败。
  */
 export async function generateImage(req: GenerateImageRequest, deps: GenerateDeps = {}): Promise<GenerateImageResult> {
+  const startedAt = Date.now()
+  const env = deps.env ?? process.env
+  try {
+    const result = await generateImageImpl(req, deps)
+    writeImageDebugLog(
+      {
+        stage: 'generate',
+        provider: result.ok ? result.provider : undefined,
+        quality: result.ok ? result.quality : undefined,
+        ok: result.ok,
+        status: result.ok ? 'ok' : result.error.code,
+        durationMs: Date.now() - startedAt
+      },
+      env
+    )
+    return result
+  } catch (err) {
+    writeImageDebugLog(
+      { stage: 'generate', ok: false, status: 'exception', errorClass: errorClassOf(err), durationMs: Date.now() - startedAt },
+      env
+    )
+    throw err
+  }
+}
+
+async function generateImageImpl(req: GenerateImageRequest, deps: GenerateDeps = {}): Promise<GenerateImageResult> {
   const prompt = typeof req.prompt === 'string' ? req.prompt.trim() : ''
   if (prompt === '') throw new Error('prompt 必须是非空字符串')
   const stamp = (deps.now ?? Date.now)()
@@ -279,7 +306,8 @@ export async function generateImage(req: GenerateImageRequest, deps: GenerateDep
     const probe = probes[provider as GenerationProvider]
     if (!probe.ready) return invalidProvider(provider, probe)
     try {
-      return toSuccess(await runProvider(provider, base), [])
+      const providerWarnings = provider === 'doubao-cli' ? probe.warnings ?? [] : []
+      return toSuccess(await runProvider(provider, base), providerWarnings)
     } catch (err) {
       return { ok: false, error: { code: 'ImageGenerationFailed', message: `${provider} 生成失败：${errorMessage(err)}` }, warnings: [] }
     }
@@ -291,10 +319,16 @@ export async function generateImage(req: GenerateImageRequest, deps: GenerateDep
   const probes = await probeGenerationProviders(config, deps)
   const ready = AUTO_ORDER.filter((provider): provider is GenerationProvider => provider !== 'local-texture' && provider !== 'iconify' && Boolean(probes[provider as GenerationProvider]?.ready))
   for (const provider of ready) {
+    const attemptStarted = Date.now()
     try {
-      return toSuccess(await runProvider(provider, base), warnings)
+      const providerWarnings = provider === 'doubao-cli' ? probes['doubao-cli']?.warnings ?? [] : []
+      return toSuccess(await runProvider(provider, base), [...warnings, ...providerWarnings])
     } catch (err) {
       warnings.push(`${provider} 生成失败：${errorMessage(err)}`)
+      writeImageDebugLog(
+        { stage: 'generate.attempt', provider, ok: false, status: 'failed', errorClass: errorClassOf(err), durationMs: Date.now() - attemptStarted },
+        deps.env ?? process.env
+      )
     }
   }
 

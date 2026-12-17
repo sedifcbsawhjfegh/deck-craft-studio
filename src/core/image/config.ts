@@ -2,9 +2,11 @@
  * 配图生成渠道的全局配置（API Key 等）。
  *
  * 形态：`$DSH_HOME/deck-craft-studio/config.json`（与工作台的 state.json 同级）
- *   { "image": { "provider": "auto",
+ *   { "schemaVersion": 1,
+ *     "image": { "provider": "auto",
  *                "siliconflow": { "apiKey": "sk-..." },
  *                "sensenova":   { "apiKey": "sk-..." } } }
+ * 旧版无 schemaVersion 的配置按版本 0 读取并补齐默认值，下次写入时升级为当前版本。
  *
  * 设计要点（与 plugin/host/state-store.mjs 同一套纪律）：
  *   - 原子写（tmp + rename）：崩溃不会留半截 JSON。
@@ -20,7 +22,12 @@ import path from 'node:path'
 export const KEYED_PROVIDERS = ['siliconflow', 'sensenova'] as const
 export type KeyedProvider = (typeof KEYED_PROVIDERS)[number]
 
+/** 当前配置结构版本；旧版无该字段视为版本 0，读取时自动迁移。 */
+export const IMAGE_CONFIG_SCHEMA_VERSION = 1
+
 export interface ImageConfig {
+  /** 写入时统一为 IMAGE_CONFIG_SCHEMA_VERSION；可选以兼容旧代码构造的配置对象。 */
+  schemaVersion?: number
   image: {
     provider: 'auto' | 'doubao-cli' | KeyedProvider | 'local-texture' | 'iconify'
     siliconflow: { apiKey?: string }
@@ -28,7 +35,13 @@ export interface ImageConfig {
   }
 }
 
-function configDir(env: NodeJS.ProcessEnv): string {
+export interface ImageConfigMigration {
+  config: ImageConfig
+  fromVersion: number
+  migrated: boolean
+}
+
+export function configDir(env: NodeJS.ProcessEnv): string {
   const base = env.DSH_HOME || path.join(homedir(), '.dsh')
   return path.join(base, 'deck-craft-studio')
 }
@@ -38,7 +51,13 @@ export function configFile(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 export function defaultImageConfig(): ImageConfig {
-  return { image: { provider: 'auto', siliconflow: {}, sensenova: {} } }
+  return { schemaVersion: IMAGE_CONFIG_SCHEMA_VERSION, image: { provider: 'auto', siliconflow: {}, sensenova: {} } }
+}
+
+function readRawVersion(raw: unknown): number {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return 0
+  const version = (raw as Record<string, unknown>).schemaVersion
+  return typeof version === 'number' && Number.isInteger(version) && version >= 0 ? version : 0
 }
 
 function normalize(raw: unknown): ImageConfig {
@@ -60,10 +79,22 @@ function normalize(raw: unknown): ImageConfig {
   return cfg
 }
 
+/**
+ * 把任意版本的原始配置迁到当前结构。
+ * - 版本 0（无 schemaVersion）→ 1：保留已知字段，补齐 provider 默认值与缺失的渠道槽位。
+ * - 更高版本或非法版本：只读取当前认识的字段并补默认值，不因版本差异炸工具。
+ * 迁移是纯函数，不写盘；写盘发生在 configure/writeProviderKey。
+ */
+export function migrateImageConfig(raw: unknown): ImageConfigMigration {
+  const fromVersion = readRawVersion(raw)
+  const config = normalize(raw)
+  return { config, fromVersion, migrated: fromVersion !== IMAGE_CONFIG_SCHEMA_VERSION }
+}
+
 /** 读配置；缺文件 / 损坏 / 结构不符一律返回默认配置。 */
 export function loadImageConfig(env: NodeJS.ProcessEnv = process.env): ImageConfig {
   try {
-    return normalize(JSON.parse(readFileSync(configFile(env), 'utf8')))
+    return migrateImageConfig(JSON.parse(readFileSync(configFile(env), 'utf8'))).config
   } catch {
     return defaultImageConfig()
   }
@@ -74,7 +105,16 @@ export function saveImageConfig(config: ImageConfig, env: NodeJS.ProcessEnv = pr
   mkdirSync(configDir(env), { recursive: true })
   const file = configFile(env)
   const tmp = file + '.tmp'
-  writeFileSync(tmp, JSON.stringify(config, null, 2), { encoding: 'utf8', mode: 0o600 })
+  // 统一以当前 schema 写出：即使调用方传入旧结构，也会补齐 schemaVersion 与缺失渠道槽位。
+  const payload: ImageConfig = {
+    schemaVersion: IMAGE_CONFIG_SCHEMA_VERSION,
+    image: {
+      provider: config.image?.provider ?? 'auto',
+      siliconflow: config.image?.siliconflow ?? {},
+      sensenova: config.image?.sensenova ?? {}
+    }
+  }
+  writeFileSync(tmp, JSON.stringify(payload, null, 2), { encoding: 'utf8', mode: 0o600 })
   renameSync(tmp, file)
   if (process.platform !== 'win32') {
     try {

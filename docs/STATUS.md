@@ -1,6 +1,6 @@
 # DeckCraft Studio 实测状态
 
-更新时间：2026-12-16（Asia/Shanghai）
+更新时间：2026-12-17（Asia/Shanghai）
 
 本文件只记**已执行并留有证据**的状态；未验证的项目一律写在「已知限制」里，不当成能力宣传。文中不含开发机绝对路径，工程一律以仓库内相对路径或工程名指代。
 
@@ -39,6 +39,20 @@
 | 单测 | 初版 31 passed；P0 加固后 37 passed | `tests/image-generate.test.ts`：优先级 / 显式不回退 / Iconify 显式降级与许可 / 全失败 / configure 校验与不回显 key / 豆包输出解析 / PNG 校验 / 配置读写 / 提示词模板 / 尺寸规整 / 原子发布与同名保护 |
 | SKILL 配方 | 已写 | `skills/ppt-maker/SKILL.md`「配图生成」章节；frontmatter 工具数 19 → 20 |
 | 已验证 / 未验证 | 机器测全部通过；**真机验收未做** | 真机待办：新会话 invoke 后工具表 20 个；豆包 CLI 实际出一张图落进 `media/` 并 `ppt_edit` 引用可渲染；缺 key 的 `needConfig` 文案可照做；全部渠道不可用时降级符合预期。方案书阶段只实测过豆包 CLI 能出图（2 分 11 秒 1536×1536 PNG）与 Iconify 可达，硅基流动 / 商汤只核对到官方接口格式（无 key 未真调） |
+
+## 配图渠道 P3 稳态运营（2026-12-17）
+
+- **豆包 CLI 版本提示**：已知兼容范围 2.0.0–2.38.4（实测最高 2.38.4）。`probeDoubaoCliDetailed` 记录 `versionStatus`（verified/newer_untested/older_untested/unknown）与 `versionWarning`；范围外或读不到版本仍判 `ready`，warning 同时进入 doctor 详情、setup 的 `warnings` 和实际走豆包的生图结果 `warnings`。不把未知版本直接判死。
+- **opt-in 诊断日志**：新增 `src/core/image/debug-log.ts`，仅当 `DECK_CRAFT_IMAGE_DEBUG=1/true/yes/on` 时写 `$DSH_HOME/deck-craft-studio/image-debug.log`。覆盖 `generate`、`generate.attempt`、`doctor`、`doctor.check`、`configure`、`key.verify`、`run` 阶段，记录平台/架构、渠道/操作、耗时、状态/错误类型；只对显式 `detail` 做统一脱敏并截断 240 字，不传入提示词、请求体、子进程输出或原始 key。关闭时零写入，写日志失败被吞掉不影响主流程。
+- **配置 schemaVersion**：`IMAGE_CONFIG_SCHEMA_VERSION = 1`，`ImageConfig.schemaVersion?` 可选兼容旧构造；`migrateImageConfig` 把无版本旧配置按版本 0 读取并补齐 provider/渠道默认值，`saveImageConfig` 统一写出 `schemaVersion: 1`。未来版本、非法版本按已知字段读取，损坏文件回默认配置，不炸工具。
+- **再评估免费图库**：本轮未新增 Openverse/Wikimedia 或匿名免 key 渠道。真实反馈仍以 AI 渠道（装好豆包 CLI 后可用）和离线纹理为主，无足够证据支持接入不稳定服务；后续若评估须先补齐许可、限额、失败分类与测试。
+- **测试**：`tests/image-p3.test.ts` 8 条；配图四组定向共 70 条通过；全量串行 `npx vitest run --no-file-parallelism` 为 **84 passed / 1 skipped 文件，771 passed / 3 skipped 用例**（退出码 0，无超时）。
+- **真机验证（2026-12-17，隔离 DSH Web + 真实模型）**：
+  - 启动时设 `DECK_CRAFT_IMAGE_DEBUG=1`，环境含本机真实豆包 CLI（2.38.4，已登录、后台服务已开启），配置目录预置一份无 `schemaVersion` 的旧版 config（含测试用 key）。
+  - `doctor` 首次读取旧版配置成功（返回脱敏 `sk-l***`），并识别 doubao-cli 为 `ready`、显示版本 `2.38.4` 且无版本 warning；`setup` 返回“已可生图：默认优先使用 doubao-cli”；随后 `configure` 写入新的测试 key，硅基流动真实请求返回 HTTP 401 并判 `invalid_key`，落盘配置升级为 `"schemaVersion": 1`；再次 `doctor` 显示新 key 脱敏 `sk-p***`。
+  - 指定 `provider: "local-texture"` 生成 `p3-deck/media/p3-tex.png`（32,843 字节），render 首行正确标注“已使用本地纹理底图（非 AI 插画）”。
+  - `image-debug.log` 共 32 行，包含 `doctor`/`doctor.check`/`key.verify`/`configure`/`generate` 阶段；全文件检索确认不含完整测试 key、旧 key、`Bearer sk-`、提示词唯一标记 `P3-DEBUG-SECRET` 或“几何底纹”文本。
+  - 清理说明：临时隔离环境与测试工程在验收后删除。
 
 ## 配图渠道 P1/P2 落地（2026-12-17）
 

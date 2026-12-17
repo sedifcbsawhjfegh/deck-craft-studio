@@ -35,10 +35,10 @@ export function keyCacheKey(provider: KeyedProvider, apiKey: string): string {
 export async function cachedKeyVerification(
   provider: KeyedProvider,
   apiKey: string,
-  opts: { fetch?: FetchLike; timeoutMs?: number; cache?: ProbeCache } = {}
+  opts: { fetch?: FetchLike; timeoutMs?: number; cache?: ProbeCache; env?: NodeJS.ProcessEnv } = {}
 ): Promise<KeyVerification> {
   const cache = opts.cache ?? defaultProbeCache
-  return cache.getOrSet(keyCacheKey(provider, apiKey), () => verifyProviderKey(provider, apiKey, { fetch: opts.fetch, timeoutMs: opts.timeoutMs }))
+  return cache.getOrSet(keyCacheKey(provider, apiKey), () => verifyProviderKey(provider, apiKey, { fetch: opts.fetch, timeoutMs: opts.timeoutMs, env: opts.env }))
 }
 
 export interface IconifyProbeResult {
