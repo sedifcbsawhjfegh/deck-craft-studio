@@ -9,10 +9,15 @@
  */
 import { randomUUID } from 'node:crypto'
 import { KEYED_PROVIDERS, loadImageConfig, maskKey, type ImageConfig } from './config.js'
-import { generateWithDoubao, probeDoubaoCli } from './doubao-cli.js'
+import { generateWithDoubao } from './doubao-cli.js'
+import { generateWithLocalTexture } from './local-texture.js'
+import { defaultProbeCache, type ProbeCache } from './probe-cache.js'
+import { cachedDoubaoProbe } from './probe-service.js'
 import { generateWithIconify, ICONIFY_FAILED_REASON, ICONIFY_FIX } from './iconify.js'
 import { generateWithSensenova, SENSENOVA_FIX } from './sensenova.js'
 import { generateWithSiliconflow, SILICONFLOW_FIX } from './siliconflow.js'
+import { stepsForDoubao, stepsForKeyed, stepsForIconify, missingFromProbe } from './setup.js'
+import type { SetupStep } from './types.js'
 import type { CommandRunner } from './run.js'
 import {
   AUTO_ORDER,
@@ -25,7 +30,8 @@ import {
   type ImageProvider,
   type ImageQuality,
   type MissingProvider,
-  type ProviderProbe
+  type ProviderProbe,
+  type ProviderStatusCode
 } from './types.js'
 
 export const MANUAL_HINT =
@@ -47,6 +53,8 @@ export interface GenerateImageRequest {
   overwrite?: boolean
   /** auto 模式是否允许降级到 Iconify；缺省 false。 */
   allowIconFallback?: boolean
+  /** local-texture 风格（gradient/geometric/grain/ink）；缺省按提示词选择。 */
+  textureStyle?: string
 }
 
 export interface GenerateDeps {
@@ -57,6 +65,7 @@ export interface GenerateDeps {
   run?: CommandRunner
   config?: ImageConfig
   now?: () => number
+  cache?: ProbeCache
 }
 
 export interface NeedConfigPayload {
@@ -108,9 +117,9 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-/** 探测三个生成渠道的就绪状态（不联网的渠道只看配置；豆包 CLI 会跑只读本地命令）。 */
+/** 探测三家 AI 生成渠道的就绪状态（不联网的渠道只看配置；豆包 CLI 走只读探测 + 短缓存）。 */
 export async function probeGenerationProviders(config: ImageConfig, deps: GenerateDeps = {}): Promise<Record<GenerationProvider, ProviderProbe>> {
-  const doubao = await probeDoubaoCli({ run: deps.run, env: deps.env, platform: deps.platform, arch: deps.arch })
+  const doubao = (await cachedDoubaoProbe({ run: deps.run, env: deps.env, platform: deps.platform, arch: deps.arch, cache: deps.cache ?? defaultProbeCache })).probe
   const keyed = (provider: 'siliconflow' | 'sensenova', fix: string): ProviderProbe => {
     const apiKey = config.image[provider]?.apiKey
     return typeof apiKey === 'string' && apiKey.trim() !== ''
@@ -124,12 +133,20 @@ export async function probeGenerationProviders(config: ImageConfig, deps: Genera
   }
 }
 
-/** auto 模式选第一个就绪的生成渠道；都没就绪返回 null。 */
+/** auto 模式选第一个就绪的 AI 生成渠道；都没就绪返回 null。 */
 export function chooseAutoProvider(probes: Record<GenerationProvider, ProviderProbe>): GenerationProvider | null {
   for (const provider of AUTO_ORDER) {
-    if (probes[provider]?.ready) return provider
+    if (provider === 'local-texture' || provider === 'iconify') continue
+    if (probes[provider as GenerationProvider]?.ready) return provider as GenerationProvider
   }
   return null
+}
+
+function stepsForProvider(provider: ImageProvider, code: ProviderStatusCode | undefined): SetupStep[] {
+  if (provider === 'doubao-cli') return stepsForDoubao(code)
+  if (provider === 'siliconflow' || provider === 'sensenova') return stepsForKeyed(provider)
+  if (provider === 'iconify') return stepsForIconify()
+  return []
 }
 
 function missingOf(probes: Partial<Record<ImageProvider, ProviderProbe>>, tried: readonly ImageProvider[]): MissingProvider[] {
@@ -137,7 +154,7 @@ function missingOf(probes: Partial<Record<ImageProvider, ProviderProbe>>, tried:
   for (const provider of tried) {
     const probe = probes[provider]
     if (probe && !probe.ready) {
-      out.push({ provider, code: probe.code, reason: probe.reason ?? '未就绪', fix: probe.fix ?? '' })
+      out.push(missingFromProbe(probe, stepsForProvider(provider, probe.code)))
     }
   }
   return out
@@ -149,12 +166,13 @@ interface RunOptions {
   saveAs: string
   size: string
   overwrite: boolean
+  textureStyle?: string
   config: ImageConfig
   deps: GenerateDeps
 }
 
 async function runProvider(provider: ImageProvider, opts: RunOptions): Promise<GeneratedFile> {
-  const { prompt, projectDir, saveAs, size, overwrite, config, deps } = opts
+  const { prompt, projectDir, saveAs, size, overwrite, textureStyle, config, deps } = opts
   if (provider === 'doubao-cli') {
     const file = await generateWithDoubao({
       prompt,
@@ -175,6 +193,9 @@ async function runProvider(provider: ImageProvider, opts: RunOptions): Promise<G
   if (provider === 'sensenova') {
     const apiKey = config.image.sensenova.apiKey ?? ''
     return generateWithSensenova({ apiKey, prompt, size, projectDir, saveAs, overwrite, fetch: deps.fetch })
+  }
+  if (provider === 'local-texture') {
+    return generateWithLocalTexture({ prompt, projectDir, saveAs, size, overwrite, style: textureStyle })
   }
   return generateWithIconify({ prompt, projectDir, saveAs, overwrite, fetch: deps.fetch })
 }
@@ -201,7 +222,7 @@ function invalidProvider(provider: ImageProvider, probe: ProviderProbe | undefin
     error: { code: 'ProviderNotReady', message: `${provider} 未就绪：${probe?.reason ?? '原因未知'}` },
     needConfig: {
       tried: [provider],
-      missing: [{ provider, code: probe?.code, reason: probe?.reason ?? '未就绪', fix: probe?.fix ?? '' }],
+      missing: [{ provider, code: probe?.code, reason: probe?.reason ?? '未就绪', fix: probe?.fix ?? '', steps: stepsForProvider(provider, probe?.code) }],
       fallback: null
     },
     warnings: []
@@ -232,7 +253,7 @@ export async function generateImage(req: GenerateImageRequest, deps: GenerateDep
   const config = deps.config ?? loadImageConfig(deps.env)
   // 兜底一重：config.image.provider 也可指定默认渠道（缺省 auto）。显式 iconify 属于用户明确选择。
   const effective = providerArg === 'auto' && config.image.provider !== 'auto' ? config.image.provider : providerArg
-  const base: RunOptions = { prompt, projectDir: req.projectDir, saveAs: finalSaveAs, size, overwrite, config, deps }
+  const base: RunOptions = { prompt, projectDir: req.projectDir, saveAs: finalSaveAs, size, overwrite, textureStyle: req.textureStyle, config, deps }
 
   if (effective !== 'auto') {
     const provider = effective as ImageProvider
@@ -247,8 +268,15 @@ export async function generateImage(req: GenerateImageRequest, deps: GenerateDep
         }
       }
     }
+    if (provider === 'local-texture') {
+      try {
+        return toSuccess(await runProvider('local-texture', base), [])
+      } catch (err) {
+        return { ok: false, error: { code: 'ImageGenerationFailed', message: `local-texture 生成失败：${errorMessage(err)}` }, warnings: [] }
+      }
+    }
     const probes = await probeGenerationProviders(config, deps)
-    const probe = probes[provider]
+    const probe = probes[provider as GenerationProvider]
     if (!probe.ready) return invalidProvider(provider, probe)
     try {
       return toSuccess(await runProvider(provider, base), [])
@@ -257,16 +285,24 @@ export async function generateImage(req: GenerateImageRequest, deps: GenerateDep
     }
   }
 
-  // auto：按优先级尝试就绪生成渠道；执行失败顺延。Iconify 必须被显式允许，避免静默降档成图标。
+  // auto：先按优先级尝试就绪的 AI 渠道，执行失败顺延；随后本地纹理兜底；
+  // Iconify 必须被显式允许，避免静默降档成图标。
   const warnings: string[] = []
   const probes = await probeGenerationProviders(config, deps)
-  const ready = AUTO_ORDER.filter((provider) => probes[provider].ready)
+  const ready = AUTO_ORDER.filter((provider): provider is GenerationProvider => provider !== 'local-texture' && provider !== 'iconify' && Boolean(probes[provider as GenerationProvider]?.ready))
   for (const provider of ready) {
     try {
       return toSuccess(await runProvider(provider, base), warnings)
     } catch (err) {
       warnings.push(`${provider} 生成失败：${errorMessage(err)}`)
     }
+  }
+
+  // 本地纹理：离线、确定性、无副作用；仍明确标记 degraded + texture。
+  try {
+    return toSuccess(await runProvider('local-texture', base), warnings)
+  } catch (err) {
+    warnings.push(`local-texture 兜底也失败：${errorMessage(err)}`)
   }
 
   if (allowIconFallback) {
@@ -286,11 +322,11 @@ export async function generateImage(req: GenerateImageRequest, deps: GenerateDep
       message:
         ready.length === 0
           ? allowIconFallback
-            ? '所有生成渠道都未就绪（豆包 CLI / 硅基流动 / 商汤），Iconify 图标兜底也不可用'
-            : '所有生成渠道都未就绪（豆包 CLI / 硅基流动 / 商汤）；未显式允许 Iconify 图标降级'
+            ? '所有生成渠道都未就绪（豆包 CLI / 硅基流动 / 商汤）或失败，本地纹理底图也失败，Iconify 图标兜底也不可用'
+            : '所有生成渠道都未就绪（豆包 CLI / 硅基流动 / 商汤）或失败，本地纹理底图也失败；未显式允许 Iconify 图标降级'
           : allowIconFallback
-            ? '已就绪的生成渠道全部失败，Iconify 图标兜底也不可用'
-            : '已就绪的生成渠道全部失败；未显式允许 Iconify 图标降级'
+            ? '已就绪的生成渠道全部失败，本地纹理底图也失败，Iconify 图标兜底也不可用'
+            : '已就绪的生成渠道全部失败，本地纹理底图也失败；未显式允许 Iconify 图标降级'
     },
     needConfig: { tried, missing: missingOf(probes, tried), fallback },
     manual: MANUAL_HINT,
@@ -307,3 +343,4 @@ export function describeConfig(config: ImageConfig): { provider: string; provide
   }
   return { provider: config.image.provider, providers }
 }
+

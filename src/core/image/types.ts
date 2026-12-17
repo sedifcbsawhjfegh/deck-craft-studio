@@ -2,16 +2,16 @@
  * 配图生成渠道的公共类型。
  */
 
-/** 生成型渠道（真正出图的）。 */
+/** 需要账户/本地 CLI 的 AI 生成渠道。 */
 export type GenerationProvider = 'doubao-cli' | 'siliconflow' | 'sensenova'
-/** 全部渠道（含图标兜底；本地纹理在后续阶段加入）。 */
-export type ImageProvider = GenerationProvider | 'iconify'
+/** 全部渠道：三家 AI + 离线纹理 + 第三方图标。 */
+export type ImageProvider = GenerationProvider | 'local-texture' | 'iconify'
 
 export const GENERATION_PROVIDERS: readonly GenerationProvider[] = ['doubao-cli', 'siliconflow', 'sensenova']
-export const ALL_PROVIDERS: readonly ImageProvider[] = [...GENERATION_PROVIDERS, 'iconify']
+export const ALL_PROVIDERS: readonly ImageProvider[] = [...GENERATION_PROVIDERS, 'local-texture', 'iconify']
 
-/** auto 模式的固定优先级。 */
-export const AUTO_ORDER: readonly GenerationProvider[] = ['doubao-cli', 'siliconflow', 'sensenova']
+/** auto 模式的固定优先级：先争取 AI 插画，最后用本地纹理兜底；Iconify 始终需显式允许。 */
+export const AUTO_ORDER: readonly ImageProvider[] = ['doubao-cli', 'siliconflow', 'sensenova', 'local-texture']
 
 /** 产物的实际内容等级；调用方不能把 icon/texture 当成 AI 生成插画。 */
 export type ImageQuality = 'generated' | 'texture' | 'icon'
@@ -57,6 +57,22 @@ export type ProviderStatusCode =
   | 'missing_key'
   | 'unavailable'
 
+/** run 白名单操作（argv 由代码固定生成）。 */
+export type SetupOperation = 'install_doubao_cli' | 'start_doubao_service' | 'check_doubao_login'
+
+/** 机器可读的配置步骤。 */
+export interface SetupStep {
+  id: string
+  kind: 'auto' | 'manual' | 'open' | 'configure' | 'verify'
+  title: string
+  detail: string
+  operation?: SetupOperation
+  commandPreview?: string
+  url?: string
+  impact?: string
+  requiresConfirmation: boolean
+}
+
 /** 单渠道就绪探测结果。 */
 export interface ProviderProbe {
   provider: ImageProvider
@@ -64,8 +80,10 @@ export interface ProviderProbe {
   code?: ProviderStatusCode
   /** 不就绪时的短原因（例：缺 API Key / CLI 未安装 / CLI 未登录）。 */
   reason?: string
-  /** 不就绪时用户可照做的修复步骤。 */
+  /** 不就绪时用户可照做的修复步骤（一句摘要，兼容旧调用）。 */
   fix?: string
+  /** 机器可读分步流程。 */
+  steps?: SetupStep[]
 }
 
 /** 一次成功落盘的产物。 */
@@ -78,7 +96,7 @@ export interface GeneratedFile {
   width: number | null
   height: number | null
   quality: ImageQuality
-  /** 相对“按提示词生成插画”是否降级；icon 必须为 true。 */
+  /** 相对“按提示词生成插画”是否降级；texture/icon 必须为 true。 */
   degraded: boolean
   license: ImageLicenseInfo
   warnings: string[]
@@ -90,6 +108,8 @@ export interface MissingProvider {
   code?: ProviderStatusCode
   reason: string
   fix: string
+  /** 机器可读步骤；由 setup.ts 按渠道状态统一生成。 */
+  steps: SetupStep[]
 }
 
 export function isImageProvider(value: unknown): value is ImageProvider {

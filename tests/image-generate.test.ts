@@ -16,6 +16,7 @@ import type { CommandRunner } from '../src/core/image/run.js'
 import { normalizeSensenovaSize } from '../src/core/image/sensenova.js'
 import { pickSiliconflowImage } from '../src/core/image/siliconflow.js'
 import type { FetchLike } from '../src/core/image/types.js'
+import { clearAllProbeCache } from '../src/core/image/probe-cache.js'
 
 const PNG = minimalPng(48, 32)
 
@@ -110,6 +111,7 @@ let projectDir: string
 let home: string
 
 beforeEach(() => {
+  clearAllProbeCache()
   work = mkdtempSync(path.join(tmpdir(), 'deck-img-'))
   projectDir = path.join(work, 'deck')
   mkdirSync(projectDir, { recursive: true })
@@ -246,7 +248,7 @@ describe('2. 显式 provider 不回退', () => {
 })
 
 describe('3. Iconify 不静默进入 auto；显式允许时带许可与降级标记', () => {
-  it('auto：无 key、豆包未安装时默认返回 AllProvidersFailed，不偷偷降级成图标', async () => {
+  it('auto：无 key、豆包未安装时默认降级到 local-texture，不偷偷降级成图标', async () => {
     const { fetch, calls } = fakeFetch({
       iconifySearch: () => new Response(JSON.stringify({ icons: ['mdi:compass'] }), { status: 200 })
     })
@@ -254,20 +256,21 @@ describe('3. Iconify 不静默进入 auto；显式允许时带许可与降级标
       { projectDir, prompt: 'a compass for navigation', saveAs: 'compass.png' },
       { config: configWith(), fetch, run: notInstalled, platform: 'win32', arch: 'x64' }
     )
-    expect(result.ok).toBe(false)
-    if (result.ok) return
-    expect(result.error.code).toBe('AllProvidersFailed')
-    expect(result.needConfig?.fallback).toBeNull()
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.provider).toBe('local-texture')
+    expect(result.quality).toBe('texture')
+    expect(result.degraded).toBe(true)
     expect(calls.some((c) => c.url.includes('iconify.design'))).toBe(false)
   })
 
-  it('allowIconFallback=true 时才走 iconify，返回 quality/degraded/license 与署名提示', async () => {
+  it('allowIconFallback=true 且纹理不可用（尺寸超限）时才走 iconify，返回 quality/degraded/license 与署名提示', async () => {
     const { fetch } = fakeFetch({
       iconifySearch: () => new Response(JSON.stringify({ icons: ['mdi:compass', 'mdi:compass-outline'] }), { status: 200 }),
       iconifySvg: () => new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0"/></svg>', { status: 200 })
     })
     const result = await generateImage(
-      { projectDir, prompt: 'a compass for navigation', saveAs: 'compass.png', allowIconFallback: true },
+      { projectDir, prompt: 'a compass for navigation', saveAs: 'compass.png', allowIconFallback: true, size: '4096x4096' },
       { config: configWith(), fetch, run: notInstalled, platform: 'win32', arch: 'x64' }
     )
     expect(result.ok).toBe(true)
@@ -321,13 +324,13 @@ describe('4. 允许 Iconify 兜底但图标也失败 → AllProvidersFailed，�
       iconifySvg: () => new Response('nope', { status: 500 })
     })
     const result: GenerateImageResult = await generateImage(
-      { projectDir, prompt: 'anything', saveAs: 'x.png', allowIconFallback: true },
+      { projectDir, prompt: 'anything', saveAs: 'x.png', allowIconFallback: true, size: '4096x4096' },
       { config: configWith(), fetch, run: notInstalled, platform: 'win32', arch: 'x64' }
     )
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.error.code).toBe('AllProvidersFailed')
-    expect(result.needConfig?.tried).toEqual(['doubao-cli', 'siliconflow', 'sensenova'])
+    expect(result.needConfig?.tried).toEqual(['doubao-cli', 'siliconflow', 'sensenova', 'local-texture'])
     expect(result.needConfig?.fallback).toBe('iconify')
     expect(result.needConfig?.missing.map((m) => m.provider)).toEqual(['doubao-cli', 'siliconflow', 'sensenova'])
     expect(result.manual).toContain('media/')

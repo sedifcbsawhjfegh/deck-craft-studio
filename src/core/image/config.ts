@@ -22,7 +22,7 @@ export type KeyedProvider = (typeof KEYED_PROVIDERS)[number]
 
 export interface ImageConfig {
   image: {
-    provider: 'auto' | 'doubao-cli' | KeyedProvider | 'iconify'
+    provider: 'auto' | 'doubao-cli' | KeyedProvider | 'local-texture' | 'iconify'
     siliconflow: { apiKey?: string }
     sensenova: { apiKey?: string }
   }
@@ -47,7 +47,7 @@ function normalize(raw: unknown): ImageConfig {
   if (!image || typeof image !== 'object') return cfg
   const img = image as Record<string, unknown>
   const provider = img.provider
-  if (provider === 'auto' || provider === 'doubao-cli' || provider === 'iconify' || provider === 'siliconflow' || provider === 'sensenova') {
+  if (provider === 'auto' || provider === 'doubao-cli' || provider === 'iconify' || provider === 'siliconflow' || provider === 'sensenova' || provider === 'local-texture') {
     cfg.image.provider = provider
   }
   for (const key of KEYED_PROVIDERS) {

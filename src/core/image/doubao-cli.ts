@@ -53,39 +53,81 @@ function combined(result: RunResult): string {
   return `${result.stdout}\n${result.stderr}`.trim()
 }
 
+export interface DoubaoProbeDetails {
+  platformSupported: boolean
+  commandPrefix: string[]
+  installed: boolean | null
+  version: string | null
+  loggedIn: boolean | null
+  serviceOn: boolean | null
+}
+
+export interface DoubaoDetailedProbe {
+  probe: ProviderProbe
+  details: DoubaoProbeDetails
+}
+
 /**
- * 探测豆包 CLI：平台 → 是否安装 → 是否登录 → 后台服务（没开则尝试拉起）。
- * @param run 注入的子进程执行器（测试用假 runner）
+ * 探测豆包 CLI：平台 → 是否安装 → 版本 → 是否登录 → 后台服务（只读，不启动）。
  */
-export async function probeDoubaoCli(opts: { run?: CommandRunner; env?: NodeJS.ProcessEnv; platform?: string; arch?: string } = {}): Promise<ProviderProbe> {
+export async function probeDoubaoCliDetailed(opts: { run?: CommandRunner; env?: NodeJS.ProcessEnv; platform?: string; arch?: string } = {}): Promise<DoubaoDetailedProbe> {
   const { run = runCommand, env = process.env, platform = process.platform, arch = process.arch } = opts
-  if (!doubaoPlatformSupported(platform, arch)) {
-    return { provider: 'doubao-cli', ready: false, code: 'unsupported_platform', reason: `平台不支持（${platform}-${arch}）`, fix: DOUBAO_PLATFORM_FIX }
-  }
   const prefix = resolveDoubaoCommand(env, platform)
+  const details: DoubaoProbeDetails = {
+    platformSupported: doubaoPlatformSupported(platform, arch),
+    commandPrefix: prefix,
+    installed: null,
+    version: null,
+    loggedIn: null,
+    serviceOn: null
+  }
+  if (!details.platformSupported) {
+    details.installed = false
+    return { probe: { provider: 'doubao-cli', ready: false, code: 'unsupported_platform', reason: `平台不支持（${platform}-${arch}）`, fix: DOUBAO_PLATFORM_FIX }, details }
+  }
   const auth = await run([...prefix, 'auth', 'status'], { timeoutMs: 20_000 })
   if (auth.error && !auth.code && /ENOENT|not found/i.test(auth.error)) {
-    return { provider: 'doubao-cli', ready: false, code: 'not_installed', reason: 'CLI 未安装', fix: DOUBAO_INSTALL_FIX }
+    details.installed = false
+    return { probe: { provider: 'doubao-cli', ready: false, code: 'not_installed', reason: 'CLI 未安装', fix: DOUBAO_INSTALL_FIX }, details }
+  }
+  details.installed = true
+  const ver = await run([...prefix, '--version'], { timeoutMs: 10_000 })
+  const verText = combined(ver)
+  if (ver.ok || verText) {
+    const m = /\d+\.\d+\.\d+(?:[-+][\w.-]+)?/.exec(verText)
+    if (m) details.version = m[0]
   }
   const authText = combined(auth)
   if (!authText.includes('登录成功')) {
     if (/未登录|请.*登录|登录.*(过期|失效)|login/i.test(authText)) {
-      return { provider: 'doubao-cli', ready: false, code: 'not_logged_in', reason: 'CLI 未登录或登录已失效', fix: DOUBAO_LOGIN_FIX }
+      details.loggedIn = false
+      return { probe: { provider: 'doubao-cli', ready: false, code: 'not_logged_in', reason: 'CLI 未登录或登录已失效', fix: DOUBAO_LOGIN_FIX }, details }
     }
     return {
-      provider: 'doubao-cli',
-      ready: false,
-      code: 'unavailable',
-      reason: 'CLI 不可用（auth status 失败）',
-      fix: `先确认已安装并登录：${DOUBAO_INSTALL_FIX}；${DOUBAO_LOGIN_FIX}`
+      probe: {
+        provider: 'doubao-cli',
+        ready: false,
+        code: 'unavailable',
+        reason: 'CLI 不可用（auth status 失败）',
+        fix: `先确认已安装并登录：${DOUBAO_INSTALL_FIX}；${DOUBAO_LOGIN_FIX}`
+      },
+      details
     }
   }
+  details.loggedIn = true
   // 已登录只做服务状态只读探测；不在探测阶段擅自启动后台服务。
   const status = await run([...prefix, '--service-status'], { timeoutMs: 20_000 })
   if (!combined(status).includes('已开启')) {
-    return { provider: 'doubao-cli', ready: false, code: 'service_stopped', reason: 'CLI 已登录，但后台服务未开启', fix: DOUBAO_SERVICE_FIX }
+    details.serviceOn = false
+    return { probe: { provider: 'doubao-cli', ready: false, code: 'service_stopped', reason: 'CLI 已登录，但后台服务未开启', fix: DOUBAO_SERVICE_FIX }, details }
   }
-  return { provider: 'doubao-cli', ready: true, code: 'ready' }
+  details.serviceOn = true
+  return { probe: { provider: 'doubao-cli', ready: true, code: 'ready' }, details }
+}
+
+/** 兼容入口：只返回就绪探测结果。 */
+export async function probeDoubaoCli(opts: { run?: CommandRunner; env?: NodeJS.ProcessEnv; platform?: string; arch?: string } = {}): Promise<ProviderProbe> {
+  return (await probeDoubaoCliDetailed(opts)).probe
 }
 
 /** 提示词模板：必须写明绝对保存路径（CLI 内部用 Bash 从 CDN 下载到该路径）。 */

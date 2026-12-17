@@ -309,17 +309,26 @@ otes` 字段，同样按需添加。
 
 `scripts/` 下的 `pptd_to_pptx.py`、`pptd_to_png.py`、`check_fonts.py` 只用于引擎拒收的破损文件，或工具确实覆盖不了的边角场景。它们对表格、图表、动画只支持一个子集，常规创建、编辑、导出不要走这条路。依赖 `PyYAML`、`Pillow`、`python-pptx`，缺包时先装齐。
 
-## 十、配图生成（deck_image_generate）
+## 十、配图生成与配置向导（deck_image_generate）
 
-**什么时候调**：页面需要配图（轮盘扇段、章节页背景、插图位）而工程 `media/` 里没有合适素材时。不要为了填满版面硬加图；纯文字/图表页不需要配图。调用：`deck_image_generate { dir, prompt, saveAs?, size?, provider?, overwrite?, allowIconFallback? }`。
+**什么时候调**：页面需要配图（轮盘扇段、章节页背景、插图位）而工程 `media/` 里没有合适素材时。不要为了填满版面硬加图；纯文字/图表页不需要配图。调用：`deck_image_generate { dir, prompt, saveAs?, size?, provider?, overwrite?, allowIconFallback?, textureStyle? }`。
 
-**渠道与优先级**：`provider` 缺省 `auto`，按 **豆包 CLI → 硅基流动（`Kwai-Kolors/Kolors`，免费模型）→ 商汤（`sensenova-u1.5-lite`，公测期免费额度）** 探测并尝试；显式指定 `provider` 时不回退。**Iconify 不会在 auto 下静默兜底**：只有用户明确只要图标、显式传 `provider: "iconify"`，或你判断图标占位可接受并传 `allowIconFallback: true` 时才使用。豆包 CLI 免费但要求本机装了 `@bytedance/doubao-cli`、已 `doubao login` 且后台服务开启；工具只做只读探测，不会擅自安装或启动服务。硅基流动与商汤要 API Key，用户把 key 给你后，调一次 `deck_image_generate { dir, configure: { provider: "siliconflow" | "sensenova", apiKey: "<key>" } }` 即写入本机配置（只写配置不生图），**不要在回复里复述完整 key**。
+**渠道与产物等级**：`provider` 缺省 `auto`，顺序为 **豆包 CLI → 硅基流动（`Kwai-Kolors/Kolors`，可用范围以官方页面为准）→ 商汤（`sensenova-u1.5-lite`，政策可能调整）→ local-texture 本地纹理底图**；显式指定 `provider` 时不回退。`local-texture` 是插件离线生成、确定性、无需联网和 Key 的抽象底纹（柔和渐变 / 几何构成 / 纸纹颗粒 / 水墨晕染），只适合背景、轮盘 hub、扇段底纹，**不是 AI 插画**，返回 `quality: "texture"`、`degraded: true`、`license.kind: "plugin-generated"`。工具 render 首行会写“已使用本地纹理底图（非 AI 插画）”，回执必须照实转述，不能包装成 AI 生成成功。**Iconify 不会在 auto 下静默兜底**：只有用户明确只要图标、显式传 `provider: "iconify"`，或你说明后用户接受并传 `allowIconFallback: true` 时才使用；它是需核验许可的第三方图标，不是插画。
 
-**文件安全**：默认不覆盖已有素材；同名时工具自动改成 `name-2.png` 这类新文件名，返回的 `path` 才是实际路径。只有用户明确要求替换时才传 `overwrite: true`。
+**文件安全**：默认不覆盖已有素材；同名时工具自动改成 `name-2.png` 这类新文件名，返回的 `path` 才是实际路径。只有用户明确要求替换时才传 `overwrite: true`。`local-texture` 宽高上限 2048、总像素 ≤ 4,194,304，超限会失败并给出说明。
 
 **怎么写 prompt**：主体 + 风格 + 构图 + 配色，配色与 deck 的设计系统一致；轮盘扇段要写「主体居中、四周留白」，因为它会被 `cropPath` 裁成扇形；要的尺寸用 `size` 传（缺省 `1024x1024`）。Iconify 只认英文关键词，会取 prompt 里的英文词搜索。
 
 **生图慢**：豆包 CLI 一次约 **1–3 分钟**（工具最多等 300 秒），调用前先告诉用户「正在生成配图，约需 1–3 分钟」，不要静默干等，也不要反复重试。
+
+**配置引导固定顺序（不要自己发明流程）**：
+
+1. 先调 `deck_image_generate { dir, action: "doctor" }`：只读体检，不安装、不启动服务、不登录、不生图。展示每项状态与 `recommendedAction`，key 只会有脱敏值。
+2. 需要配置时调 `deck_image_generate { dir, action: "setup" }`：按返回的最小步骤展示，只走推荐的那一个渠道；如用户明确要某家，传 `provider: "doubao-cli" | "siliconflow" | "sensenova"`。用户想自己操作就原样给步骤，不强迫代跑。
+3. 对带 `operation` 且标了“需确认”的步骤，先说明 `commandPreview` 与 `impact`，**得到用户明确同意后**再调 `deck_image_generate { dir, action: "run", operation, confirm: true }`；没有 `confirm: true` 只会返回预览、不会执行。`install_doubao_cli` 与 `start_doubao_service` 必须确认；`check_doubao_login` 只读，通常优先 doctor。用户只要求生图时，不要无缘无故进入全局安装流程。
+4. 登录步骤必须交还用户本人：在终端执行 `doubao login` 并完成扫码/账号登录，工具不代跑交互式登录、不接触凭据；等用户回来说完成后，再 `action: "doctor"` 复查。
+5. 硅基流动/商汤：用户把 API Key 交给当前会话后，调 `deck_image_generate { dir, configure: { provider: "siliconflow" | "sensenova", apiKey: "<key>" } }`。写入前做格式校验，原子保存；硅基流动会按官方只读接口验证并返回 `saved/verified/formatOnly/verificationStatus`，商汤若没有可核对接口会明确 `verified: false, formatOnly: true`，都不能伪称已验证。**不要在回复里复述完整 key**。
+6. configure 后再调一次 `action: "doctor"` 确认状态，然后才开始生图。
 
 **拿到路径后怎么用**（工具只往 `media/` 写文件，不改页面；插进页面由你用 `ppt_edit` 做，记得带 `baseRevision`）：
 
@@ -327,6 +336,6 @@ otes` 字段，同样按需添加。
 - 轮盘扇段：照 [radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md) 的 image 元素 + `cropPath` 配方，把 `src` 换成返回的 `path`。
 - 中心 hub：`fill: { type: "image", src: "media/xxx.png" }`。
 
-**降级、许可与署名**：返回 `quality: "icon"` 或 `degraded: true` 时，必须先告诉用户这是降级素材；Iconify 是**单色 SVG 图标，不是生成插画**，只能当小图标/占位，别当照片或主题插画塞进大版面，也不要用位图 `src` 的用法硬引用。`license.requiresAttribution === true` 时，按返回的 `license.name/spdx/url` 保留作者、版权与许可声明（写入 PPT 备注或合适的来源页）；`license.requiresAttribution === null` 表示许可未确认，要提示用户自行核对，不能声称可自由商用。
+**降级、许可与署名**：返回 `degraded: true` 时，必须先告诉用户实际产物等级：`quality: "texture"` 是本地纹理底图（非 AI 插画），`quality: "icon"` 是单色 SVG 图标；Iconify 只能当小图标/占位，别当照片或主题插画塞进大版面，也不要照搬位图用法。`license.requiresAttribution === true` 时，按 `license.name/spdx/url` 保留作者、版权与许可声明（写入 PPT 备注或合适的来源页）；`license.requiresAttribution === null` 表示许可未确认，要提示用户自行核对，不能声称可自由商用。
 
-**失败与回执**：返回 `needConfig` 时，把 `missing[]` 里的 `reason` 与 `fix` 原样告诉用户（例如没装豆包 CLI 的安装命令、服务未开启、缺 key 的注册地址），等用户明确同意后再代执行有副作用的操作；返回 `manual` 说明所有可用渠道都失败，转告用户手动放图到 `media/`。回执必须写明**实际渠道、实际 `path`、文件大小/尺寸、是否降级和许可要求**；有 `warnings`（商汤限时免费提示、豆包慢、图标降级等）要明说，不要把图标或失败包装成 AI 插画。
+**失败与回执**：返回 `needConfig` 时，把 `missing[]` 的 `reason/fix` 和 `steps[]` 告诉用户（需要代跑的动作先询问确认，登录交还用户）；返回 `manual` 说明全部渠道都失败，转告用户手动放图到 `media/`。回执必须写明**实际渠道、实际 `path`、文件大小/尺寸、是否降级和许可要求**；有 `warnings`（商汤政策、豆包慢、AI 失败顺延、纹理/图标降级等）要明说，不要把纹理、图标或失败包装成 AI 插画。

@@ -24,7 +24,7 @@
 | 改稿 | `ppt_import`、`ppt_patch` |
 | 轮盘配方 | `ppt_wheel_recipe`（章节导航环）、`ppt_compass_wheel_recipe`（章节罗盘 mechanical/compass/dial）、`ppt_arc_window_recipe`（弧形亮窗折射窗） |
 | 只读审计 / 规划 | `deck_motion_audit`（连续性 + motion-design 设计规则）、`deck_storyboard`（分镜阶段建议 elementId 复用/断开/改名）、`deck_font_contract`（字体契约）、`deck_visual_balance`（视觉平衡） |
-| 配图 | `deck_image_generate`（豆包 CLI → 硅基流动 Kolors → 商汤 sensenova-u1.5-lite；Iconify 需显式选择或允许降级；原子落盘、同名保护、许可元数据；只写 media/，不改页面与 revision） |
+| 配图 | `deck_image_generate`（auto：豆包 CLI → 硅基流动 → 商汤 → local-texture 本地纹理；Iconify 需显式选择或允许降级；doctor 只读体检 / setup 步骤 / run 白名单确认动作；原子落盘、同名保护、许可元数据；只写 media/，不改页面与 revision） |
 
 工具名集合与注册数由 `tests/tools-e2e.test.ts`、`tests/host-contract.test.ts`、`tests/host-bundle.test.ts`、`scripts/smoke-isolated.mjs` 硬断言。
 
@@ -39,6 +39,22 @@
 | 单测 | 初版 31 passed；P0 加固后 37 passed | `tests/image-generate.test.ts`：优先级 / 显式不回退 / Iconify 显式降级与许可 / 全失败 / configure 校验与不回显 key / 豆包输出解析 / PNG 校验 / 配置读写 / 提示词模板 / 尺寸规整 / 原子发布与同名保护 |
 | SKILL 配方 | 已写 | `skills/ppt-maker/SKILL.md`「配图生成」章节；frontmatter 工具数 19 → 20 |
 | 已验证 / 未验证 | 机器测全部通过；**真机验收未做** | 真机待办：新会话 invoke 后工具表 20 个；豆包 CLI 实际出一张图落进 `media/` 并 `ppt_edit` 引用可渲染；缺 key 的 `needConfig` 文案可照做；全部渠道不可用时降级符合预期。方案书阶段只实测过豆包 CLI 能出图（2 分 11 秒 1536×1536 PNG）与 Iconify 可达，硅基流动 / 商汤只核对到官方接口格式（无 key 未真调） |
+
+## 配图渠道 P1/P2 落地（2026-12-17）
+
+- **auto 兜底**：`doubao-cli → siliconflow → sensenova → local-texture`。`local-texture` 纯 Node 离线编码 PNG（4 种风格、同输入同字节、单边 ≤2048、总像素 ≤4,194,304），`quality:"texture"`、`degraded:true`、`license.kind:"plugin-generated"`；render 首行固定写“已使用本地纹理底图（非 AI 插画）”。
+- **doctor/setup/run**：`action:"doctor"` 只读体检 8 项且不安装/不启动/不登录/不生图；`action:"setup"` 只推荐一个渠道并输出去重步骤；`action:"run"` 仅允许 `install_doubao_cli`、`start_doubao_service`、`check_doubao_login`，有副作用动作必须 `confirm:true`，argv 固定、登录交还用户。
+- **configure 验证**：硅基流动按官方只读 `GET /v1/models` 验证并区分 401/403/429/5xx/超时/网络错误；商汤暂无可核对只读接口，只做格式校验并明确 `verified:false, formatOnly:true`。验证失败保留配置。
+- **测试**：`tests/image-p1.test.ts` 9 条、`tests/image-p2.test.ts` 16 条；`tests/image-generate.test.ts` 37 条（auto 语义已更新）。真机验证结果见下节。
+
+## 配图渠道 P1/P2 真机验证（2026-12-17）
+
+在隔离的 DSH Web 实例（独立 `DSH_HOME`、去掉豆包 CLI 所在目录的 `PATH`、空 `APPDATA`）中由真实模型经 `ppt-maker` 技能调用工具，结果为：
+
+- **P1 离线兜底**：不指定 provider 调用 `deck_image_generate`，真实走 `local-texture`，落地 `media/wheel-hub.png`（29,334 字节，1024×1024，`geometric`），返回文案明确为“本地纹理底图（非 AI 插画）”；随后 `ppt_wheel_recipe` / `ppt_edit` 引用该图，`ppt_check` 通过（106 条，均为 warning），默认 LibreOffice 渲染出 `page-01.png`，`ppt_export` 导出单页 PPTX 成功。
+- **P2 体检与配置**：`doctor` 正确报告 runtime/filesystem/npm/iconify/local-texture 就绪、豆包 CLI `not_installed`、硅基流动与商汤 `missing_key`，不触发安装或生图；`setup` 推荐豆包并给出 5 步；`run install_doubao_cli` 不带 `confirm` 只返回待确认、不执行；带 `confirm` 后固定 argv 执行并如实报错；`configure` 写硅基假 key 后真实请求返回 HTTP 401 并判 `invalid_key`，商汤返回 `saved:true, verified:false, formatOnly:true`。
+- **真机暴露并修复**：`run` 返回缺 `action:"run"` 导致未确认预览被误渲染成“已生成配图”；商汤 `formatOnly` 场景文案把未验证 key 说成“可直接生图”。两处已修并补测试，配图三文件 62 条单测通过；修复后重启隔离实例再次由真实模型调用 `run install_doubao_cli`（不带 confirm），返回“需要你先确认，尚未执行：全局安装豆包 CLI…”并正确展示命令、影响与耗时，未触发安装。
+- **测试环境限制**：全量串行跑时本机 CPU 持续满载，`check-pack`、`qa-ledger`、`host.test.ts` 的 `open-menu`（均 20s 超时）与 `reverse-corpus` 的 `tpl-badge-red-desens`（120s 超时）超时；这些属于既有重文件在负载下的超时，未观察到与本次改动相关的断言失败。
 
 ## 配图渠道 P0 商用加固（2026-12-17）
 

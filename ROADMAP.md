@@ -47,6 +47,6 @@
 6. 品牌 VI：色板、字体、Logo 安全区与母版约束（用户当前没有这类需求，暂缓）。
 7. CFF/OTF 字体嵌入：**（已完成）** 裸 OTF 与 EOT 直封 CFF 经真机证明均被 PowerPoint 忽略；可行路径是 CFF → TrueType `glyf` → 现有 EOT 链，subset/full 都在真机生效。转换有损、full 体积约 4×，优先 subset；可变 CFF 拒绝。证据在 `skills/ppt-maker/reference/deckcraft/cff-embedding.md`。
 8. `deck_motion_audit` 的放映验收：用 PowerPoint COM 导出 MP4 后抽帧，把「实际运动」补成可重复的证据，而不只证明 OOXML 结构。
-9. 配图与代码绘制组件：**（已启动，方案书 [docs/PLAN-image-generation.md](docs/PLAN-image-generation.md)，2026-12-16 用户授权新增第 20 个工具 `deck_image_generate`）** 解决配图缺失与字体排版生硬。两条设想路线：AI 生成图片（排版好看的配图、甚至直接生成 PPT 组件图）；代码绘制可直接进 PPT 的组件/元素/自绘字体。渠道实测结论（2026-12-16）：豆包 CLI 已跑通（2 分 11 秒，1536×1536）；硅基流动 Kolors 免费模型、商汤 Token Plan（每 5 小时 1500 次）端点可达待核格式；兜底只有 Iconify 可用（免费免 key，SVG）。Pollinations 已改收费且连不上，Openverse / Wikimedia 连不上，AI Horde 匿名排队约 29 分钟不进工具。字体侧调研：Google Fonts 的刘建毛草 / 志莽行书 / 龙藏体为 OFL 可嵌入，但用户反馈「不够好看」，暂缓。
+9. 配图与代码绘制组件：**（已启动，方案书 [docs/PLAN-image-generation.md](docs/PLAN-image-generation.md)，2026-12-16 用户授权新增第 20 个工具 `deck_image_generate`）** 解决配图缺失与字体排版生硬。两条设想路线：AI 生成图片（排版好看的配图、甚至直接生成 PPT 组件图）；代码绘制可直接进 PPT 的组件/元素/自绘字体。渠道实测结论（2026-12-16）：豆包 CLI 已跑通（2 分 11 秒，1536×1536）；硅基流动 Kolors 免费模型、商汤 Token Plan（每 5 小时 1500 次）端点可达待核格式；兜底只有 Iconify 可用（免费免 key，SVG）。Pollinations 已改收费且连不上，Openverse / Wikimedia 连不上，AI Horde 匿名排队约 29 分钟不进工具。字体侧调研：Google Fonts 的刘建毛草 / 志莽行书 / 龙藏体为 OFL 可嵌入，但用户反馈「不够好看」，暂缓。**2026-12-17 更新**：P0/P1/P2 已落地——auto 兜底改为离线 `local-texture`，新增只读 doctor、最小步骤 setup、白名单确认动作 run，`configure` 后按可用只读接口验证；P3（豆包版本兼容提示、opt-in 诊断日志、配置 schemaVersion、再评估免费图库）未开始。
 
 每个模块必须同时具备：源码、工具 schema、测试、技能文档、真实 PPTX 验证；不接受空 UI 占位。
