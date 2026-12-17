@@ -10,7 +10,7 @@
  * 约束：size 宽高须为 32 的倍数、512–4096、最大比例 3:1；公测期 watermark=false 免费，政策可能调整。
  */
 import { saveMediaFile, shortBody } from './save.js'
-import { redactKey } from './config.js'
+import { redactSensitive } from './config.js'
 import type { FetchLike, GeneratedFile } from './types.js'
 
 export const SENSENOVA_ENDPOINT = 'https://token.sensenova.cn/v1/images/generations'
@@ -54,12 +54,13 @@ export interface SensenovaOptions {
   size: string
   projectDir: string
   saveAs: string
+  overwrite?: boolean
   fetch?: FetchLike
   timeoutMs?: number
 }
 
 export async function generateWithSensenova(opts: SensenovaOptions): Promise<GeneratedFile> {
-  const { apiKey, prompt, size, projectDir, saveAs, timeoutMs = 180_000 } = opts
+  const { apiKey, prompt, size, projectDir, saveAs, overwrite = false, timeoutMs = 180_000 } = opts
   const doFetch = opts.fetch ?? (fetch as unknown as FetchLike)
   const normalizedSize = normalizeSensenovaSize(size) ?? '1024x1024'
   const body = JSON.stringify({
@@ -79,7 +80,7 @@ export async function generateWithSensenova(opts: SensenovaOptions): Promise<Gen
     signal: AbortSignal.timeout(timeoutMs)
   })
   if (!res.ok) {
-    const text = redactKey(await res.text().catch(() => ''), apiKey)
+    const text = redactSensitive(await res.text().catch(() => ''), [apiKey])
     const hint = res.status === 401 || res.status === 403 ? '（API Key 无效或已过期，请重新 configure）' : ''
     throw new Error(`商汤返回 HTTP ${res.status}${hint}：${shortBody(text)}`)
   }
@@ -95,6 +96,6 @@ export async function generateWithSensenova(opts: SensenovaOptions): Promise<Gen
   } else {
     throw new Error('商汤返回里没有图片地址（既无 data[0].url 也无 data[0].b64_json）')
   }
-  const file = saveMediaFile(projectDir, saveAs, bytes, 'sensenova')
+  const file = saveMediaFile(projectDir, saveAs, bytes, 'sensenova', { overwrite })
   return { ...file, warnings: [...file.warnings, SENSENOVA_POLICY_WARNING] }
 }

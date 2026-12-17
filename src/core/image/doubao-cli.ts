@@ -10,15 +10,19 @@
  * 注意：npm 包 @bytedance/doubao-cli 的 LICENSE 为「北京春田知韵科技有限公司…All rights reserved」，
  * 没有再分发授权，所以本插件不内置它，只做探测与引导安装。
  */
-import { existsSync, mkdirSync, readFileSync, statSync, copyFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { delimiter, isAbsolute, join } from 'node:path'
-import { inspectPng } from './png.js'
+import { redactSensitive } from './config.js'
+import { aiGeneratedLicense } from './license.js'
+import { publishImageFile } from './save.js'
 import type { CommandRunner, RunResult } from './run.js'
 import { runCommand } from './run.js'
 import type { GeneratedFile, ProviderProbe } from './types.js'
 
 export const DOUBAO_INSTALL_FIX = 'npm install -g @bytedance/doubao-cli --foreground-scripts'
 export const DOUBAO_LOGIN_FIX = '在终端执行 doubao login（用豆包账号扫码/登录）后重试'
+export const DOUBAO_SERVICE_FIX = '豆包已登录但后台服务未开启；经你确认后可执行 doubao --service-start，或由后续配置向导中的固定动作启动'
 export const DOUBAO_PLATFORM_FIX = '豆包 CLI 仅支持 Windows x64 / macOS Apple Silicon / Linux x64'
 /** 实测一次约 2 分 11 秒。 */
 export const DOUBAO_GENERATE_TIMEOUT_MS = 300_000
@@ -56,26 +60,32 @@ function combined(result: RunResult): string {
 export async function probeDoubaoCli(opts: { run?: CommandRunner; env?: NodeJS.ProcessEnv; platform?: string; arch?: string } = {}): Promise<ProviderProbe> {
   const { run = runCommand, env = process.env, platform = process.platform, arch = process.arch } = opts
   if (!doubaoPlatformSupported(platform, arch)) {
-    return { provider: 'doubao-cli', ready: false, reason: `平台不支持（${platform}-${arch}）`, fix: DOUBAO_PLATFORM_FIX }
+    return { provider: 'doubao-cli', ready: false, code: 'unsupported_platform', reason: `平台不支持（${platform}-${arch}）`, fix: DOUBAO_PLATFORM_FIX }
   }
   const prefix = resolveDoubaoCommand(env, platform)
   const auth = await run([...prefix, 'auth', 'status'], { timeoutMs: 20_000 })
-  if (auth.error && !auth.code && /ENOENT|not found|ENOENT/i.test(auth.error)) {
-    return { provider: 'doubao-cli', ready: false, reason: 'CLI 未安装', fix: DOUBAO_INSTALL_FIX }
+  if (auth.error && !auth.code && /ENOENT|not found/i.test(auth.error)) {
+    return { provider: 'doubao-cli', ready: false, code: 'not_installed', reason: 'CLI 未安装', fix: DOUBAO_INSTALL_FIX }
   }
   const authText = combined(auth)
   if (!authText.includes('登录成功')) {
-    if (auth.ok || /登录成功|登录|login/i.test(authText)) {
-      return { provider: 'doubao-cli', ready: false, reason: 'CLI 未登录', fix: DOUBAO_LOGIN_FIX }
+    if (/未登录|请.*登录|登录.*(过期|失效)|login/i.test(authText)) {
+      return { provider: 'doubao-cli', ready: false, code: 'not_logged_in', reason: 'CLI 未登录或登录已失效', fix: DOUBAO_LOGIN_FIX }
     }
-    return { provider: 'doubao-cli', ready: false, reason: 'CLI 不可用（auth status 失败）', fix: `先确认已安装并登录：${DOUBAO_INSTALL_FIX}；${DOUBAO_LOGIN_FIX}` }
+    return {
+      provider: 'doubao-cli',
+      ready: false,
+      code: 'unavailable',
+      reason: 'CLI 不可用（auth status 失败）',
+      fix: `先确认已安装并登录：${DOUBAO_INSTALL_FIX}；${DOUBAO_LOGIN_FIX}`
+    }
   }
-  // 已登录：确认后台服务；没开则拉起（失败不判死，生成失败时会给出真实原因）
+  // 已登录只做服务状态只读探测；不在探测阶段擅自启动后台服务。
   const status = await run([...prefix, '--service-status'], { timeoutMs: 20_000 })
   if (!combined(status).includes('已开启')) {
-    await run([...prefix, '--service-start'], { timeoutMs: 60_000 })
+    return { provider: 'doubao-cli', ready: false, code: 'service_stopped', reason: 'CLI 已登录，但后台服务未开启', fix: DOUBAO_SERVICE_FIX }
   }
-  return { provider: 'doubao-cli', ready: true }
+  return { provider: 'doubao-cli', ready: true, code: 'ready' }
 }
 
 /** 提示词模板：必须写明绝对保存路径（CLI 内部用 Bash 从 CDN 下载到该路径）。 */
@@ -125,6 +135,7 @@ export interface DoubaoGenerateOptions {
   /** media/ 下的文件名。 */
   saveAs: string
   size?: string
+  overwrite?: boolean
   run?: CommandRunner
   env?: NodeJS.ProcessEnv
   platform?: string
@@ -133,11 +144,13 @@ export interface DoubaoGenerateOptions {
 
 /** 调豆包 CLI 生成一张图并校验落盘，返回 GeneratedFile；失败抛 Error（由编排层包装）。 */
 export async function generateWithDoubao(opts: DoubaoGenerateOptions): Promise<GeneratedFile> {
-  const { prompt, projectDir, saveAs, size, env = process.env, platform = process.platform, timeoutMs = DOUBAO_GENERATE_TIMEOUT_MS } = opts
+  const { prompt, projectDir, saveAs, size, overwrite = false, env = process.env, platform = process.platform, timeoutMs = DOUBAO_GENERATE_TIMEOUT_MS } = opts
   const run = opts.run ?? runCommand
   const mediaDir = join(projectDir, 'media')
   mkdirSync(mediaDir, { recursive: true })
-  const expectPath = join(mediaDir, saveAs)
+  // 先让 CLI 写隐藏临时文件；校验通过后再原子发布为正式素材，避免失败留下同名坏图。
+  const tmpName = `.deck-image-${randomUUID().slice(0, 8)}.png`
+  const expectPath = join(mediaDir, tmpName)
   const argv = [
     ...resolveDoubaoCommand(env, platform),
     '-C',
@@ -151,44 +164,51 @@ export async function generateWithDoubao(opts: DoubaoGenerateOptions): Promise<G
   ]
   const result = await run(argv, { timeoutMs, cwd: projectDir })
   if (result.error && /timeout/i.test(result.error)) {
+    rmSync(expectPath, { force: true })
     throw new Error(`豆包 CLI 超时（${Math.round(timeoutMs / 1000)} 秒未完成）；生图通常需 1–3 分钟，可重试或改用其他渠道`)
   }
   if (!result.ok) {
-    const tail = combined(result).slice(-300)
+    rmSync(expectPath, { force: true })
+    const tail = redactSensitive(combined(result).slice(-300))
     throw new Error(`豆包 CLI 执行失败（退出码 ${String(result.code ?? result.error ?? '?')}）：${tail || '无输出'}`)
   }
   const parsed = parseDoubaoOutput(result.stdout)
-  if (!parsed.ok) throw new Error(`豆包 CLI 返回失败：${parsed.message ?? '未知原因'}`)
+  if (!parsed.ok) {
+    rmSync(expectPath, { force: true })
+    throw new Error(`豆包 CLI 返回失败：${parsed.message ?? '未知原因'}`)
+  }
 
-  // 落盘位置：先看约定路径；CLI 存到了别处就取 result.content 里的绝对路径并挪回约定路径。
-  let finalPath: string | null = null
-  if (existsSync(expectPath)) finalPath = expectPath
+  // 落盘位置：优先约定临时路径；CLI 存到了别处就取 result.content 里的绝对路径读取后发布。
+  let sourcePath: string | null = null
+  if (existsSync(expectPath)) sourcePath = expectPath
   else {
     const reported = extractAbsolutePath(parsed.content)
-    if (reported && isAbsolute(reported) && existsSync(reported)) {
-      copyFileSync(reported, expectPath)
-      finalPath = expectPath
-    }
+    if (reported && isAbsolute(reported) && existsSync(reported)) sourcePath = reported
   }
-  if (finalPath === null) {
-    throw new Error(`豆包 CLI 报告完成，但图片没有落到 ${expectPath}（result.content：${parsed.content.slice(0, 200)}）`)
+  if (sourcePath === null) {
+    rmSync(expectPath, { force: true })
+    throw new Error(`豆包 CLI 报告完成，但图片没有落到约定位置（result.content：${redactSensitive(parsed.content.slice(0, 200))}）`)
   }
-  const bytes = statSync(finalPath).size
-  if (bytes <= 0) throw new Error('豆包 CLI 产出的文件为空（0 字节）')
-  const data = readFileSync(finalPath)
-  const info = inspectPng(data)
-  if (info === null) {
-    // 非 PNG：不删用户/CLI 产物，但明确拒绝当配图交付
-    throw new Error(`豆包 CLI 产出的文件不是合法 PNG（${bytes} 字节）；已保留在 ${saveAs}，建议重试或换渠道`)
-  }
-  return {
-    provider: 'doubao-cli',
-    path: `media/${saveAs}`,
-    absolutePath: finalPath,
-    bytes,
-    width: info.width,
-    height: info.height,
-    warnings: []
+
+  try {
+    const data = readFileSync(sourcePath)
+    const file = publishImageFile({
+      projectDir,
+      saveAs,
+      data: new Uint8Array(data),
+      provider: 'doubao-cli',
+      format: 'raster',
+      overwrite,
+      quality: 'generated',
+      degraded: false,
+      license: aiGeneratedLicense('doubao-cli')
+    })
+    return file
+  } catch (err) {
+    throw new Error(`豆包 CLI 产物校验或发布失败：${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    // 约定临时文件一定清理；CLI 写到用户可见其他路径的外部产物不擅自删除。
+    rmSync(expectPath, { force: true })
   }
 }
 

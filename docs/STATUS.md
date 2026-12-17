@@ -24,7 +24,7 @@
 | 改稿 | `ppt_import`、`ppt_patch` |
 | 轮盘配方 | `ppt_wheel_recipe`（章节导航环）、`ppt_compass_wheel_recipe`（章节罗盘 mechanical/compass/dial）、`ppt_arc_window_recipe`（弧形亮窗折射窗） |
 | 只读审计 / 规划 | `deck_motion_audit`（连续性 + motion-design 设计规则）、`deck_storyboard`（分镜阶段建议 elementId 复用/断开/改名）、`deck_font_contract`（字体契约）、`deck_visual_balance`（视觉平衡） |
-| 配图 | `deck_image_generate`（豆包 CLI → 硅基流动 Kolors → 商汤 sensenova-u1.5-lite → Iconify 图标兜底；只写 media/，不改页面与 revision） |
+| 配图 | `deck_image_generate`（豆包 CLI → 硅基流动 Kolors → 商汤 sensenova-u1.5-lite；Iconify 需显式选择或允许降级；原子落盘、同名保护、许可元数据；只写 media/，不改页面与 revision） |
 
 工具名集合与注册数由 `tests/tools-e2e.test.ts`、`tests/host-contract.test.ts`、`tests/host-bundle.test.ts`、`scripts/smoke-isolated.mjs` 硬断言。
 
@@ -36,9 +36,20 @@
 | 优先级 | 已落地 | `auto`：doubao-cli → siliconflow → sensenova → iconify；第一个就绪即用；执行失败 auto 顺延；显式 provider 不回退；全部失败返回 `AllProvidersFailed` + `manual`，不抛异常 |
 | 接口核对 | 已核对（两处与方案书初稿不同） | 硅基流动官方返回键是 `images[0].url`（不是 OpenAI 的 `data[0].url`，两者库内都兼容）；商汤端点是 `https://token.sensenova.cn/v1/images/generations`（不是 `api.sensenova.cn`），请求体 `size/output_format/response_format/watermark/prompt_extend`，`size` 需 32 的倍数、512–4096、比例 ≤3:1（库内自动规整） |
 | 配置 | 已落地 | `$DSH_HOME/deck-craft-studio/config.json`（与 state.json 同级，原子写、损坏按默认）；`configure: { provider, apiKey }` 只写配置不生图；返回只给前 4 位 + `***`。实现放在 `src/core/image/config.ts`（不是方案书的 `plugin/host/config-store.mjs`：读它的工具随 `lib/index.js` 运行，TS 侧不能静态 import `.mjs`，放 core 才进打包产物） |
-| 单测 | 31 passed | `tests/image-generate.test.ts`：优先级 / 显式不回退 / Iconify 降级 / 全失败 / configure 不回显 key / 豆包输出解析 / PNG 校验 / 配置读写 / 提示词模板 / 尺寸规整 |
+| 单测 | 初版 31 passed；P0 加固后 37 passed | `tests/image-generate.test.ts`：优先级 / 显式不回退 / Iconify 显式降级与许可 / 全失败 / configure 校验与不回显 key / 豆包输出解析 / PNG 校验 / 配置读写 / 提示词模板 / 尺寸规整 / 原子发布与同名保护 |
 | SKILL 配方 | 已写 | `skills/ppt-maker/SKILL.md`「配图生成」章节；frontmatter 工具数 19 → 20 |
 | 已验证 / 未验证 | 机器测全部通过；**真机验收未做** | 真机待办：新会话 invoke 后工具表 20 个；豆包 CLI 实际出一张图落进 `media/` 并 `ppt_edit` 引用可渲染；缺 key 的 `needConfig` 文案可照做；全部渠道不可用时降级符合预期。方案书阶段只实测过豆包 CLI 能出图（2 分 11 秒 1536×1536 PNG）与 Iconify 可达，硅基流动 / 商汤只核对到官方接口格式（无 key 未真调） |
+
+## 配图渠道 P0 商用加固（2026-12-17）
+
+依据 `docs/PLAN-image-onboarding.md` 第一期，只扩展第 20 个工具，不新增工具：
+
+- **降级语义变更**：auto 链改为 `doubao-cli → siliconflow → sensenova`，不再默认退 Iconify；只有显式 `provider: "iconify"` 或 `allowIconFallback: true` 才获取图标。成功产物新增 `quality`（`generated` / `icon`，`texture` 留给 P1）、`degraded`、`license`。
+- **许可**：Iconify 下载前读取 `/collections?prefix=` 的作者与许可证（实测 `mdi` 为 Apache-2.0）；许可无法确认时 fail-closed，不保存 SVG。AI 渠道返回服务条款提示，不虚构 SPDX。
+- **文件安全**：图片先写同目录临时文件、校验格式后 rename；默认不覆盖已有素材，冲突自动分配 `-2/-3` 文件名，`overwrite: true` 才替换；默认文件名加入随机段。
+- **豆包探测无副作用**：`probeDoubaoCli()` 不再自动执行 `--service-start`；未安装、未登录、服务未开启、平台不支持分别返回稳定 code 与修复文案。
+- **配置安全**：configure 前校验 key 最小格式与 `Bearer` 误粘贴；配置文件非 Windows 尝试 0600；错误输出统一脱敏已知 key、Bearer、token/signature 等参数。
+- **测试**：`tests/image-generate.test.ts` 扩到 37 条，覆盖新降级语义、许可未知、同名保护、原子发布、非法内容清理、key 校验与“不自动启动服务”。定向注册面、typecheck、build、check:mounts、check:pack（252 文件）与 smoke（20 工具、真实 PPTX/PDF）通过；全量串行首轮 736 passed / 2 个重文件 120s/60s 超时 / 3 skipped，单独重跑 `reverse-corpus` + `tools-e2e` 共 28 条全部通过，等价 738 passed / 3 skipped。
 
 ## 0.3.0 新增能力（分镜 / 媒体 / CFF 嵌入）
 

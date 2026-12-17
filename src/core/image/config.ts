@@ -12,7 +12,7 @@
  *   - 不写进 state.json：state.json 按会话存意图，配置是全局的，生命周期不同。
  *   - apiKey 明文落本地文件；工具返回、日志、错误信息里一律不回显完整 key（只给前 4 位 + ***）。
  */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 
@@ -69,13 +69,34 @@ export function loadImageConfig(env: NodeJS.ProcessEnv = process.env): ImageConf
   }
 }
 
-/** 原子落盘；失败抛给调用方。 */
+/** 原子落盘；失败抛给调用方。非 Windows 尽量把仅当前用户读写权限落到文件上。 */
 export function saveImageConfig(config: ImageConfig, env: NodeJS.ProcessEnv = process.env): void {
   mkdirSync(configDir(env), { recursive: true })
   const file = configFile(env)
   const tmp = file + '.tmp'
-  writeFileSync(tmp, JSON.stringify(config, null, 2), 'utf8')
+  writeFileSync(tmp, JSON.stringify(config, null, 2), { encoding: 'utf8', mode: 0o600 })
   renameSync(tmp, file)
+  if (process.platform !== 'win32') {
+    try {
+      chmodSync(file, 0o600)
+    } catch {
+      /* 某些文件系统不支持 POSIX 权限位；文件仍在用户目录内。 */
+    }
+  }
+}
+
+/** key 的最小格式校验。不臆造各平台固定长度，只拒绝空白、控制字符和明显粘贴污染。 */
+export function validateApiKey(provider: KeyedProvider, apiKey: unknown): { valid: boolean; reason?: string; value?: string } {
+  if (typeof apiKey !== 'string') return { valid: false, reason: `${provider} 的 apiKey 必须是字符串` }
+  const value = apiKey.trim()
+  if (value === '') return { valid: false, reason: `${provider} 的 apiKey 不能为空` }
+  if (value.length < 8) return { valid: false, reason: `${provider} 的 apiKey 长度过短，请确认完整复制` }
+  if (/\s/.test(value)) return { valid: false, reason: `${provider} 的 apiKey 不能包含空格或换行` }
+  if (/[\u0000-\u001f\u007f]/.test(value)) return { valid: false, reason: `${provider} 的 apiKey 包含不可见控制字符` }
+  if (/^(bearer|authorization)[:\s]/i.test(value)) {
+    return { valid: false, reason: 'apiKey 只填 key 本身，不要带 Bearer 或 Authorization 前缀' }
+  }
+  return { valid: true, value }
 }
 
 /**
@@ -83,8 +104,10 @@ export function saveImageConfig(config: ImageConfig, env: NodeJS.ProcessEnv = pr
  * 其他字段保持盘上原值。
  */
 export function writeProviderKey(provider: KeyedProvider, apiKey: string, env: NodeJS.ProcessEnv = process.env): ImageConfig {
+  const checked = validateApiKey(provider, apiKey)
+  if (!checked.valid || !checked.value) throw new Error(checked.reason ?? 'API Key 格式不正确')
   const config = loadImageConfig(env)
-  config.image[provider] = { apiKey: apiKey.trim() }
+  config.image[provider] = { apiKey: checked.value }
   saveImageConfig(config, env)
   return config
 }
@@ -106,4 +129,19 @@ export function maskKey(apiKey: string | undefined | null): string | null {
 export function redactKey(text: string, apiKey: string | undefined | null): string {
   if (typeof apiKey !== 'string' || apiKey.trim() === '') return text
   return text.split(apiKey.trim()).join(maskKey(apiKey) ?? '***')
+}
+
+/**
+ * 通用敏感信息脱敏：已知 key、Bearer 头，以及 URL/表单中的 token/signature 等参数。
+ * 用于子进程输出、HTTP 错误体和未来的诊断日志。
+ */
+export function redactSensitive(text: string, knownKeys: Array<string | undefined | null> = []): string {
+  if (typeof text !== 'string' || text === '') return text
+  let out = text
+  for (const key of knownKeys) out = redactKey(out, key)
+  out = out
+    .replace(/(authorization\s*[:=]\s*bearer\s+)[^\s"'，,;)]+/gi, '$1***')
+    .replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password|signature|sig)\s*[=:]\s*)[^\s&"'，,;)]+/gi, '$1***')
+    .replace(/([?&](?:api_key|access_token|token|signature|sig|key)=)[^&\s"']+/gi, '$1***')
+  return out
 }

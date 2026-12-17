@@ -2,15 +2,16 @@
  * deck_image_generate 的纯逻辑单测（不打真实网络、不起真实进程）。
  * 覆盖方案书 B.7 的 9 条：优先级 / 显式不回退 / Iconify 降级 / 全失败 / configure / 豆包解析 / PNG 校验 / 配置读写 / 提示词模板。
  */
-import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
+import { mkdtempSync, existsSync, readFileSync, writeFileSync, rmSync, mkdirSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { configFile, defaultImageConfig, loadImageConfig, maskKey, writeProviderKey, type ImageConfig } from '../src/core/image/config.js'
-import { buildDoubaoPrompt, extractAbsolutePath, minimalPng, parseDoubaoOutput } from '../src/core/image/doubao-cli.js'
+import { configFile, defaultImageConfig, loadImageConfig, maskKey, validateApiKey, writeProviderKey, type ImageConfig } from '../src/core/image/config.js'
+import { buildDoubaoPrompt, extractAbsolutePath, minimalPng, parseDoubaoOutput, probeDoubaoCli } from '../src/core/image/doubao-cli.js'
 import { describeConfig, generateImage, normalizeSaveAs, normalizeSize, type GenerateDeps, type GenerateImageResult } from '../src/core/image/generate.js'
 import { extractIconKeywords, iconQueries, svgFileName } from '../src/core/image/iconify.js'
 import { inspectPng } from '../src/core/image/png.js'
+import { publishImageFile } from '../src/core/image/save.js'
 import type { CommandRunner } from '../src/core/image/run.js'
 import { normalizeSensenovaSize } from '../src/core/image/sensenova.js'
 import { pickSiliconflowImage } from '../src/core/image/siliconflow.js'
@@ -58,6 +59,7 @@ function fakeFetch(routes: {
   sensenova?: () => Response
   imageDownload?: () => Response
   iconifySearch?: () => Response
+  iconifyCollection?: () => Response
   iconifySvg?: () => Response
 }): { fetch: FetchLike; calls: FetchCall[] } {
   const calls: FetchCall[] = []
@@ -71,6 +73,22 @@ function fakeFetch(routes: {
     }
     if (url.startsWith('https://api.iconify.design/search')) {
       return (routes.iconifySearch ?? (() => new Response(JSON.stringify({ icons: [] }), { status: 200 })))()
+    }
+    if (url.startsWith('https://api.iconify.design/collections')) {
+      return (
+        routes.iconifyCollection ??
+        (() =>
+          new Response(
+            JSON.stringify({
+              mdi: {
+                name: 'Material Design Icons',
+                author: { name: 'Pictogrammers' },
+                license: { title: 'Apache 2.0', spdx: 'Apache-2.0', url: 'https://example.test/license' }
+              }
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } }
+          ))
+      )()
     }
     if (url.startsWith('https://api.iconify.design/')) {
       return (routes.iconifySvg ?? (() => new Response('<svg xmlns="http://www.w3.org/2000/svg"></svg>', { status: 200 })))()
@@ -227,25 +245,43 @@ describe('2. 显式 provider 不回退', () => {
   })
 })
 
-describe('3. 全部生成渠道不就绪 → 退 Iconify 并带降级说明', () => {
-  it('auto：无 key、豆包未安装、iconify 可用 → ok:true provider=iconify，存 .svg', async () => {
+describe('3. Iconify 不静默进入 auto；显式允许时带许可与降级标记', () => {
+  it('auto：无 key、豆包未安装时默认返回 AllProvidersFailed，不偷偷降级成图标', async () => {
+    const { fetch, calls } = fakeFetch({
+      iconifySearch: () => new Response(JSON.stringify({ icons: ['mdi:compass'] }), { status: 200 })
+    })
+    const result = await generateImage(
+      { projectDir, prompt: 'a compass for navigation', saveAs: 'compass.png' },
+      { config: configWith(), fetch, run: notInstalled, platform: 'win32', arch: 'x64' }
+    )
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.code).toBe('AllProvidersFailed')
+    expect(result.needConfig?.fallback).toBeNull()
+    expect(calls.some((c) => c.url.includes('iconify.design'))).toBe(false)
+  })
+
+  it('allowIconFallback=true 时才走 iconify，返回 quality/degraded/license 与署名提示', async () => {
     const { fetch } = fakeFetch({
       iconifySearch: () => new Response(JSON.stringify({ icons: ['mdi:compass', 'mdi:compass-outline'] }), { status: 200 }),
       iconifySvg: () => new Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0"/></svg>', { status: 200 })
     })
     const result = await generateImage(
-      { projectDir, prompt: 'a compass for navigation', saveAs: 'compass.png' },
+      { projectDir, prompt: 'a compass for navigation', saveAs: 'compass.png', allowIconFallback: true },
       { config: configWith(), fetch, run: notInstalled, platform: 'win32', arch: 'x64' }
     )
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.provider).toBe('iconify')
     expect(result.path).toBe('media/compass.svg')
+    expect(result.quality).toBe('icon')
+    expect(result.degraded).toBe(true)
+    expect(result.license).toMatchObject({ kind: 'third-party-icon', spdx: 'Apache-2.0', requiresAttribution: true })
     expect(result.warnings.some((w) => w.includes('已降级为图标'))).toBe(true)
     expect(existsSync(path.join(projectDir, 'media', 'compass.svg'))).toBe(true)
   })
 
-  it('英文关键词为空时用宽泛词 shape 再试', async () => {
+  it('显式 provider=iconify 时即使没有英文关键词也可搜索宽泛词', async () => {
     const queries: string[] = []
     const { fetch } = fakeFetch({
       iconifySearch: () => {
@@ -254,22 +290,38 @@ describe('3. 全部生成渠道不就绪 → 退 Iconify 并带降级说明', ()
       }
     })
     const result = await generateImage(
-      { projectDir, prompt: '水墨轮盘', saveAs: 'zh.png' },
+      { projectDir, prompt: '水墨轮盘', saveAs: 'zh.png', provider: 'iconify' },
       { config: configWith(), fetch, run: notInstalled, platform: 'win32', arch: 'x64' }
     )
     expect(result.ok).toBe(true)
     expect(queries.length).toBe(1)
   })
+
+  it('图标集许可无法确认时 fail-closed，不保存 SVG', async () => {
+    const { fetch } = fakeFetch({
+      iconifySearch: () => new Response(JSON.stringify({ icons: ['unknown:compass'] }), { status: 200 }),
+      iconifyCollection: () => new Response(JSON.stringify({}), { status: 200 }),
+      iconifySvg: () => new Response('<svg xmlns="http://www.w3.org/2000/svg"></svg>', { status: 200 })
+    })
+    const result = await generateImage(
+      { projectDir, prompt: 'compass', saveAs: 'unknown.png', provider: 'iconify' },
+      { config: configWith(), fetch, run: notInstalled, platform: 'win32', arch: 'x64' }
+    )
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error.message).toContain('许可证无法确认')
+    expect(existsSync(path.join(projectDir, 'media'))).toBe(false)
+  })
 })
 
-describe('4. Iconify 也失败 → AllProvidersFailed，不抛异常', () => {
+describe('4. 允许 Iconify 兜底但图标也失败 → AllProvidersFailed，不抛异常', () => {
   it('返回结构化失败 + needConfig + manual 指引', async () => {
     const { fetch } = fakeFetch({
       iconifySearch: () => new Response(JSON.stringify({ icons: [] }), { status: 200 }),
       iconifySvg: () => new Response('nope', { status: 500 })
     })
     const result: GenerateImageResult = await generateImage(
-      { projectDir, prompt: 'anything', saveAs: 'x.png' },
+      { projectDir, prompt: 'anything', saveAs: 'x.png', allowIconFallback: true },
       { config: configWith(), fetch, run: notInstalled, platform: 'win32', arch: 'x64' }
     )
     expect(result.ok).toBe(false)
@@ -303,6 +355,13 @@ describe('5. configure 写入后状态变化，且不回显 key', () => {
     const cfg = writeProviderKey('sensenova', 'sk-sn-22222222', { DSH_HOME: home })
     expect(cfg.image.siliconflow.apiKey).toBe('sk-sf-11111111')
     expect(cfg.image.sensenova.apiKey).toBe('sk-sn-22222222')
+  })
+
+  it('明显非法的 key 被拒绝，且不落盘', () => {
+    expect(validateApiKey('siliconflow', 'sk short').valid).toBe(false)
+    expect(validateApiKey('siliconflow', 'Bearer sk-12345678').valid).toBe(false)
+    expect(() => writeProviderKey('siliconflow', 'short', { DSH_HOME: home })).toThrow(/长度/)
+    expect(existsSync(configFile({ DSH_HOME: home }))).toBe(false)
   })
 })
 
@@ -429,6 +488,49 @@ describe('9. 提示词模板与参数规整', () => {
     expect(extractIconKeywords('a compass for navigation')).toBe('compass navigation')
     expect(iconQueries('水彩风格')).toEqual(['shape', 'circle'])
     expect(svgFileName('compass.png')).toBe('compass.svg')
+  })
+})
+
+describe('10. 文件发布安全与豆包探测副作用', () => {
+  it('同名文件默认自动改名，不覆盖用户素材；overwrite=true 才替换', () => {
+    mkdirSync(path.join(projectDir, 'media'), { recursive: true })
+    const first = publishImageFile({ projectDir, saveAs: 'a.png', data: PNG, provider: 'siliconflow' })
+    expect(first.path).toBe('media/a.png')
+
+    const second = publishImageFile({ projectDir, saveAs: 'a.png', data: PNG, provider: 'sensenova' })
+    expect(second.path).toBe('media/a-2.png')
+    expect(readFileSync(path.join(projectDir, 'media', 'a.png'))).toEqual(PNG)
+
+    const replacement = minimalPng(12, 10)
+    const overwritten = publishImageFile({ projectDir, saveAs: 'a.png', data: replacement, provider: 'siliconflow', overwrite: true })
+    expect(overwritten.path).toBe('media/a.png')
+    expect(readFileSync(path.join(projectDir, 'media', 'a.png'))).toEqual(replacement)
+  })
+
+  it('非法内容不发布，且不留下临时文件或目标文件', () => {
+    expect(() =>
+      publishImageFile({ projectDir, saveAs: 'broken.png', data: Buffer.from('not image'), provider: 'siliconflow' })
+    ).toThrow(/受支持的图片/)
+    const mediaDir = path.join(projectDir, 'media')
+    expect(existsSync(path.join(mediaDir, 'broken.png'))).toBe(false)
+    if (existsSync(mediaDir)) {
+      expect(readdirSync(mediaDir).some((name) => name.includes('.tmp-'))).toBe(false)
+    }
+  })
+
+  it('豆包已登录但服务未开启时只报告 service_stopped，不自动执行 service-start', async () => {
+    const commands: string[] = []
+    const runner: CommandRunner = async (argv) => {
+      const joined = argv.join(' ')
+      commands.push(joined)
+      if (joined.includes('auth status')) return { ok: true, code: 0, stdout: '登录成功', stderr: '' }
+      if (joined.includes('--service-status')) return { ok: false, code: 1, stdout: '后台服务未开启', stderr: '' }
+      return { ok: true, code: 0, stdout: '', stderr: '' }
+    }
+    const probe = await probeDoubaoCli({ run: runner, platform: 'win32', arch: 'x64' })
+    expect(probe.ready).toBe(false)
+    expect(probe.code).toBe('service_stopped')
+    expect(commands.some((c) => c.includes('--service-start'))).toBe(false)
   })
 })
 

@@ -119,7 +119,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 | `deck_storyboard` | 只读分镜规划：逐对相邻页给出 elementId 复用/断开/已共享/改名建议，每条带理由、收益、风险与 patch 提示；`dir` 查 PPTD | `pageCount`、`threadIds[]`、`pairs[].decisions[]`、`summary` |
 | `deck_font_contract` | 只读字体契约：逐字面（family × slot）报用量页码、来源、fsType 许可、CFF 与字重闸、缺失替代 | `contract.faces[]`、`summary`、`decisions[]` |
 | `deck_visual_balance` | 只读视觉平衡：从 PPTD 模型算字号阶梯、色系聚类、字体族数、文字占位（网格并集）、三卡同构、版式节奏 | `pages[]`、`issues[]`、`summary`、`limitations[]` |
-| `deck_image_generate` | 配图生成/获取：按优先级自动选渠道（豆包 CLI → 硅基流动 Kolors → 商汤 sensenova-u1.5-lite → Iconify 图标兜底），图存进 `<dir>/media/`；传 `configure: { provider, apiKey }` 只写配置不生图 | `provider`、`path`、`bytes`、`width`/`height`、`warnings[]`；失败时 `needConfig` 或 `error`+`manual` |
+| `deck_image_generate` | 配图生成/获取：auto 按优先级选择豆包 CLI → 硅基流动 Kolors → 商汤 sensenova-u1.5-lite；Iconify 仅显式指定或 `allowIconFallback:true` 时使用。图存进 `<dir>/media/`，默认不覆盖同名文件；传 `configure` 只写配置 | `provider`、`path`、`bytes`、`quality`、`degraded`、`license`、`warnings[]`；失败时 `needConfig` 或 `error`+`manual` |
 
 **0.2 起可直接用的表达手段**（不必绕 SVG 页）：
 
@@ -311,9 +311,11 @@ otes` 字段，同样按需添加。
 
 ## 十、配图生成（deck_image_generate）
 
-**什么时候调**：页面需要配图（轮盘扇段、章节页背景、插图位）而工程 `media/` 里没有合适素材时。不要为了填满版面硬加图；纯文字/图表页不需要配图。调用：`deck_image_generate { dir, prompt, saveAs?, size?, provider? }`。
+**什么时候调**：页面需要配图（轮盘扇段、章节页背景、插图位）而工程 `media/` 里没有合适素材时。不要为了填满版面硬加图；纯文字/图表页不需要配图。调用：`deck_image_generate { dir, prompt, saveAs?, size?, provider?, overwrite?, allowIconFallback? }`。
 
-**渠道与优先级**：`provider` 缺省 `auto`，按 **豆包 CLI → 硅基流动（`Kwai-Kolors/Kolors`，免费模型）→ 商汤（`sensenova-u1.5-lite`，公测期免费额度）→ Iconify（免费免 key，只能出单色 SVG 图标）** 依次探测，第一个就绪的直接用；显式指定 `provider` 时不回退。豆包 CLI 免费但要求本机装了 `@bytedance/doubao-cli` 并已 `doubao login`；硅基流动与商汤要 API Key，用户把 key 给你后，调一次 `deck_image_generate { dir, configure: { provider: "siliconflow" | "sensenova", apiKey: "<key>" } }` 即写入本机配置（只写配置不生图），**不要在回复里复述完整 key**。
+**渠道与优先级**：`provider` 缺省 `auto`，按 **豆包 CLI → 硅基流动（`Kwai-Kolors/Kolors`，免费模型）→ 商汤（`sensenova-u1.5-lite`，公测期免费额度）** 探测并尝试；显式指定 `provider` 时不回退。**Iconify 不会在 auto 下静默兜底**：只有用户明确只要图标、显式传 `provider: "iconify"`，或你判断图标占位可接受并传 `allowIconFallback: true` 时才使用。豆包 CLI 免费但要求本机装了 `@bytedance/doubao-cli`、已 `doubao login` 且后台服务开启；工具只做只读探测，不会擅自安装或启动服务。硅基流动与商汤要 API Key，用户把 key 给你后，调一次 `deck_image_generate { dir, configure: { provider: "siliconflow" | "sensenova", apiKey: "<key>" } }` 即写入本机配置（只写配置不生图），**不要在回复里复述完整 key**。
+
+**文件安全**：默认不覆盖已有素材；同名时工具自动改成 `name-2.png` 这类新文件名，返回的 `path` 才是实际路径。只有用户明确要求替换时才传 `overwrite: true`。
 
 **怎么写 prompt**：主体 + 风格 + 构图 + 配色，配色与 deck 的设计系统一致；轮盘扇段要写「主体居中、四周留白」，因为它会被 `cropPath` 裁成扇形；要的尺寸用 `size` 传（缺省 `1024x1024`）。Iconify 只认英文关键词，会取 prompt 里的英文词搜索。
 
@@ -325,6 +327,6 @@ otes` 字段，同样按需添加。
 - 轮盘扇段：照 [radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md) 的 image 元素 + `cropPath` 配方，把 `src` 换成返回的 `path`。
 - 中心 hub：`fill: { type: "image", src: "media/xxx.png" }`。
 
-**降级读法**：返回 `provider: "iconify"` 说明拿到的是**图标 SVG，不是生成图**（`warnings` 里会写明「已降级为图标」）——只能当小图标/占位，别当照片或插画塞进大版面，也不要用位图 `src` 的用法硬引用。
+**降级、许可与署名**：返回 `quality: "icon"` 或 `degraded: true` 时，必须先告诉用户这是降级素材；Iconify 是**单色 SVG 图标，不是生成插画**，只能当小图标/占位，别当照片或主题插画塞进大版面，也不要用位图 `src` 的用法硬引用。`license.requiresAttribution === true` 时，按返回的 `license.name/spdx/url` 保留作者、版权与许可声明（写入 PPT 备注或合适的来源页）；`license.requiresAttribution === null` 表示许可未确认，要提示用户自行核对，不能声称可自由商用。
 
-**失败与回执**：返回 `needConfig` 时，把 `missing[]` 里的 `reason` 与 `fix` 原样告诉用户（例如没装豆包 CLI 的安装命令、缺 key 的注册地址），等用户说要不要配置；返回 `manual` 说明所有渠道都不可用，转告用户手动放图到 `media/`。回执必须写明**用了哪个渠道、存到哪个 `media/` 路径、文件多大/多大尺寸**；有降级（Iconify）或 `warnings`（商汤限时免费提示、豆包慢等）要明说，不要假装是生成图。
+**失败与回执**：返回 `needConfig` 时，把 `missing[]` 里的 `reason` 与 `fix` 原样告诉用户（例如没装豆包 CLI 的安装命令、服务未开启、缺 key 的注册地址），等用户明确同意后再代执行有副作用的操作；返回 `manual` 说明所有可用渠道都失败，转告用户手动放图到 `media/`。回执必须写明**实际渠道、实际 `path`、文件大小/尺寸、是否降级和许可要求**；有 `warnings`（商汤限时免费提示、豆包慢、图标降级等）要明说，不要把图标或失败包装成 AI 插画。

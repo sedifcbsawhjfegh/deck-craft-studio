@@ -10,7 +10,7 @@
  *   ——注意：官方返回键是 images[0].url（不是 OpenAI 的 data[0].url）；两种都兼容。
  */
 import { saveMediaFile, shortBody } from './save.js'
-import { redactKey } from './config.js'
+import { redactSensitive } from './config.js'
 import type { FetchLike, GeneratedFile } from './types.js'
 
 export const SILICONFLOW_ENDPOINT = 'https://api.siliconflow.cn/v1/images/generations'
@@ -35,12 +35,13 @@ export interface SiliconflowOptions {
   size: string
   projectDir: string
   saveAs: string
+  overwrite?: boolean
   fetch?: FetchLike
   timeoutMs?: number
 }
 
 export async function generateWithSiliconflow(opts: SiliconflowOptions): Promise<GeneratedFile> {
-  const { apiKey, prompt, size, projectDir, saveAs, timeoutMs = 180_000 } = opts
+  const { apiKey, prompt, size, projectDir, saveAs, overwrite = false, timeoutMs = 180_000 } = opts
   const doFetch = opts.fetch ?? (fetch as unknown as FetchLike)
   const body = JSON.stringify({
     model: SILICONFLOW_MODEL,
@@ -57,7 +58,7 @@ export async function generateWithSiliconflow(opts: SiliconflowOptions): Promise
     signal: AbortSignal.timeout(timeoutMs)
   })
   if (!res.ok) {
-    const text = redactKey(await res.text().catch(() => ''), apiKey)
+    const text = redactSensitive(await res.text().catch(() => ''), [apiKey])
     const hint = res.status === 401 || res.status === 403 ? '（API Key 无效或已过期，请重新 configure）' : ''
     throw new Error(`硅基流动返回 HTTP ${res.status}${hint}：${shortBody(text)}`)
   }
@@ -73,5 +74,5 @@ export async function generateWithSiliconflow(opts: SiliconflowOptions): Promise
   } else {
     throw new Error('硅基流动返回里没有图片地址（既无 images[0].url 也无 data[0].url）')
   }
-  return saveMediaFile(projectDir, saveAs, bytes, 'siliconflow')
+  return saveMediaFile(projectDir, saveAs, bytes, 'siliconflow', { overwrite })
 }

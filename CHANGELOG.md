@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 变更
 
+- **配图渠道 P0 商用加固**：`deck_image_generate` 的 auto 链不再静默降级到 Iconify，仅在显式指定 `provider: "iconify"` 或 `allowIconFallback: true` 时获取图标；成功结果新增 `quality`、`degraded`、`license`，Iconify 会读取并返回图标集作者/许可证，许可无法确认时不保存。图片改为临时文件校验后原子发布，默认不覆盖同名素材（自动 `-2/-3` 改名，`overwrite:true` 才替换），默认文件名加入随机段；豆包 CLI 探测改为只读，不再擅自 `--service-start`，并区分未安装/未登录/服务未开启/平台不支持。configure 增加 key 格式校验、配置文件权限收紧与错误信息脱敏；`tests/image-generate.test.ts` 扩至 37 条。P1 本地纹理/doctor 与 P2 配置向导尚未实施（见 `docs/PLAN-image-onboarding.md`）。
 - **deck-intent 阶段 3 降级为实验性**：真机画线后确认 `animMotion` 动作路径在本引擎不支持（PPTD `Animation` 接口无 `points`/`motionPath`，`applyAnimations` 不写路径数据，库层 `setShapeAnimation` 无路径插值入口），motion-path 只能用 Morph 逐页铺链近似、N 点插 N 页会膨胀页数并切断内容流。代码不动，仅降级标注：`skills/ppt-maker/SKILL.md` 配方加「（实验性）」与代价提示，README 中英文加实验性说明，ROADMAP 标阶段 3b「未启动、需用户拍板」。已知遗留：路线回显要求「当前页 + 选中该元素」才显示，降级后不修（记在 STATUS）。
 
 ### 新增
