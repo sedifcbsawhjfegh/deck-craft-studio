@@ -5,14 +5,14 @@
  * 生成逻辑在 core/deckcraft/wheel-nav-recipe.ts，本工具只做参数/输出契约。
  */
 import { buildWheelNavRecipe, WheelNavRecipeError, type WheelNavMode, type WheelNavPanelOptions } from '../core/deckcraft/wheel-nav-recipe.js'
-import { renderSummary, resultSchema, toolError, type PluginToolCtx } from './shared.js'
+import { renderSummaryWithPayload, resultSchema, toolError, type PluginToolCtx } from './shared.js'
 
 export function registerWheelRecipeTool(ctx: PluginToolCtx): (() => void) | undefined {
   const off = ctx.tools.register({
     name: 'ppt_wheel_recipe',
     description:
       '生成章节导航环的 PPTD 元素配方：N=2–8、图片扇段（p:pic + cropShape custom）、共享遮罩、中心 hub、固定竖线指针、上下渐变、首屏标签、可选右侧章节面板。' +
-      '只读；可把返回的 elements 逐条交给 ppt_edit add_element，或带 page 参数直接拿 ops。' +
+      '只读；可把返回的 elements 逐条交给 ppt_edit add_element，或带 page 参数直接拿 ops（ops 自带 index，轮盘会插到正文下层）。' +
       '章节页正文必须从返回的 contentX 起排：视窗里只允许轮盘自己的元素，hub 排在遮罩之下才不会被配图压住。' +
       '用于 3–6 节全册导航；不是决策轮盘/环形进度/装饰。',
     parameters: {
@@ -73,9 +73,15 @@ export function registerWheelRecipeTool(ctx: PluginToolCtx): (() => void) | unde
         ops: { type: 'array', items: { type: 'object', additionalProperties: true } },
         warnings: { type: 'array', items: { type: 'string' } }
       }),
-      render: renderSummary(
-        (r) =>
-          `章节导航环配方：${String(r.mode)} / N=${String(r.sectorCount)} / rot=${String(r.rotation)}° / ${String((r.elementIds as string[] | undefined)?.length ?? 0)} 个元素 / 正文起排 x=${String(r.contentX)}`
+      render: renderSummaryWithPayload(
+        (r) => {
+          const zone = r.contentZone as number[] | undefined
+          const zoneText =
+            zone && zone.length === 4 ? `正文安全区 x=${zone[0]}–${zone[0] + zone[2]} / y=${zone[1]}–${zone[1] + zone[3]}` : ''
+          return `章节导航环配方：${String(r.mode)} / N=${String(r.sectorCount)} / rot=${String(r.rotation)}° / ${String(
+            (r.elementIds as string[] | undefined)?.length ?? 0
+          )} 个元素 / 正文起排 x=${String(r.contentX)}${zoneText ? ` · ${zoneText}` : ''}。下一条 JSON 是完整载荷：ops 已带 index（从 0 起，轮盘插在正文下层）；先在同一个 ppt_edit 批次里 remove_element 旧 wheel-* 元素，再按顺序提交 ops。`
+        }
       )
     },
     execute: async (args) => {
@@ -92,8 +98,10 @@ export function registerWheelRecipeTool(ctx: PluginToolCtx): (() => void) | unde
           ...(args.panel !== undefined ? { panel: args.panel as WheelNavPanelOptions } : {})
         })
         const page = typeof args.page === 'string' && args.page.trim() !== '' ? args.page : null
+        // ops 必须带 index：轮盘整叠要插在正文之下（0 起），否则 add_element 默认追加到末尾，
+        // 整页纸色的 wheel-mask 会盖在正文上面，正文整段消失。
         const ops = page
-          ? recipe.elements.map((element) => ({ op: 'add_element', page, element }))
+          ? recipe.elements.map((element, index) => ({ op: 'add_element', page, element, index }))
           : []
         return {
           ok: true,

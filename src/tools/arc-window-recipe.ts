@@ -12,7 +12,7 @@ import {
   type ArcWindowPreset,
   type ArcWindowTextBox
 } from '../core/deckcraft/arc-window-recipe.js'
-import { renderSummary, resultSchema, toolError, type PluginToolCtx } from './shared.js'
+import { renderSummaryWithPayload, resultSchema, toolError, type PluginToolCtx } from './shared.js'
 
 export function registerArcWindowRecipeTool(ctx: PluginToolCtx): (() => void) | undefined {
   const off = ctx.tools.register({
@@ -89,7 +89,7 @@ export function registerArcWindowRecipeTool(ctx: PluginToolCtx): (() => void) | 
         reading: { type: 'string' },
         warnings: { type: 'array', items: { type: 'string' } }
       }),
-      render: renderSummary(
+      render: renderSummaryWithPayload(
         (r) =>
           `弧形亮窗配方：${String(r.preset)} / ${String(r.variant)} / rot=${String(r.rotation)}° / 中心 (${String(
             (r.geometry as { center?: number[] } | undefined)?.center?.[0] ?? '?'

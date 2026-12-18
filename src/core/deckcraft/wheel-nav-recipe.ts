@@ -191,11 +191,15 @@ function textElement(
 }
 
 function sectorElement(index: number, src: string, path: string, bounds: [number, number, number, number], rotation: number): Record<string, unknown> {
+  // 章节页轮心 210、盘径 480 → 扇段 bounds 左缘 -30，刻意伸出画布左侧（被视窗遮罩裁掉）。
+  // 必须显式声明 allowOverflow，否则 ppt_check 会把 4 个扇段全判成 out-of-canvas 阻断，卡死导出。
+  const over = bounds[0] < 0 || bounds[1] < 0 || bounds[0] + bounds[2] > 960 || bounds[1] + bounds[3] > 540
   return {
     elementId: `wheel-sector-${index}`,
     elementType: 'image',
     bounds,
     rotation,
+    ...(over ? { allowOverflow: true } : {}),
     src,
     cropShape: {
       shapeName: 'custom',

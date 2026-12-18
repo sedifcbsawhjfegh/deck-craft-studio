@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 修复
 
+- **配方工具在 DSH 会话里"只回摘要"、轮盘越界与 z 序三处缺陷（DSH 真机生成暴露）**：`ppt_wheel_recipe` / `ppt_arc_window_recipe` / `ppt_compass_wheel_recipe` 的 host render 改为「一行摘要 + 完整 JSON 载荷」两块，模型能直接拿到 `elements` / `ops` / `contentX`，不再因只看到摘要而卡住或转读源码；`ppt_wheel_recipe` 的 `ops` 每条补 `index`（从 0 起），轮盘整叠插到正文下层，避免 `add_element` 默认追加到页尾后整页纸色的 `wheel-mask` 盖住正文；章节页扇段（bounds 左缘 -30 伸出画布）补 `allowOverflow: true`，不再被 `ppt_check` 判为阻断级 out-of-canvas；摘要里的正文安全区改为打印 x/y 范围（原先误取 `contentZone[1]` 当右界）。`tests/wheel-nav-recipe.test.ts` 增至 17 条（含载荷、index、allowOverflow 用例），`radial-chapter-wheel.md` §9 同步。已用 DSH headless + 本插件对 10 页样板工程跑通：DSH 自主调 skill → `ppt_wheel_recipe` ×8 → `ppt_edit` → `ppt_check`（通过）→ `deck_visual_balance`（wheel-nav 0 阻断 0 告警）→ `ppt_export`。
 - **轮盘章节页静止重叠与配图变形（插件级根治）**：配方章节页几何重解——轮心 (210,270)、hub 半径 80（右沿 290，距视窗线 10pt）、视窗 `x=0–300`，hub 与 hub 字改排到遮罩**之下**并完整落在视窗内（原来排在遮罩之上、右沿 330 伸出视窗，章节配图左沿 302 一贴边就压住轮毂）；配方新增自检警告（轮毂贴边、右侧扇段探进视窗露出残边）。引擎 `fit:"cover"` 由"≈fill 拉伸"改为**真裁切**：按原图尺寸算 srcRect 再铺满框，字符串与 `{mode}` 两种写法都认，显式 `crop` 优先；缺省 `fit` 仍按拉伸兼容旧工程，但宽高比偏离原图 >6% 时给构建告警。中文段落自动补 `lang` + `eaLnBrk` + `hangingPunct`（纯拉丁文本不动），标点不再落到行首。`docs/PLAN-wheel-content-guard.md` 记录根因、几何约束与决策。
 - **槽位动作面读取位置**：2026-12-15 使用者在真实 DSH 会话实测取证——动作面嵌套在槽位 `props.inputActions`，不在 props 平铺键上；适配层改为优先读 `props.inputActions`（平铺形态保留防御），probe 报告新增动作键名清单。路线乙（引用块直发）与路线丙（整条直发）往返实测通过；自定义 source 的引用芯片实测为死路（宿主提交报 `slash: no serializer for reference source`），芯片返回值不再宣称「已发送」，deck-intent 主路定为引用块。逐项证据见 `docs/STATUS.md`「宿主输入门面实测」。
 

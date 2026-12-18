@@ -123,6 +123,37 @@ export function renderSummary(line: (result: Record<string, unknown>) => string)
 }
 
 /**
+ * 配方类工具（输出 elements / ops 等大载荷）的 host render。
+ *
+ * DSH 只把 render 返回的文本块原样交给模型：renderSummary 的一行摘要会把
+ * elements / ops 整个吃掉，模型只看到「17 个元素」，拿不到元素本身，
+ * 配方工具在 DSH 会话里就只剩一句空话。这里回两块：人读摘要 + JSON 载荷。
+ */
+export function renderSummaryWithPayload(
+  line: (result: Record<string, unknown>) => string,
+  pick?: (result: Record<string, unknown>) => unknown
+): (args: unknown, result: never) => unknown {
+  const summarize = renderSummary(line) as (args: unknown, result: Record<string, unknown>) => Array<{ type: string; text: string }>
+  return ((args: unknown, result: Record<string, unknown>) => {
+    const blocks = summarize(args, result)
+    if (result && result.ok !== false) {
+      try {
+        let extra: unknown
+        if (pick) extra = pick(result)
+        else {
+          const { ok: _ok, ...rest } = result
+          extra = rest
+        }
+        blocks.push({ type: 'text', text: JSON.stringify(extra) })
+      } catch {
+        /* 载荷序列化失败只丢载荷，不拖垮摘要 */
+      }
+    }
+    return blocks
+  }) as (args: unknown, result: never) => unknown
+}
+
+/**
  * 写类工具的修订基线：必须是 ≥0 的整数（先读 manifest.revision 或上一次写入返回的 revision）。
  * 比对本身在 store 的工程锁内完成，不符返回 409 RevisionMismatch。
  */

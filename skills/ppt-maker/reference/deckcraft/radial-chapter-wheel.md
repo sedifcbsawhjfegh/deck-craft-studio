@@ -198,7 +198,7 @@
 
 ## 9. 代码入口
 
-- 工具：`ppt_wheel_recipe`（第 15 个工具）。输入 `chapters` / `activeIndex` / `mode` / `sectorImages` / `hubImage` / `hubMark` / `hubMarkColor` / `panel` / `page`；输出 `elements[]`、`ops[]`、`rotation`、`viewport`、`contentX`、`contentZone`、`warnings[]`。
+- 工具：`ppt_wheel_recipe`（第 15 个工具）。输入 `chapters` / `activeIndex` / `mode` / `sectorImages` / `hubImage` / `hubMark` / `hubMarkColor` / `panel` / `page`；输出 `elements[]`、`ops[]`、`rotation`、`viewport`、`contentX`、`contentZone`、`warnings[]`。工具回给模型的文本是「一行摘要 + 完整 JSON 载荷」两块（`contentZone` 是 `[x, y, w, h]`），载荷里的 `ops` / `elements` 可直接交给 `ppt_edit`；`ppt_arc_window_recipe`、`ppt_compass_wheel_recipe` 同样回两块。
 - 生成器：`src/core/deckcraft/wheel-nav-recipe.ts`：`buildWheelNavRecipe` / `wheelNavRotation` / `annularSectorPath`。
 - 守卫：`src/core/deckcraft/visual-balance.ts` 的 `wheel-nav` 类别（内容压轮毂 / 进视窗 = blocker；hub 排序、hub 出视窗、同源配图 = warning）。
 - 测试：`tests/wheel-nav-recipe.test.ts`（15）、`tests/visual-balance-wheel.test.ts`（6）、`tests/engine-image-fit.test.ts`（8）；工具计数在 `tests/tools-e2e.test.ts` / `tests/host-contract.test.ts`（15）。

@@ -6,6 +6,7 @@ import {
   wheelNavRotation,
   WheelNavRecipeError
 } from '../src/core/deckcraft/wheel-nav-recipe.js'
+import { registerWheelRecipeTool } from '../src/tools/wheel-recipe.js'
 
 const chapters = ['A', 'B', 'C', 'D', 'E', 'F']
 
@@ -57,6 +58,8 @@ describe('buildWheelNavRecipe', () => {
       for (const sector of sectors) {
         expect(sector.elementType).toBe('image')
         expect(sector.bounds).toEqual([-30, 30, 480, 480])
+        // 左缘 -30 伸出画布属刻意设计，必须显式 allowOverflow，否则 ppt_check 阻断导出
+        expect(sector.allowOverflow).toBe(true)
         expect(sector.rotation).toBe(recipe.rotation)
         expect((sector.cropShape as { shapeName: string }).shapeName).toBe('custom')
         expect((sector.cropShape as { path: string }).path).toContain('A240,240')
@@ -162,5 +165,53 @@ describe('buildWheelNavRecipe', () => {
     const def = buildWheelNavRecipe({ chapters: ['A', 'B', 'C', 'D'], mode: 'section', activeIndex: 1 })
     const defMark = def.elements.find((e) => e.elementId === 'wheel-hub-mark') as any
     expect(defMark.content.color).toBe('#F8F1E3')
+  })
+})
+
+describe('ppt_wheel_recipe 的 host render：摘要 + JSON 载荷', () => {
+  function defOf() {
+    let captured: { output: { render: (args: unknown, result: never) => Array<{ type: string; text: string }> } } | undefined
+    registerWheelRecipeTool({
+      tools: {
+        register(def: unknown) {
+          captured = def as typeof captured
+          return () => {}
+        }
+      }
+    } as never)
+    return captured!
+  }
+
+  it('第二块是完整载荷：elements / ops / contentX 都能被模型拿到', async () => {
+    const def = defOf() as unknown as {
+      output: { render: (args: unknown, result: never) => Array<{ type: string; text: string }> }
+      execute: (args: unknown) => Promise<Record<string, unknown>>
+    }
+    const result = await def.execute({ chapters: ['A', 'B', 'C', 'D'], mode: 'section', activeIndex: 0, page: 'pages/02.page' })
+    const recipe = buildWheelNavRecipe({ chapters: ['A', 'B', 'C', 'D'], mode: 'section', activeIndex: 0 })
+    const blocks = def.output.render({}, result as never)
+    expect(blocks.length).toBe(2)
+    expect(blocks[0].text).toContain('正文起排 x=345')
+    const payload = JSON.parse(blocks[1].text) as {
+      elements: Array<Record<string, unknown>>
+      ops: Array<Record<string, unknown>>
+      contentX: number
+    }
+    expect(payload.contentX).toBe(345)
+    expect(payload.elements.length).toBe(recipe.elementIds.length)
+    expect(payload.ops.length).toBe(recipe.elementIds.length)
+    // ops 必须带递增 index：轮盘整叠插在正文下层，否则 wheel-mask 会盖住正文
+    expect(payload.ops[0]).toMatchObject({ op: 'add_element', page: 'pages/02.page', index: 0 })
+    expect(payload.ops[payload.ops.length - 1].index).toBe(payload.ops.length - 1)
+    // 章节页扇段 bounds 左缘 -30 伸出画布，必须声明 allowOverflow，否则 ppt_check 判阻断
+    const sector = payload.elements.find((e) => e.elementId === 'wheel-sector-0')!
+    expect(sector.allowOverflow).toBe(true)
+  })
+
+  it('失败信封只回一条错误摘要，不追加载荷', () => {
+    const def = defOf()
+    const blocks = def.output.render({}, { ok: false, error: { code: 'BadArg', message: 'boom' } } as never)
+    expect(blocks.length).toBe(1)
+    expect(blocks[0].text).toContain('失败 [BadArg] boom')
   })
 })

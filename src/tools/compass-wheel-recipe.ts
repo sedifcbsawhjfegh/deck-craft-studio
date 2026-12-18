@@ -15,7 +15,7 @@ import {
   type CompassTheme,
   type CompassWheelRecipe
 } from '../core/deckcraft/compass-wheel-recipe.js'
-import { renderSummary, resultSchema, toolError, type PluginToolCtx } from './shared.js'
+import { renderSummaryWithPayload, resultSchema, toolError, type PluginToolCtx } from './shared.js'
 
 const PLAN_ENTRY = {
   type: 'object',
@@ -118,7 +118,7 @@ export function registerCompassWheelRecipeTool(ctx: PluginToolCtx): (() => void)
         warnings: { type: 'array', items: { type: 'string' } },
         textWarnings: { type: 'array', items: { type: 'object', additionalProperties: true } }
       }),
-      render: renderSummary((r) => {
+      render: renderSummaryWithPayload((r) => {
         const schedule = r.schedule as Array<Record<string, unknown>> | undefined
         const recipe = r.recipe as CompassWheelRecipe | undefined
         const body = schedule
