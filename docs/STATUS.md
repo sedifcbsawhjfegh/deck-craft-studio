@@ -1,6 +1,6 @@
 # DeckCraft Studio 实测状态
 
-更新时间：2026-12-17（Asia/Shanghai）
+更新时间：2026-12-18（Asia/Shanghai）
 
 本文件只记**已执行并留有证据**的状态；未验证的项目一律写在「已知限制」里，不当成能力宣传。文中不含开发机绝对路径，工程一律以仓库内相对路径或工程名指代。
 
@@ -158,6 +158,18 @@
 **同步改动**：`skills/ppt-maker/SKILL.md` 的铺链配方加「（实验性）」标题与「不是路径动画」提示块、第 2 步的 motion-path 半句加「（实验性）」；`README.md` / `README_en.md` 的 motion-path 句加实验性标注与代价说明；`CHANGELOG.md` 记一条；`ROADMAP.md` 把阶段 3b 标为「未启动、需用户拍板」。
 
 **真机遗留（未解）**：DSH 实验会话的 `wheel-label-b` 文字溢出 blocker（高度 20 装不下 18pt 文字，溢出 15.8px，建议高度 ≥38）与意图快照过时问题在 DSH 侧未处理；实验工程 `deckcraft-wheel-nav-final\deck` 仍是 6 页、revision 31。
+
+## 轮盘章节页重叠与配图变形根治（2026-12-18）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| 根因 | 已定位（坐标级） | 旧配方 hub 排在遮罩**之上**、右沿 330 伸出视窗 280；章节配图左沿 302 压住轮毂；配图与左扇段同源；`fit:"cover"` 被引擎当 `fill` 拉伸（方形图进 164×398 竖框，纵向约 2.4 倍变形）。方案与决策见 `docs/PLAN-wheel-content-guard.md` |
+| 配方 | 已改 | 轮心 (210,270)、hub 半径 80（右沿 290，距视窗线 10pt）、视窗 `x=0–300`；z-order 改为 hub / hub 字在遮罩之下；返回 `contentX=345` 与 `contentZone`；新增可选 `panel`（右侧深色章节面板）；视窗线补进配方；新增 2 条几何自检警告 |
+| 引擎 | 已改 | `fit` 同时认字符串与 `{mode}`；`cover` 按原图尺寸写真 srcRect（真裁切，不变形），显式 `crop` 优先；缺省仍按拉伸兼容旧工程，但宽高比偏离原图 >6% 给构建告警；中日韩文字自动补 `lang` + `eaLnBrk` + `hangingPunct` |
+| 质检 | 已加 | `deck_visual_balance` 新增 `wheel-nav` 类别：正文压轮毂圆 / 进入视窗 = blocker；hub 排在遮罩之上、hub 伸出视窗、同页图片同源 = warning（opacity < 0.6 的纹理不计）。视窗从遮罩路径解析，不依赖配方常量 |
+| 测试 | 已过 | `tests/wheel-nav-recipe.test.ts` 15、`tests/visual-balance-wheel.test.ts` 6、`tests/engine-image-fit.test.ts` 9；`npx tsc --noEmit` 通过 |
+| 真实工程复核 | 已跑 | 旧样板工程 10 页跑守卫：4 个章节页全部命中（配图压轮毂 blocker + hub 排序 / 出视窗 / 同源图 warning），与坐标级分析一致 |
+| 未做 | — | 样板成品（PPTX/PDF/MP4）未按新配方重出；封面→第一章 Morph 遮罩鬼影（约 0.6s）未治理；WPS 未验证；旧工程不会自动变好看，需用 `ppt_wheel_recipe` 重新生成再跑守卫清理 |
 
 ## 引擎词表复核（2026-12-14）
 

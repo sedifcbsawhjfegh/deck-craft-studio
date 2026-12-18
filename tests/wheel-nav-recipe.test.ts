@@ -46,27 +46,76 @@ describe('annularSectorPath', () => {
 })
 
 describe('buildWheelNavRecipe', () => {
-  it('章节页：N 个 p:pic 扇段同 bounds/同 rot，中心 240,270', () => {
+  it('章节页：N 个 p:pic 扇段同 bounds/同 rot，中心 210,270', () => {
     for (const n of [2, 3, 4, 5, 6]) {
       const recipe = buildWheelNavRecipe({ chapters: chapters.slice(0, n), activeIndex: 1, mode: 'section' })
       expect(recipe.sectorCount).toBe(n)
-      expect(recipe.center).toEqual([240, 270])
+      expect(recipe.center).toEqual([210, 270])
       expect(recipe.rotation).toBe(wheelNavRotation(n, 1))
       const sectors = recipe.elements.filter((e) => String(e.elementId).startsWith('wheel-sector-'))
       expect(sectors).toHaveLength(n)
       for (const sector of sectors) {
         expect(sector.elementType).toBe('image')
-        expect(sector.bounds).toEqual([0, 30, 480, 480])
+        expect(sector.bounds).toEqual([-30, 30, 480, 480])
         expect(sector.rotation).toBe(recipe.rotation)
         expect((sector.cropShape as { shapeName: string }).shapeName).toBe('custom')
         expect((sector.cropShape as { path: string }).path).toContain('A240,240')
       }
       const mask = recipe.elements.find((e) => e.elementId === 'wheel-mask')
-      expect(String(mask?.path)).toContain('M0.5,60 H280 V520')
+      expect(String(mask?.path)).toContain('M0.5,60 H300 V520')
       expect(recipe.elements.some((e) => e.elementId === 'wheel-pointer')).toBe(true)
       expect(recipe.elements.some((e) => e.elementId === 'wheel-hub')).toBe(true)
       expect(recipe.elements.some((e) => e.elementId === 'wheel-hub-mark')).toBe(true)
+      const rule = recipe.elements.find((e) => e.elementId === 'wheel-viewport-rule') as { bounds: number[] }
+      expect(rule.bounds).toEqual([300, 60, 1, 460])
     }
+  })
+
+  it('章节页：轮毂完整落在视窗内，且排在遮罩之下（不会被正文配图压住）', () => {
+    const recipe = buildWheelNavRecipe({ chapters: chapters.slice(0, 4), activeIndex: 0, mode: 'section' })
+    const hub = recipe.elements.find((e) => e.elementId === 'wheel-hub') as { bounds: number[] }
+    const viewportRight = recipe.viewport[0] + recipe.viewport[2]
+    expect(hub.bounds[0] + hub.bounds[2]).toBeLessThanOrEqual(viewportRight - 4)
+    expect(recipe.elementIds.indexOf('wheel-hub')).toBeLessThan(recipe.elementIds.indexOf('wheel-mask'))
+    expect(recipe.elementIds.indexOf('wheel-hub-mark')).toBeLessThan(recipe.elementIds.indexOf('wheel-mask'))
+  })
+
+  it('章节页 N=4：右侧扇段内弧不探进视窗（不露残边）', () => {
+    const recipe = buildWheelNavRecipe({ chapters: chapters.slice(0, 4), activeIndex: 0, mode: 'section' })
+    expect(recipe.warnings.join('')).not.toContain('探进视窗')
+  })
+
+  it('正文安全区：contentX=345；带面板时右界收到面板左侧', () => {
+    const plain = buildWheelNavRecipe({ chapters: chapters.slice(0, 4), activeIndex: 0, mode: 'section' })
+    expect(plain.contentX).toBe(345)
+    expect(plain.contentZone).toEqual([345, 60, 547, 460])
+
+    const withPanel = buildWheelNavRecipe({
+      chapters: chapters.slice(0, 4),
+      activeIndex: 0,
+      mode: 'section',
+      panel: { numeral: '01', caption: 'CHAPTER A', image: 'media/hub.png' }
+    })
+    expect(withPanel.contentZone).toEqual([345, 60, 375, 460])
+    expect(withPanel.elementIds).toContain('wheel-panel')
+    expect(withPanel.elementIds).toContain('wheel-panel-art')
+    expect(withPanel.elementIds).toContain('wheel-panel-numeral')
+    expect(withPanel.elementIds).toContain('wheel-panel-caption')
+    const art = withPanel.elements.find((e) => e.elementId === 'wheel-panel-art') as { fit: string; opacity: number }
+    expect(art.fit).toBe('cover')
+    expect(art.opacity).toBeCloseTo(0.32)
+  })
+
+  it('面板只在章节页生成；封面忽略 panel', () => {
+    const cover = buildWheelNavRecipe({ chapters: chapters.slice(0, 4), mode: 'cover', panel: { numeral: '01' } })
+    expect(cover.elementIds).not.toContain('wheel-panel')
+    expect(cover.contentZone).toEqual([0, 0, 960, 540])
+  })
+
+  it('panel.numeral 为空抛错', () => {
+    expect(() =>
+      buildWheelNavRecipe({ chapters: chapters.slice(0, 4), mode: 'section', panel: { numeral: '  ' } })
+    ).toThrow(WheelNavRecipeError)
   })
 
   it('首屏：完整环孔 + N 个标签，rotation=0', () => {
@@ -77,6 +126,10 @@ describe('buildWheelNavRecipe', () => {
     expect(labels).toHaveLength(4)
     const mask = recipe.elements.find((e) => e.elementId === 'wheel-mask')
     expect(String(mask?.path)).toContain('M330,150 H630 V450 H330')
+    const hub = recipe.elements.find((e) => e.elementId === 'wheel-hub') as { bounds: number[] }
+    expect(hub.bounds).toEqual([420, 240, 120, 120])
+    const mark = recipe.elements.find((e) => e.elementId === 'wheel-hub-mark') as { bounds: number[] }
+    expect(mark.bounds).toEqual([440, 280, 80, 40])
   })
 
   it('N=2 章节页给出相邻不可见警告', () => {
@@ -90,14 +143,14 @@ describe('buildWheelNavRecipe', () => {
     expect(() => buildWheelNavRecipe({ chapters: chapters.slice(0, 3), sectorImages: ['a.png'], mode: 'section' })).toThrow(WheelNavRecipeError)
   })
 
-  it('元素顺序：扇段 → 遮罩 → 指针 → hub → mark → 渐变 → 标签', () => {
+  it('元素顺序：扇段 → hub → mark → 遮罩 → 指针 → 渐变 → 标签', () => {
     const recipe = buildWheelNavRecipe({ chapters: ['A', 'B', 'C'], mode: 'cover' })
     const ids = recipe.elementIds
     expect(ids[0]).toBe('wheel-sector-0')
-    expect(ids.indexOf('wheel-mask')).toBe(3)
-    expect(ids.indexOf('wheel-pointer')).toBe(4)
-    expect(ids.indexOf('wheel-hub')).toBe(5)
-    expect(ids.indexOf('wheel-hub-mark')).toBe(6)
+    expect(ids.indexOf('wheel-hub')).toBe(3)
+    expect(ids.indexOf('wheel-hub-mark')).toBe(4)
+    expect(ids.indexOf('wheel-mask')).toBe(5)
+    expect(ids.indexOf('wheel-pointer')).toBe(6)
     expect(ids.indexOf('wheel-fade-top')).toBe(7)
     expect(ids.indexOf('wheel-fade-bottom')).toBe(8)
   })

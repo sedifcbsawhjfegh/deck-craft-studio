@@ -23,6 +23,7 @@ export type BalanceCategory =
   | 'background'
   | 'gradient'
   | 'image-distort'
+  | 'wheel-nav'
   | 'chart'
   | 'input'
 
@@ -332,6 +333,177 @@ function checkChart(chart: ChartShape, pageNumber: number, elementId: string, is
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * 轮盘导航守卫（wheel-nav）
+ *
+ * 章节页的轮盘靠「遮罩只在视窗开孔 + hub 排在遮罩之下」保证不被正文压住。
+ * 这两件事被手改破坏时页面不会报错，只会静默变丑——轮毂被配图吃掉一截、
+ * 视窗边露出一条扇段残边、同图并排像复制粘贴。所以在这里按事实拦：
+ *   1) 非轮盘元素压住轮毂圆 / 进入视窗（blocker）；首屏遮罩孔=整环时改按外圆判，避免误报
+ *   2) hub 排在遮罩之上（warning：遮罩裁不掉它，配图一贴边就压住轮毂）
+ *   3) hub 伸出视窗（warning：会被遮罩切边）
+ *   4) 同页两张图同源（warning：章节配图与扇段撞图）
+ * ------------------------------------------------------------------ */
+
+const WHEEL_ID = /^wheel-/
+const WHEEL_HUB_ID = 'wheel-hub'
+const WHEEL_MASK_ID = 'wheel-mask'
+
+type Rect = [number, number, number, number]
+
+function rectOf(element: Record<string, unknown>): Rect | null {
+  const b = element.bounds
+  if (!Array.isArray(b) || b.length !== 4) return null
+  const nums = b.map((n) => Number(n))
+  return nums.every((n) => Number.isFinite(n)) ? (nums as Rect) : null
+}
+
+function rectsOverlap(a: Rect, b: Rect, slack = 0): boolean {
+  const ix = Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])
+  const iy = Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1])
+  return ix > slack && iy > slack
+}
+
+function rectContains(outer: Rect, inner: Rect, slack = 0.5): boolean {
+  return (
+    inner[0] >= outer[0] - slack &&
+    inner[1] >= outer[1] - slack &&
+    inner[0] + inner[2] <= outer[0] + outer[2] + slack &&
+    inner[1] + inner[3] <= outer[1] + outer[3] + slack
+  )
+}
+
+function rectHitsCircle(rect: Rect, cx: number, cy: number, r: number): boolean {
+  const nx = Math.max(rect[0], Math.min(cx, rect[0] + rect[2]))
+  const ny = Math.max(rect[1], Math.min(cy, rect[1] + rect[3]))
+  const dx = cx - nx
+  const dy = cy - ny
+  return dx * dx + dy * dy < r * r
+}
+
+/**
+ * 遮罩路径里最小的那个子矩形就是视窗孔。
+ * 配方写的是 `M0,0 H960 V540 H0 Z M0.5,60 H300.5 V520 H0.5 Z`：
+ * 第一段是整页纸色，第二段是开孔；封面模式的开孔等于整环包围盒。
+ */
+function viewportOf(maskPath: unknown): Rect | null {
+  if (typeof maskPath !== 'string') return null
+  const rects: Rect[] = []
+  for (const segment of maskPath.split(/[Zz]/)) {
+    const m = /M\s*(-?[\d.]+)[,\s]\s*(-?[\d.]+)\s+H\s*(-?[\d.]+)\s+V\s*(-?[\d.]+)/.exec(segment)
+    if (!m) continue
+    const x1 = Number(m[1])
+    const y1 = Number(m[2])
+    const x2 = Number(m[3])
+    const y2 = Number(m[4])
+    if (![x1, y1, x2, y2].every((n) => Number.isFinite(n))) continue
+    rects.push([Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)])
+  }
+  if (rects.length < 2) return null
+  return rects.reduce((a, b) => (a[2] * a[3] <= b[2] * b[3] ? a : b))
+}
+
+function checkWheelNav(pageNumber: number, elements: Array<Record<string, unknown>>, issues: BalanceIssue[]): void {
+  if (!elements.some((e) => WHEEL_ID.test(String(e.elementId ?? '')))) return
+
+  const hubIndex = elements.findIndex((e) => String(e.elementId ?? '') === WHEEL_HUB_ID)
+  const maskIndex = elements.findIndex((e) => String(e.elementId ?? '') === WHEEL_MASK_ID)
+  const hubBounds = hubIndex >= 0 ? rectOf(elements[hubIndex]!) : null
+  const viewport = maskIndex >= 0 ? viewportOf(elements[maskIndex]!.path) : null
+  const content = elements.filter((e) => !WHEEL_ID.test(String(e.elementId ?? '')))
+
+  if (hubBounds) {
+    const cx = hubBounds[0] + hubBounds[2] / 2
+    const cy = hubBounds[1] + hubBounds[3] / 2
+    const r = Math.min(hubBounds[2], hubBounds[3]) / 2
+    // 首屏的遮罩孔 = 整环包围盒（孔心与轮毂同心），此时按外圆判，而不是按矩形判——
+    // 否则贴着环外缘的标题框会被误报成"进入视窗"。
+    const holeIsRing =
+      viewport !== null &&
+      Math.abs(viewport[0] + viewport[2] / 2 - cx) < 2 &&
+      Math.abs(viewport[1] + viewport[3] / 2 - cy) < 2
+    const ringR = viewport ? Math.min(viewport[2], viewport[3]) / 2 : 0
+    for (const element of content) {
+      const b = rectOf(element)
+      if (!b) continue
+      const id = String(element.elementId ?? '')
+      if (rectHitsCircle(b, cx, cy, r)) {
+        issues.push({
+          severity: 'blocker',
+          category: 'wheel-nav',
+          page: pageNumber,
+          elementId: id,
+          description: `正文元素压住轮毂圆（轮心 ${Math.round(cx)},${Math.round(cy)}，半径 ${Math.round(r)}）`,
+          suggestion: '正文一律从配方返回的 contentX 起排；轮毂被压住时章节导航就废了'
+        })
+      } else if (viewport && holeIsRing && rectHitsCircle(b, cx, cy, ringR)) {
+        issues.push({
+          severity: 'blocker',
+          category: 'wheel-nav',
+          page: pageNumber,
+          elementId: id,
+          description: `正文元素压住首屏轮盘（轮心 ${Math.round(cx)},${Math.round(cy)}，外半径 ${Math.round(ringR)}）`,
+          suggestion: '首屏正文让开整环：贴着环外缘排，文字框右沿不要探进环内'
+        })
+      } else if (viewport && !holeIsRing && rectsOverlap(b, viewport, 1)) {
+        issues.push({
+          severity: 'blocker',
+          category: 'wheel-nav',
+          page: pageNumber,
+          elementId: id,
+          description: `正文元素进入轮盘视窗（视窗 ${viewport.map((n) => Math.round(n)).join(',')}）`,
+          suggestion: '视窗里只放轮盘自己的元素；配图挪到 contentX 右侧，或放进章节面板当纹理'
+        })
+      }
+    }
+  }
+
+  if (hubIndex >= 0 && maskIndex >= 0 && hubIndex > maskIndex) {
+    issues.push({
+      severity: 'warning',
+      category: 'wheel-nav',
+      page: pageNumber,
+      elementId: WHEEL_HUB_ID,
+      description: '轮毂排在遮罩之上，遮罩裁不掉它',
+      suggestion: '把 wheel-hub 与 wheel-hub-mark 挪到 wheel-mask 之前：排在遮罩之上的元素永远不会被视窗裁掉，配图一贴边就会压住轮毂'
+    })
+  }
+
+  if (hubBounds && viewport && !rectContains(viewport, hubBounds)) {
+    issues.push({
+      severity: 'warning',
+      category: 'wheel-nav',
+      page: pageNumber,
+      elementId: WHEEL_HUB_ID,
+      description: '轮毂伸出视窗，会被遮罩切掉一条边',
+      suggestion: '把轮心左移或把视窗加宽，让轮毂完整落在视窗内并留 8–12pt 间隙'
+    })
+  }
+
+  const bySrc = new Map<string, string[]>()
+  for (const element of elements) {
+    if (String(element.elementType ?? '') !== 'image') continue
+    const src = typeof element.src === 'string' ? element.src.trim() : ''
+    if (src === '') continue
+    // 低透明度纹理是故意叠在底色上的，不算撞图
+    if (typeof element.opacity === 'number' && element.opacity < 0.6) continue
+    const ids = bySrc.get(src) ?? []
+    ids.push(String(element.elementId ?? ''))
+    bySrc.set(src, ids)
+  }
+  for (const [src, ids] of bySrc) {
+    if (ids.length < 2) continue
+    issues.push({
+      severity: 'warning',
+      category: 'wheel-nav',
+      page: pageNumber,
+      elementId: ids[1],
+      description: `本页 ${ids.length} 张图同源（${src}）：${ids.join(' / ')}`,
+      suggestion: '章节配图换一张与扇段不同的图；同图并排会被读成复制粘贴'
+    })
+  }
+}
+
 export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page>): VisualBalanceReport {
   const [cw, ch] = Array.isArray(deck.size) && deck.size.length === 2 ? deck.size : CANVAS_FALLBACK
   const canvasArea = Math.max(1, cw * ch)
@@ -462,6 +634,9 @@ export function analyzeVisualBalance(deck: Presentation, pages: Map<string, Page
     })
 
     // --- 规则 ---
+
+    // 轮盘导航：内容不得压轮毂 / 进视窗，hub 必须在遮罩之下
+    checkWheelNav(pageNumber, elements, issues)
 
     // 字号阶梯：一页有 ≥2 个文字元素时，极差应 ≥1.3
     if (textCount >= 2 && typeScaleRatio !== null && typeScaleRatio < 1.3) {

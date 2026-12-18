@@ -1,6 +1,6 @@
 {
   "name": "radial-chapter-wheel",
-  "version": "1.1",
+  "version": "1.2",
   "tool": "ppt_wheel_recipe",
   "positioning": {
     "type": "chapter-navigation",
@@ -30,18 +30,37 @@
   "section": {
     "width": 480,
     "height": 480,
-    "cx": 240,
+    "cx": 210,
     "cy": 270,
     "outerR": 240,
     "innerR": 130,
     "gapDeg": 8,
+    "hubR": 80,
     "viewport": {
       "x": 0,
       "y": 60,
-      "w": 280,
+      "w": 300,
       "h": 460
     },
-    "bodyX": 340
+    "bodyX": 345,
+    "contentZone": {
+      "withoutPanel": [345, 60, 547, 460],
+      "withPanel": [345, 60, 375, 460]
+    },
+    "panel": {
+      "x": 745,
+      "y": 60,
+      "w": 215,
+      "h": 460,
+      "inset": 26,
+      "gapToContent": 25,
+      "optional": true
+    },
+    "geometryRules": [
+      "hub right edge = cx + hubR must stay >= 4pt inside the viewport right edge",
+      "right sector inner arc leftmost point = cx + innerR*cos(halfSpan - gap/2) must be >= viewport right edge, else a sector sliver shows at the viewport line (N=3 shows a visible sector, not a sliver)",
+      "content starts at contentX; nothing but wheel-* elements may sit inside the viewport"
+    ]
   },
   "rotationFormula": "rot_i = normalize360(-360*i/N)",
   "rotations": {
@@ -81,25 +100,37 @@
     "type": "rect",
     "w": 2,
     "h": 48,
-    "x": 334,
+    "x": 306,
     "y": 246
   },
   "hub": {
-    "w": 180,
-    "h": 180,
-    "mark": "A/B"
+    "w": 160,
+    "h": 160,
+    "mark": "A/B",
+    "zOrder": "below wheel-mask (elements above the mask are never clipped by the viewport, so a chapter image touching the viewport edge covers the hub)"
   },
+  "zOrder": [
+    "wheel-sector-*",
+    "wheel-hub",
+    "wheel-hub-mark",
+    "wheel-mask",
+    "wheel-pointer",
+    "wheel-fade-top",
+    "wheel-fade-bottom",
+    "wheel-viewport-rule",
+    "wheel-label-* | wheel-panel*"
+  ],
   "fades": {
     "top": [
       0,
       60,
-      280,
+      300,
       48
     ],
     "bottom": [
       0,
       472,
-      280,
+      300,
       48
     ],
     "stops": [
@@ -113,6 +144,10 @@
     "warning": "shape + fill.type=image exports p:sp and loses a:xfrm rot; use image + cropShape to keep p:pic rot"
   },
   "checks": [
+    "hub and hub-mark are ordered before wheel-mask",
+    "no non-wheel element inside the viewport; content starts at contentX",
+    "chapter art is not the same src as a sector image; art uses fit:cover",
+    "deck_visual_balance wheel-nav category has 0 blockers",
     "p:pic same off/ext/rot",
     "pointer bbox constant",
     "progress fill/track=N/M",

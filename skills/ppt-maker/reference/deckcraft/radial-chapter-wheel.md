@@ -65,16 +65,24 @@
 | 项 | 首屏 | 章节页 |
 | --- | --- | --- |
 | 环方框 | 300×300 | 480×480 |
-| 中心 | (480,300) | (240,270) |
+| 中心 | (480,300) | (210,270) |
 | 外半径 R / 内半径 r | 150 / 80 | 240 / 130 |
 | 扇段缺口 gap | 8° | 8° |
-| 视窗 | — | x=0–280, y=60–520 |
-| 主体起点 | — | x=340 |
+| 视窗 | — | x=0–300, y=60–520 |
+| 主体起点 | — | x=345（配方返回的 `contentX`） |
 | 旋转 | 0 | `rot_i = normalize360(-360×i/N)` |
 | 转场 | — | Morph 1700ms（`p14:dur=1700`） |
-| 指针 | — | 2×48px 竖线，x=334，固定 |
-| 中心 hub | 120×120 图片 | 180×180 图片 + 静态 A/B |
-| 上下柔化 | — | 280×48，cream→`#F6F4EF00` |
+| 指针 | — | 2×48px 竖线，x=306，固定 |
+| 中心 hub | 120×120 图片 | 160×160 图片（半径 80）+ 静态 A/B |
+| 上下柔化 | — | 300×48，cream→`#F6F4EF00` |
+| 章节面板 | — | 可选，x=745–960, y=60–520 |
+
+**章节页几何是解出来的，不是随手摆的**（配方里写死并带自检警告）：
+
+- 轮毂右缘 = 轮心 + hubR = 210 + 80 = 290，距视窗线 300 留 10pt → 轮毂完整可见，不贴边。
+- 右侧扇段内弧最左点 = 轮心 + r·cos(半扇角 − gap/2)；N=4 时 = 210 + 130·cos41° ≈ 308 > 300 → 视窗边不露扇段残边。
+- N=3 时半扇角更大，内弧会探进视窗，属于**可见扇段**而不是残边；N=2 相邻扇段在对面，视窗里看不到相邻部分，建议改进度条。
+- 改轮心/视窗/hubR 任意一个，另外两个都要重算，否则要么轮毂被切、要么视窗边露残边。
 
 **N 与旋转**：
 
@@ -87,7 +95,7 @@
 | 6 | 0, 300, 240, 180, 120, 60 | 可用，需保证标签不挤 |
 | 7–8 | −360×i/N | 只做结构，视觉需另调 |
 
-四个/六个扇段**必须同 bounds、同 rot**；旋转轴心 = 共同包围盒中心（本例 240,270）。
+四个/六个扇段**必须同 bounds、同 rot**；旋转轴心 = 共同包围盒中心（章节页 210,270）。
 
 ## 4. 实现要点（PPTX/PPTD）
 
@@ -96,7 +104,7 @@
 ```yaml
 - elementId: wheel-sector-a
   elementType: image
-  bounds: [0, 30, 480, 480]
+  bounds: [-30, 30, 480, 480]   # 轮心 (210,270)，方框 480×480；路径用 viewBox 局部坐标，不随轮心变
   rotation: 0
   src: media/ring-a.png
   cropShape:
@@ -111,28 +119,38 @@
 
 - `wheel-mask`：全页 cream 矩形，挖**当前视窗**矩形孔；共享 id。
 - 首屏：mask 是第一个元素（cream，在环/文字之下），孔 = 完整环区域；视觉不可见。
-- 章节页：mask 在环之上、文字之下；孔 = x0–280/y60–520。
-- `wheel-viewport-rule`：x=280 的 1px 细线。
+- 章节页：mask 在环之上、文字之下；孔 = x0–300/y60–520。
+- `wheel-viewport-rule`：x=300 的 1pt 细线（`#D6CEC0`）。
 - `wheel-fade-top` / `wheel-fade-bottom`：上下各 48px 渐变。
+
+**hub 与 hub 字必须排在遮罩之下**（生成顺序：扇段 → hub → hub 字 → 遮罩 → 指针 → 渐变 → 视窗线 → 面板）。遮罩是整页纸色、只在视窗开孔，排在它**之上**的元素永远不会被视窗裁掉——章节配图一旦贴到视窗边就会压住轮毂，页面不报错，只是静默变丑。这是本范式最常见的静默故障，`deck_visual_balance` 的 `wheel-nav` 类别会拦。
 
 > **已知限制**：遮罩孔从“全环”变“视窗”时，PowerPoint Morph 仍会交叉淡化，封面→A 有约 0.6s 鬼影；共享遮罩只能缩短，不能彻底消除。彻底方案是页面背景遮罩/视频合成，当前 PPTD 不支持。
 
 ### 4.3 中心与指针
 
-- `wheel-hub`：image 填充圆；`wheel-hub-mark`：静态 A/B/节号，放在 hub 上，不随环转。
-- `wheel-pointer`：2×48px 竖线，固定在视窗右缘；不要用三角（像翻页按钮）。
+- `wheel-hub`：image 填充圆，章节页 160×160，**排在遮罩之下**；`wheel-hub-mark`：静态 A/B/节号，放在 hub 上，不随环转，同样在遮罩之下。
+- `wheel-pointer`：2×48px 竖线，固定在视窗右缘外 6pt（x=306）；不要用三角（像翻页按钮）。
 - 扇段文字**不要**放在旋转图形里（会倒字）；用静态 `wheel-hub-mark` / kicker / 标题承载。
 
 ### 4.4 内容与字体
 
 - 每页 ≥4 角色：标题（华文中宋）、正文（微软雅黑）、数据（Times Bold）、重点（微软雅黑 Bold 琥珀）；引语/图注按需。
 - 一套 ≤2 中文字族 + 1 Latin + 1 数字；本范式建议 华文中宋 + 微软雅黑 + Georgia + Times。
-- 章节页主体 x=340，数据/正文大字；不要把正文压到环上。
+- 章节页主体从 `contentX=345` 起排，**视窗（x<300）里只放轮盘自己的元素**；配图要么放正文列，要么放进章节面板当纹理。
+- 中文段落不用手动写 `lang` / `eaLnBrk` / `hangingPunct`：引擎检测到中日韩文字会自动补东亚断行与标点溢出（纯拉丁文本不动）。
+
+### 4.5 章节面板（可选）
+
+传 `panel: { numeral, caption?, image?, imageOpacity? }` 时，配方在右侧生成一条深色竖带（`wheel-panel*`）：渐变底 + 等比裁切的低透明度纹理 + 金色细线 + 大号序号 + 小字。作用有两个：给章节页一个右锚点（否则左轮盘右文字会显得左密右疏），并把正文右界自动收到面板左侧（`contentZone`）。纹理图用 `fit: "cover"`——引擎按原图尺寸算裁切比例，不会把圆盘拉成长条。
 
 ## 5. 检查清单（硬门槛）
 
 - [ ] 首屏完整环 + 中心 hub；全册只有一个轮盘。
 - [ ] 章节页露出**当前节 + 相邻节各一部分**；不是只露一个楔形。
+- [ ] hub 与 hub 字排在 `wheel-mask` **之前**（之下）；正文从 `contentX` 起排，视窗里没有非 `wheel-*` 元素。
+- [ ] 章节配图不与扇段同源；配图用 `fit: "cover"`，不拉伸。
+- [ ] `deck_visual_balance` 的 `wheel-nav` 类别 0 blocker。
 - [ ] 同节 ≥2 页时 bounds/rotation 不变；切节整环转，不是直接换标签。
 - [ ] 四个扇段都导出为 `p:pic`，`a:off/a:ext` 相同、`a:xfrm rot` 相同；中心 = 共同包围盒中心。
 - [ ] 指针 off/ext/rot 跨页不变；MP4 帧里指针 bbox 恒定。
@@ -169,22 +187,27 @@
 若全册有 3–6 个清晰章节，且需要持续导航，使用「章节导航环」：
 - 首屏：完整环形目录（N 节）+ 中心 hub；一册一次。
 - 章节页：环放大左移，左侧视窗露当前节 + 相邻节各一部分；主体在右。
+- 用 ppt_wheel_recipe 生成轮盘元素，正文从返回的 contentX 起排；视窗里只放 wheel-* 元素。
+- hub 与 hub 字排在遮罩之下；章节配图不与扇段同源，用 fit:"cover"。
+- 需要右锚点时传 panel（序号 + 小字 + 可选纹理），正文右界自动收到面板左侧。
 - 同节多页轮盘不动；切节整环旋转，rot_i=-360×i/N，Morph 1700ms。
 - 四个 p:pic 扇段同 bounds/同 rot；指针固定竖线；进度 N/M 同源。
 - 不用于决策/抽奖/数据比例；2 节用进度条；>6 节用侧边目录。
-- 导出后跑 deck_motion_audit + ppt_check + deck_font_contract，并抽 MP4 帧验证。
+- 导出后跑 deck_visual_balance（wheel-nav 0 blocker）+ deck_motion_audit + ppt_check + deck_font_contract，并抽 MP4 帧验证。
 ```
 
 ## 9. 代码入口
 
-- 工具：`ppt_wheel_recipe`（第 15 个工具）。输入 `chapters` / `activeIndex` / `mode` / `sectorImages` / `hubImage` / `hubMark` / `page`；输出 `elements[]`、`ops[]`、`rotation`、`warnings[]`。
+- 工具：`ppt_wheel_recipe`（第 15 个工具）。输入 `chapters` / `activeIndex` / `mode` / `sectorImages` / `hubImage` / `hubMark` / `hubMarkColor` / `panel` / `page`；输出 `elements[]`、`ops[]`、`rotation`、`viewport`、`contentX`、`contentZone`、`warnings[]`。
 - 生成器：`src/core/deckcraft/wheel-nav-recipe.ts`：`buildWheelNavRecipe` / `wheelNavRotation` / `annularSectorPath`。
-- 测试：`tests/wheel-nav-recipe.test.ts`（9/9）；工具计数在 `tests/tools-e2e.test.ts` / `tests/host-contract.test.ts`（15）。
+- 守卫：`src/core/deckcraft/visual-balance.ts` 的 `wheel-nav` 类别（内容压轮毂 / 进视窗 = blocker；hub 排序、hub 出视窗、同源配图 = warning）。
+- 测试：`tests/wheel-nav-recipe.test.ts`（15）、`tests/visual-balance-wheel.test.ts`（6）、`tests/engine-image-fit.test.ts`（8）；工具计数在 `tests/tools-e2e.test.ts` / `tests/host-contract.test.ts`（15）。
 - 只读生成，不直接写工程；把 `elements[]` 交给 `ppt_edit add_element`，或把 `ops[]` 交给 `ppt_edit`。写入前先清理旧 `wheel-*` 元素，避免 id 冲突。
 
 ## 10. 样张与已知问题
 
 - 主样张：`deckcraft-wheel-nav-final`（A/B/C/D，5 页，图片扇段/中心 hub/渐变/竖线指针）。
 - 变体：`deckcraft-wheel-nav-variants`（N=2/3/5/6，8 页，8/8 断言）。
+- 旧几何（轮心 240,270 / 视窗 280 / hub 180 排在遮罩之上）已废弃：那种排法下章节配图会压住轮毂，轮毂自己还会被遮罩切边。用 `ppt_wheel_recipe` 重新生成即可；旧工程跑 `deck_visual_balance` 会逐页标出遗留问题。
 - 已知：封面→A 约 0.6s 遮罩鬼影（Morph 几何交叉淡化）；素材为抽象纹理，不是实拍照片；WPS 未验证。
 - 这些是**当前实现边界**，不是“已完全解决”；使用前按项目决定是否接受，或改用硬切/静态。

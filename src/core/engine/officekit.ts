@@ -38,6 +38,7 @@ import {
   getShapeStroke,
   getGroupChildren,
   getShapeId,
+  getShapeImageIntrinsicSize,
   getShapeKind,
   getSlideIndex,
   getSlideLayoutPartName,
@@ -58,6 +59,7 @@ import {
   setParagraphIndent,
   setParagraphLineSpacing,
   setParagraphSpacing,
+  setParagraphTypography,
   setPresentationFonts,
   setPresentationTheme,
   setShapeAnimation,
@@ -82,6 +84,7 @@ import {
   setShapeStrokeDash,
   setShapeTextAnchor,
   setShapeTextDirection,
+  setShapeTextLanguage,
   setShapeAdjustValues,
   setShapeTextMargins,
   setShapeTextWrap,
@@ -886,6 +889,32 @@ function splitFormulas(specs: ParagraphSpec[], ctx: BuildContext, where: string)
   })
 }
 
+const CJK_IDEOGRAPH = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/
+const CJK_KANA = /[\u3040-\u30ff]/
+const CJK_HANGUL = /[\uac00-\ud7af]/
+
+/**
+ * 中日韩文字的排版属性：段落开东亚断行与标点溢出、run 标语言。
+ * 不写这些属性时 PowerPoint 按拉丁规则断行，中文标点会跑到行首、数字与西文会被拆开。
+ * 纯拉丁文本不碰，避免影响英文排版。
+ */
+function applyCjkTypography(shape: SlideShapeData, text: string, paragraphCount: number): void {
+  if (!CJK_IDEOGRAPH.test(text) && !CJK_KANA.test(text) && !CJK_HANGUL.test(text)) return
+  const lang = CJK_KANA.test(text) ? 'ja-JP' : CJK_HANGUL.test(text) ? 'ko-KR' : 'zh-CN'
+  try {
+    setShapeTextLanguage(shape, lang)
+  } catch {
+    // 语言标记只是排版增强，写不进去不影响导出
+  }
+  for (let index = 0; index < paragraphCount; index += 1) {
+    try {
+      setParagraphTypography(shape, index, { asianLineBreak: true, hangingPunctuation: true })
+    } catch {
+      // 同上：拿不到段落就跳过
+    }
+  }
+}
+
 function buildText(
   slide: SlideData,
   element: Record<string, unknown>,
@@ -924,6 +953,7 @@ function buildText(
   }
   setShapeParagraphs(shape, specsToWrite)
   writeLineBreaks({ shape }, specs)
+  applyCjkTypography(shape, text, specsToWrite.length)
   applyParagraphMetrics(shape, parsed.paragraphs, base)
   applyParagraphBullets(shape, parsed.paragraphs)
   applyTextBodyProps(shape, base, ctx.warnings, where)
@@ -1028,8 +1058,50 @@ function buildPlaceholder(
       runs: [{ text: label, format: { size: fontSize, color } }]
     }
   ])
+  applyCjkTypography(shape, label, 1)
   applyCommonGeometry(shape, element as ElementBase, ctx, where)
   return shape
+}
+
+/** fit 归一化：PPTD 里既写 `fit: cover` 也写 `fit: { mode: 'cover' }`。 */
+function fitModeOf(raw: unknown): 'cover' | 'contain' | 'fill' | undefined {
+  const mode = typeof raw === 'string' ? raw : raw && typeof raw === 'object' ? (raw as { mode?: unknown }).mode : undefined
+  return mode === 'cover' || mode === 'contain' || mode === 'fill' ? mode : undefined
+}
+
+/** 原图宽高比；库只认 PNG/JPEG 头，读不到时返回 null。 */
+function intrinsicRatioOf(shape: SlideShapeData): number | null {
+  let intrinsic: { width: number; height: number } | null = null
+  try {
+    intrinsic = getShapeImageIntrinsicSize(shape)
+  } catch {
+    return null
+  }
+  if (!intrinsic || !(intrinsic.width > 0) || !(intrinsic.height > 0)) return null
+  return intrinsic.width / intrinsic.height
+}
+
+/**
+ * cover 的等比裁切：算出四边要裁掉的比例（0–1），交给 setShapeImageCrop 写 srcRect，
+ * 剩下的部分再拉伸填满框——比例不变，所以圆盘还是圆盘、人脸不变形。
+ * 拿不到原图尺寸时返回 null，调用方退回拉伸。
+ */
+function coverCropOf(
+  shape: SlideShapeData,
+  boxW: number,
+  boxH: number
+): { left: number; right: number; top: number; bottom: number } | null {
+  if (!(boxW > 0) || !(boxH > 0)) return null
+  const srcRatio = intrinsicRatioOf(shape)
+  if (srcRatio === null) return null
+  const boxRatio = boxW / boxH
+  if (Math.abs(srcRatio / boxRatio - 1) < 0.005) return null
+  if (srcRatio > boxRatio) {
+    const cut = (1 - boxRatio / srcRatio) / 2
+    return { left: cut, right: cut, top: 0, bottom: 0 }
+  }
+  const cut = (1 - srcRatio / boxRatio) / 2
+  return { left: 0, right: 0, top: cut, bottom: cut }
 }
 
 function buildImage(
@@ -1042,12 +1114,8 @@ function buildImage(
 ): SlideShapeData | null {
   const where = `元素 ${String(element.elementId)}`
   const [x, y, w, h] = (element.bounds as number[]) ?? [0, 0, 100, 100]
-  const fit = (element.fit as { mode?: string } | undefined)?.mode
+  const fit = fitModeOf(element.fit)
   const engineFit = fit === 'contain' ? 'contain' : 'fill'
-  if (fit === 'cover' || fit === undefined) {
-    // cover ≈ fill unless crop given; cover needs intrinsic size the library
-    // only reads for PNG/JPEG — approximate with fill + crop.
-  }
   const shape = addSlideImage(slide, bytes, { x: toEmu(x), y: toEmu(y), w: toEmu(w), h: toEmu(h), fit: engineFit })
   const crop = element.crop as { left?: number; top?: number; right?: number; bottom?: number } | undefined
   if (crop) {
@@ -1057,6 +1125,27 @@ function buildImage(
       right: crop.right ?? 0,
       bottom: crop.bottom ?? 0
     })
+  } else if (fit === 'cover') {
+    // 显式 crop 优先；只有 fit:"cover" 时才自动裁切，保证不拉伸。
+    const auto = coverCropOf(shape, w, h)
+    if (auto) {
+      try {
+        setShapeImageCrop(shape, auto)
+      } catch {
+        ctx.warnings.push(`${where}：fit:"cover" 裁切写入失败，已按拉伸填充`)
+      }
+    }
+  } else if (fit === undefined && w > 0 && h > 0) {
+    // 缺省按拉伸填充（兼容旧工程），但比例明显不对时给构建告警——静默变形是最难查的一类问题。
+    const srcRatio = intrinsicRatioOf(shape)
+    if (srcRatio !== null) {
+      const skew = Math.abs(w / h / srcRatio - 1)
+      if (skew > 0.06) {
+        ctx.warnings.push(
+          `${where}：未指定 fit，按拉伸填充，宽高比偏离原图 ${(skew * 100).toFixed(0)}%；要等比裁切请写 fit:"cover"`
+        )
+      }
+    }
   }
   const cropShape = element.cropShape as Record<string, unknown> | undefined
   if (cropShape && typeof cropShape.shapeName === 'string' && cropShape.shapeName !== 'rect') {

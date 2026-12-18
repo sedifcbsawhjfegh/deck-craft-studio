@@ -648,7 +648,10 @@ interface ImageFit {
   mode: "fill" | "contain" | "cover";
   // fill    拉伸铺满（可变形）
   // contain 等比缩放至完整容纳（可能留白）
-  // cover   等比缩放至铺满并裁掉溢出（默认）
+  // cover   等比缩放至铺满并裁掉溢出：引擎按原图尺寸算 srcRect，比例不变；
+  //         读不到原图尺寸（非 PNG/JPEG 头）时退回拉伸
+  // 缺省（不写 fit）按 fill 拉伸以兼容旧工程；宽高比偏离原图 >6% 时构建会告警，
+  // 要等比裁切请显式写 fit: "cover"。显式 crop 优先于 fit。
 }
 
 /**
@@ -678,8 +681,8 @@ interface GradientFill {
 interface ImageFill {
   type: "image";
   src: string;                  // 工程内相对路径（jpg/jpeg/png/gif）
-  fit?: "fill" | "contain" | "cover";  // 默认 "cover"
-  crop?: ImageCrop;             // 裁剪必先应用（渲染次序：crop → fit）
+  fit?: "fill" | "contain" | "cover";  // 目前只对 elementType:"image" 生效；形状/背景的图片填充按拉伸铺满
+  crop?: ImageCrop;             // 裁剪必先应用（渲染次序：crop → fit）；同样只对 image 元素生效
   opacity?: number;             // [0, 1]，默认 1
   /**
    * 仅页面背景（§4.1 `Page.background`、§3.4 `MasterSpec.background`）生效：
@@ -941,7 +944,7 @@ interface Image extends ElementBase {
   elementType: "image";
   src: string;                  // 必填；工程内相对路径（jpg/jpeg/png/gif）
   cropShape?: ShapeDef;         // 裁剪形状；默认矩形（不裁形）
-  fit?: "fill" | "contain" | "cover";   // 默认 "cover"（语义见 §5 ImageFit）
+  fit?: "fill" | "contain" | "cover" | ImageFit;   // 缺省按拉伸（fill）；语义见 §5 ImageFit
   crop?: ImageCrop;             // 裁剪必先应用（见下渲染次序）
   rotation?: number;            // 默认 0
   opacity?: number;             // 默认 1；[0, 1]

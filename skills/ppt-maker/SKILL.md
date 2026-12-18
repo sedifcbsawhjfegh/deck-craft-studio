@@ -66,7 +66,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 
 **轮盘不是装饰**：任何轮盘都必须有导航或进度语义；纯装饰转动会被 `deck_motion_audit` 的 motion-design 规则拦住。
 
-**章节轮盘定位**：只有“全册 3–6 个清晰章节、需要持续导航”时才用**章节导航环**；首屏完整环，章节页左视窗露当前节 + 相邻节各一部分，切节整环转（`rot_i=-360×i/N`），同节多页轮盘不动。它不是决策/抽奖轮盘，也不是数据比例图；2 节用进度条，>6 节用侧边目录。四个扇段用 `elementType: image` + `cropShape`（不要用 `shape.fill.image`，否则 rot 丢失），指针固定竖线，进度 N/M 同源。完整范式、参数、检查清单与已知鬼影限制见 [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)。
+**章节轮盘定位**：只有“全册 3–6 个清晰章节、需要持续导航”时才用**章节导航环**；首屏完整环，章节页左视窗露当前节 + 相邻节各一部分，切节整环转（`rot_i=-360×i/N`），同节多页轮盘不动。它不是决策/抽奖轮盘，也不是数据比例图；2 节用进度条，>6 节用侧边目录。四个扇段用 `elementType: image` + `cropShape`（不要用 `shape.fill.image`，否则 rot 丢失），指针固定竖线，进度 N/M 同源。**章节页三条硬规矩**：hub 与 hub 字必须排在 `wheel-mask` 之下（排在遮罩上的元素永远不会被视窗裁掉，配图一贴边就压住轮毂）；正文从配方返回的 `contentX` 起排，视窗里只放 `wheel-*` 元素；章节配图不与扇段同源、用 `fit: "cover"` 不拉伸。违反时页面不报错、只是静默变丑，`deck_visual_balance` 的 `wheel-nav` 类别会拦（压轮毂/进视窗 = blocker）。需要右锚点就传 `panel`。完整范式、参数、检查清单与已知鬼影限制见 [reference/deckcraft/radial-chapter-wheel.md](reference/deckcraft/radial-chapter-wheel.md)。
 
 **弧形亮窗定位**（详见 [arc-window-wheel.md](reference/deckcraft/arc-window-wheel.md)）：整册共用 1–3 张图、要页间连续感时用**弧形亮窗**——`shapeName: custom` + `viewBox: [1000, 998.9333]` + 4 扇叶 `path`，`fill: { type: slideBackground }` 透出**页面背景层**，背景写 `fillRect: [0, -0.09, 0, -0.09]` 出血让两层取景不同。层栈固定为 背景 → 顶层图 → 压暗 → 轮盘 → 文字，压暗必须在轮盘下层。**硬约束：文本栏任一点须满足 `r < innerR - 4` 或 `r > outerR + 4`**，落进环带就是白字压亮扇叶、导出后看不见；巨轮预设（内洞覆盖画布中部）要把文本栏右移到 x ≥ 84。轮盘 4 重对称，`rot mod 90` 相同则外观一致——相邻页差 90 的倍数读成持续旋转，差 15–30° 读成姿态变化。目标页的共用元素不能带入场动画（否则 `duplicate-entrance` blocker）。它与章节导航环无关：那个是图片扇段 + 中心 hub 的导航件。
 
@@ -86,6 +86,8 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 | WPS | 使用者本机复核可用（2026-12-13）；仓库无自动化测试 | 仍需在目标机器人工开一次；逐特性覆盖未记录，不承诺全特性一致 |
 | MP4（`CreateVideo`） | 无音轨；导出器会在动画间插间隔，时长被拉伸 | 编排真值看 `p:timing`；MP4 只证明「动画确实发生」 |
 | `useBgFill` 折射窗 | 背景按**形状自身 bbox** 重铺，不按画布取样 | 纯色背景只会透纯色；要对齐须同源图 + 同 bounds + `cover` |
+| 图片 `fit` | `cover` 是**真裁切**：引擎按原图尺寸算 srcRect 再拉伸填满框，比例不变；`contain` 等比留白；缺省或 `fill` 为拉伸。显式 `crop` 优先于 `fit` | 读不到原图尺寸（非 PNG/JPEG 头）时退回拉伸，页面会出现变形图——换 PNG/JPEG |
+| 中日韩段落排版属性 | 引擎检测到中日韩文字自动写 `lang` + `eaLnBrk` + `hangingPunct`（纯拉丁文本不动），中文标点不再落到行首 | 需要特殊断行时在页面上手工覆盖段落属性 |
 | custGeom 多子路径挖洞 | 非零填充取并集，子路径方向不可控 | 单扇叶 `cropShape`，或大圆 + 弧形洞 |
 | 元素超出画布 | 默认阻断导出 | 显式 `allowOverflow: true`（降为 warning） |
 | `add_page` 直接带 `background` / `pageType` | **静默丢弃** | 改用 `update_page` + `patch: { background }` |
@@ -103,7 +105,7 @@ description: 精演工坊 DeckCraft Studio：只要任务涉及 PPT、PowerPoint
 |---|---|---|
 | `ppt_themes` | 列出内置设计系统 | `themes[]`，`executable: true` 的主题能直接写入主题表 |
 | `ppt_create` | 新建工程 | `manifest.revision`（=0，之后所有写操作的基准） |
-| `ppt_wheel_recipe` | 生成章节导航环元素配方（只读；N=2–8、图片扇段、遮罩、hub、指针、渐变） | `elements[]`、`ops[]`、`rotation`、`warnings[]` |
+| `ppt_wheel_recipe` | 生成章节导航环元素配方（只读；N=2–8、图片扇段、遮罩、hub、指针、渐变、视窗线、可选右侧章节面板） | `elements[]`、`ops[]`、`rotation`、`viewport`、`contentX`、`contentZone`、`warnings[]` |
 | `ppt_arc_window_recipe` | 生成弧形亮窗（折射窗轮盘）配方（只读；背景出血 + 顶层图 + 压暗 + 4 扇叶 useBgFill、5 档预设、填充变体、文本环带安全校验） | `background`、`elements[]`、`ops[]`、`textZones[]`、`warnings[]` |
 | `ppt_compass_wheel_recipe` | 生成章节罗盘轮盘配方（只读；扇叶=章节、三态明暗、指针恒指当前章、进入新章轮缘脉冲、正文安全区与贴轮盘告警；给 plan 可整册排程并直接产出逐页 ops）。三种 style：`mechanical`（默认，四色扇面+实心表圈，一直转）、`compass`（单色轻量）、`dial`（36 根细刻度仪表，章界退一格、章内静，适合学术严肃题材） | `elements[]`、`textZone`、`textWarnings[]`、`schedule[]`、`ops[]`、`warnings[]`；详见 [compass-wheel.md](reference/deckcraft/compass-wheel.md) |
 | `ppt_edit` | 批量原子编辑（一次一串 ops，任一失败整批不落盘） | `revision`、`warnings` |
