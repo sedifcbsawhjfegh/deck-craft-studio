@@ -207,13 +207,15 @@
 | 检查 | 结果 |
 | --- | --- |
 | `npm run typecheck` | 通过（host + client 两份 tsconfig） |
-| `npm run build` | 通过；`lib/index.js` 1,317,955 B（内容未变）、`lib/client.js` 325,823 B |
+| `npm run build` | 通过；`lib/index.js` 1,451,286 B（轮盘配方 / 引擎 / 质检改动后重建）、`lib/client.js` 325,823 B（内容未变） |
 | `npm run build:preview` | 通过；README 浅/深截图按 `#intent=1` 重出（含引用 + move + 运动路线三条芯片与路线回显） |
 | `npm run check:mounts` | 全绿 |
 | `npm run check:pack` | 通过，252 个包文件（入口/图标/挂载/白名单齐全） |
-| **全量 Vitest** | **80 files passed / 1 skipped；701 tests passed / 3 skipped；exit 0，539.6s**（串行 + 12GB 堆；SVG 环境已就绪）。字体用例依赖系统 PATH 里有 `reg.exe`，精简 PATH 下会假失败（非代码回归） |
+| **全量 Vitest** | **83 files passed / 3 failed / 1 skipped；788 tests passed / 5 failed / 3 skipped；约 1230s**（串行 + 12GB 堆；SVG 环境已就绪）。5 条失败**全部是 TestTimeoutError**：`chart-pattern-labels` 1 条（120s）、`qa-ledger` 2 条（20s）、`reverse-corpus` 2 条（120s，`tpl-badge-blue-desens` / `tpl-badge-red-desens`）。其中 `qa-ledger` 与 `chart-pattern-labels` 已在干净树（`git stash push -u`）复跑得到同样超时，判定为既有重文件在本机负载下的超时，非本次改动引入；`reverse-corpus` 两条与 `chart-pattern-labels` 同属 tpl-badge 语料族，未单独做干净树基线。字体用例依赖系统 PATH 里有 `reg.exe`，精简 PATH 下会假失败（非代码回归） |
 | `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移 |
 | 独立 smoke | `node scripts/smoke-isolated.mjs` 通过（19 工具、2 页渲染、质检 pass、PPTX+PDF postflight ok、成品审计 2 页 Morph byObject），结果落 `.artifacts/isolated-smoke-*/result.json` |
+
+本轮（轮盘章节页根治）只重跑了 `typecheck`、`build` 与全量 Vitest；`build:preview`、`check:mounts`、`check:pack`、独立 smoke 四行仍是上一轮全量验收的记录，未在本轮重跑。轮盘改动的端到端验证走的是「用新配方重生成样板工程 → 真实引擎构建 → 保存 PPTX → 质检 0 条 wheel-nav 告警 → PowerPoint COM 实渲出图」，样板工程本身未被改动。
 
 跳过的 3 条用例：`corpus-roundtrip` 的红线抽查 1 条（`tests/corpus/sensitive-words.txt` 只在本机存在，缺件时 skip）；`render-fidelity-integration` 2 条（需 `DECK_RENDER_INTEGRATION=1` 显式开启）。SVG 页用例**本机已实跑**：`node scripts/prepare-vendor-env.mjs` 准备 vendored 环境，**需 Python ≥3.11**，`PYTHON` 要给解释器绝对路径（写 `py -3.13` 会被判不可用），默认源 `https://pypi.org/simple`；wheel CDN 不可达时用 `PIP_INDEX` 显式换镜像。工程目录必须落在工作区内——vendored Python 是子进程，部分 Windows 沙箱只放行工作区写入，建在系统 TEMP 会报 `PermissionError [Errno 13]`。
 
