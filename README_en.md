@@ -75,7 +75,9 @@ Three wheel recipes generate ready-to-apply elements (and `ppt_edit` ops):
 
 ## Install
 
-The DSH Desktop `desktop` profile is owned by the Electron app: choose this directory in **Plugins → Add plugin**. The CLI helper refuses that profile rather than pretending to install. Other CLI-manageable profiles are covered in [INSTALL.md](INSTALL.md).
+Published on npm as **[deck-craft-studio](https://www.npmjs.com/package/deck-craft-studio)**. The easiest path is to tell DSH: "install the npm package deck-craft-studio and enable it." CLI-manageable profiles can also run `dsh plugin add deck-craft-studio` (install-only; the package ships prebuilt `lib/`).
+
+The DSH Desktop `desktop` profile is owned by the Electron app: choose this directory in **Plugins → Add plugin** (or let DSH run its own host install entry with the sentence above). The CLI helper refuses that profile rather than pretending to install. Other CLI-manageable profiles are covered in [INSTALL.md](INSTALL.md).
 
 During migration, do not trigger both the old PPT Maker and this plugin's tool suites: their inherited `ppt_*` global names intentionally remain compatible and cannot be registered twice. DeckCraft works without the old plugin.
 

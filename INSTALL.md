@@ -10,6 +10,15 @@
 
 ## 安装
 
+### npm（推荐，无需克隆仓库）
+
+本插件已发布到 npm：[deck-craft-studio](https://www.npmjs.com/package/deck-craft-studio)。
+
+- 对 DSH 说：「把 npm 包 deck-craft-studio 安装到 DSH 上并启用。」
+- CLI 可管理的 profile：`dsh plugin add deck-craft-studio`。
+
+`dsh plugin add` 只安装不构建；npm 包自带 `lib/index.js` 与 `lib/client.js` 产物。国内镜像（如 npmmirror）同步有延迟，刚发版后查不到时可等待几分钟，或安装时显式指定官方源 `https://registry.npmjs.org/`。
+
 ### DSH Desktop（当前实际方式）
 
 DSH Desktop 的 `desktop` profile 由 Electron 应用独占，外部 `dsh plugin` CLI 会拒绝写入。请：
@@ -39,7 +48,7 @@ npm ci
 npm run build
 ```
 
-仓库是否公开、是否推送由发布当轮决定；当前仅本地骨架。
+仓库公开于 GitHub，`main` 与 npm 发布版本同步；从源码安装适合想改代码的人，普通使用直接走上面的 npm 方式。
 
 ## 验证
 
@@ -60,7 +69,7 @@ node .\scripts\smoke-isolated.mjs
 
 - 本包没有 `dsh-ppt-maker` 运行时依赖。卸载旧 PPT Maker 不影响本包的引擎、工作台和导出。
 - 两个插件的 `ppt_*` 工具名兼容，但同一全局工具层不允许重复注册。实际迁移时一次只启用一个；推荐先禁用或卸载旧插件，再重启 DSH。
-- 本次开发已把旧 `dsh-ppt-maker` bundle 设为 disabled，但宿主返回 `restart-required`；重启前内存里仍可能是旧工具。重启后新会话调用 **deck-craft-studio** 技能验证 19 工具。
+- 本次开发已把旧 `dsh-ppt-maker` bundle 设为 disabled，但宿主返回 `restart-required`；重启前内存里仍可能是旧工具。重启后新会话调用 **deck-craft-studio** 技能验证 20 工具。
 - 插件技能注册名为 `deck-craft-studio`，与用户级旧 `deck-craft` 技能不同名，不会互相遮蔽；旧用户技能目录未被删除。但两者的触发描述都覆盖「PPT / 幻灯片 / 答辩 / 美化」，模型可能挑中旧的那个而拿到过期指引。**建议把旧的独立 `deck-craft` 技能停用或删除**（它在用户级技能目录 `~/.dsh/skills/deck-craft/`，不属于本包，卸载本插件不会动它）。
 - 旧 PPTD 工程（schema 2）可由本插件打开；已有 PPTX 可先用 `ppt_import` 或 `ppt_patch`。
 

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 变更
+
+- **npm 安装方式写入文档**：README / README_en / INSTALL 新增「npm（推荐）」入口——对 DSH 说「把 npm 包 deck-craft-studio 安装到 DSH 上并启用」或 `dsh plugin add deck-craft-studio`；INSTALL「从 Git 获取」的过期说明（「当前仅本地骨架」）改为仓库已公开、与 npm 版本同步；迁移注意里的验证工具数 19 → 20 与当前注册面一致。
+
 ## [0.4.0] - 2026-12-19
 
 ### 变更

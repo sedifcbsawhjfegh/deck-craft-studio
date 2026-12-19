@@ -38,7 +38,13 @@
 
 ## 安装
 
-DSH Desktop 的 `desktop` profile 由 Electron 独占，请在 **Plugins → Add plugin** 选择本目录；CLI 脚本会明确拒绝这个 profile，不会伪造成功。其他可由 CLI 管理的 profile 见 [INSTALL.md](INSTALL.md)。
+本插件已发布到 npm：**[deck-craft-studio](https://www.npmjs.com/package/deck-craft-studio)**。最简单的方式是直接对 DSH 说：
+
+> 把 npm 包 deck-craft-studio 安装到 DSH 上并启用。
+
+CLI 可管理的 profile 也可以直接 `dsh plugin add deck-craft-studio`（只安装不构建，包内自带 `lib/` 产物）。
+
+DSH Desktop 的 `desktop` profile 由 Electron 独占：在 **Plugins → Add plugin** 选择本目录（或对 DSH 说上面那句让它走宿主安装入口）；CLI 脚本会明确拒绝这个 profile，不会伪造成功。其他可由 CLI 管理的 profile 见 [INSTALL.md](INSTALL.md)。
 
 > 迁移期不要同时让旧 PPT Maker 与本插件触发工具注册：两者都使用兼容既有工程的 `ppt_*` 名称，重复全局注册会冲突。本插件不需要旧插件存在；最终可卸载旧 PPT Maker。
 
