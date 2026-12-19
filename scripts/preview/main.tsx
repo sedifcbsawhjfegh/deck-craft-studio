@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { SkeletonPanel, Title } from '../../client/panel'
 import { createPptStore } from '../../client/store'
 import { CSS, STYLE_TAG_ID } from '../../client/styles'
+import type { HostBridge } from '../../client/host-bridge'
 import fixture from '../../docs/preview/fixture.json'
 
 interface PreviewFixture {
@@ -31,7 +32,11 @@ window.fetch = async (input: RequestInfo | URL): Promise<Response> => {
   const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   const url = new URL(raw, window.location.href)
   const route = url.pathname.replace(/^.*\/deck-craft-studio\/api/, '')
-  if (route === '/state') return json({ ok: true, ...data.state })
+  if (route === '/state') {
+    // #empty=1：假装本会话一个工程都没登记（看空态卡片用）。
+    const empty = new URLSearchParams(window.location.hash.slice(1)).get('empty') === '1'
+    return json({ ok: true, ...data.state, ...(empty ? { projects: [], activeKey: null, manifest: null } : {}) })
+  }
   if (route === '/project') return json({ ok: true, ...data.project })
   if (route === '/page') {
     const page = data.pages[url.searchParams.get('page') || '']
@@ -46,6 +51,116 @@ window.fetch = async (input: RequestInfo | URL): Promise<Response> => {
   if (route === '/intents') {
     return json({ ok: true, intents: [] })
   }
+  // 以下几条只给「版式截图」用：让质检 / 动效 / 历史 / 冲突这几块能单独入镜。
+  if (route === '/check') {
+    return json({
+      ok: true,
+      pass: false,
+      issues: [
+        {
+          page: 2,
+          severity: 'blocker',
+          category: 'text-overflow',
+          elementId: 'panel-label',
+          description: '文本框超出安全边距 12pt，导出后会被裁切。',
+          suggestion: '把 bounds 的 x 收回到 40pt 以内，或把字号降到 11pt。',
+        },
+        {
+          page: 2,
+          severity: 'warning',
+          category: 'contrast',
+          description: '正文与底色对比度 3.1:1，低于 4.5:1。',
+          suggestion: '正文色换成 $ink，或加深一档。',
+        },
+        {
+          page: 3,
+          severity: 'info',
+          category: 'spacing',
+          description: '两处元素间距小于 8pt，栅格不统一。',
+          suggestion: '统一到 12pt 栅格。',
+        },
+      ],
+    })
+  }
+  if (route === '/motion-audit') {
+    return json({
+      ok: true,
+      pass: false,
+      pageCount: 3,
+      input: { kind: 'pptd', path: 'deck' },
+      pages: [],
+      pairs: [],
+      issues: [
+        {
+          severity: 'blocker',
+          category: 'duplicate-entrance',
+          page: 2,
+          description: '第 2 页有 3 个元素同时进场，会盖住章节标题。',
+          suggestion: '只留标题进场，其余改成 with_effect 淡入。',
+        },
+        {
+          severity: 'warning',
+          category: 'morph-missing',
+          description: '第 2→3 页共享 2 个元素，但没有声明 Morph。',
+          suggestion: '在页上声明 morphByObject，让宿主走 Morph 过渡。',
+        },
+      ],
+      summary: { adjacentPairs: 2, sharedElementPairs: 1, morphByObjectPairs: 0, duplicateEntrances: 3, blockers: 1, warnings: 1 },
+      limitations: ['只读审计：没有渲染成片，动效时长以 .page 里的声明为准。'],
+    })
+  }
+  if (route === '/history') {
+    return json({
+      ok: true,
+      revision: 22,
+      entries: [
+        {
+          revision: 22,
+          parentRevision: 21,
+          createdAt: '2026-12-19T09:12:00.000Z',
+          windowStartedAt: '2026-12-19T09:10:00.000Z',
+          sessionId: 'preview',
+          ops: ['update_element'],
+          mergedCount: 0,
+          anchor: false,
+        },
+        {
+          revision: 21,
+          parentRevision: 20,
+          createdAt: '2026-12-19T09:05:00.000Z',
+          windowStartedAt: '2026-12-19T09:00:00.000Z',
+          sessionId: 'preview',
+          ops: ['add_element', 'update_element'],
+          mergedCount: 1,
+          anchor: true,
+        },
+        {
+          revision: 20,
+          parentRevision: 19,
+          createdAt: '2026-12-19T08:40:00.000Z',
+          windowStartedAt: '2026-12-19T08:30:00.000Z',
+          sessionId: 'preview',
+          ops: ['update_page'],
+          mergedCount: 0,
+          anchor: false,
+        },
+      ],
+    })
+  }
+  if (route === '/history/pages') {
+    const revision = Number(url.searchParams.get('revision') ?? 22)
+    const deck = (data.project.deck ?? {}) as { size?: [number, number]; title?: string }
+    return json({
+      ok: true,
+      revision,
+      deck: { size: deck.size ?? [960, 540], title: deck.title },
+      pages: Object.values(data.pages).map((entry) => ({ path: entry.path, page: entry.page })),
+      warnings: [],
+    })
+  }
+  if (route === '/undo') {
+    return json({ ok: false, error: 'revision 冲突：服务端是 23', conflict: { revision: 23 } }, 409)
+  }
   return json({ ok: false, error: `预览为只读模式：${route}` }, 405)
 }
 
@@ -59,6 +174,38 @@ const previewTheme = previewParams.get('theme') === 'light' ? 'light' : 'dark'
 const requestedPage = Number(previewParams.get('page') ?? (previewTheme === 'light' ? 0 : 1))
 const previewPage = Number.isInteger(requestedPage) ? Math.max(0, Math.min(2, requestedPage)) : 1
 document.body.dataset.dshTheme = previewTheme
+
+/**
+ * 预览桩宿主：只有 `#debug=1` 才给——只为让「诊断」入口与结果面板入镜（版式截图用），
+ * 发送类方法一律不真发。真实宿主里这块由 host-bridge 从 cordis 服务里探出来。
+ */
+const debugParam = previewParams.get('debug')
+const previewBridge: HostBridge | null = debugParam
+  ? {
+      sessionId: 'preview',
+      probe: () => ({
+        routeProps: true,
+        routeInput: true,
+        routeSend: false,
+        inputMethods: {
+          insertQuote: true,
+          setDraft: true,
+          addReferences: true,
+          canInsertReferences: true,
+          submit: true,
+          notify: true,
+        },
+        propKeys: ['inputActions'],
+        actionKeys: ['sendQuote', 'insertQuote'],
+        notes: ['预览桩：仅用于版式截图，不会真的发消息。'],
+      }),
+      sendQuote: async () => ({ ok: false, route: 'clipboard' as const, detail: '预览桩不发送' }),
+      sendPlain: async () => ({ ok: false, route: 'clipboard' as const, detail: '预览桩不发送' }),
+      insertReferenceChip: async () => ({ ok: false, route: 'clipboard' as const, detail: '预览桩不发送' }),
+    }
+  : null
+/** `#debug=open` 连诊断面板一起展开（`#debug=1` 只出顶栏入口）。 */
+const previewDebugOpen = debugParam === 'open'
 
 function HostGlyph({ children }: { children: React.ReactNode }) {
   return <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
@@ -85,49 +232,92 @@ function HostTabStrip() {
   )
 }
 
-// DSH design-platform 主题 token；工作台组件样式来自上面的正式 CSS。
+// DSH design-platform 主题 token（取自桌面端 0.3.0 的 dsh-client-ui-theme，逐值对齐）；
+// 工作台组件样式来自上面的正式 CSS。
 const hostTheme = document.createElement('style')
 hostTheme.textContent = `
-  :root { --dsw-radius-sm: 8px; }
-  body[data-dsh-theme='light'] {
+  :root {
+    --dsw-radius-xs: 4px; --dsw-radius-sm: 8px; --dsw-radius-md: 12px; --dsw-radius-lg: 16px; --dsw-radius-xl: 20px;
+    --dsw-focus-ring-width: 2px;
+    --ds-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+    --ds-transition-duration: 0.2s;
+    --ds-transition-duration-fast: 0.1s;
+    --dsh-hairline-width: 0.5px;
+    --dsh-content-font-size: 14px;
+    --dsh-content-font-size-secondary: 13px;
+  }
+  body {
     color-scheme: light;
-    --dsw-alias-bg-base: #fff;
-    --dsw-alias-bg-layer-1: #fff;
-    --dsw-alias-bg-layer-2: #fff;
-    --dsw-alias-bg-sunken: #f1f3f5;
-    --dsw-alias-label-primary: rgb(15,17,21);
-    --dsw-alias-label-secondary: rgb(97,102,107);
-    --dsw-alias-label-primary-foreground: #fff;
-    --dsw-alias-border-l1: rgba(0,0,0,.04);
-    --dsw-alias-border-l2: rgba(0,0,0,.1);
-    --dsw-alias-interactive-bg-hover: rgba(38,49,72,.06);
-    --dsw-alias-interactive-bg-active: rgba(38,49,72,.1);
-    --dsw-alias-button-primary-fill: rgb(15,17,21);
-    --dsw-alias-markdown-tag: rgb(241,243,245);
-    --dsw-alias-label-status-success: #15803d;
-    --dsw-alias-label-status-error: #dc2626;
-    --dsw-shadow-lv1: 0 1px 3px rgba(15,23,42,.12);
-    --dsw-shadow-lv2: 0 5px 18px rgba(15,23,42,.16);
+    --dsw-alias-bg-base: rgb(255, 255, 255);
+    --dsw-alias-bg-layer-1: rgb(255, 255, 255);
+    --dsw-alias-bg-layer-2: rgb(255, 255, 255);
+    --dsw-alias-bg-layer-3: rgb(255, 255, 255);
+    --dsw-alias-bg-document-preview: rgb(235, 238, 242);
+    --dsw-alias-bg-skeleton: rgba(0, 0, 0, 0.04);
+    --dsw-alias-label-primary: rgb(15, 17, 21);
+    --dsw-alias-label-secondary: rgb(97, 102, 107);
+    --dsw-alias-label-tertiary: rgb(129, 133, 140);
+    --dsw-alias-label-caption: rgb(173, 178, 184);
+    --dsw-alias-label-dimmed: rgb(225, 229, 238);
+    --dsw-alias-label-primary-foreground: rgb(255, 255, 255);
+    --dsw-alias-border-l1: rgba(0, 0, 0, 0.04);
+    --dsw-alias-border-l2: rgba(0, 0, 0, 0.1);
+    --dsw-alias-border-l3: rgba(0, 0, 0, 0.12);
+    --dsw-alias-border-l4: rgba(0, 0, 0, 0.16);
+    --dsw-alias-interactive-bg-hover: rgba(38, 49, 72, 0.06);
+    --dsw-alias-interactive-bg-active: rgba(38, 49, 72, 0.1);
+    --dsw-alias-interactive-bg-hover-accent: rgba(38, 49, 72, 0.14);
+    --dsw-alias-button-primary-fill: rgb(15, 17, 21);
+    --dsw-alias-button-primary-hover: rgb(67, 69, 74);
+    --dsw-alias-state-business-primary: rgb(65, 118, 230);
+    --dsw-alias-state-success-primary: rgb(34, 197, 94);
+    --dsw-alias-state-warn-primary: rgb(245, 158, 11);
+    --dsw-alias-state-error-primary: rgb(236, 19, 19);
+    --dsw-alias-markdown-tag: rgb(241, 243, 245);
+    --dsw-menu-surface-fill: rgba(252, 253, 254, 0.7);
   }
   body[data-dsh-theme='dark'] {
     color-scheme: dark;
-    --dsw-alias-bg-base: rgb(21,21,23);
-    --dsw-alias-bg-layer-1: rgb(35,35,36);
-    --dsw-alias-bg-layer-2: rgb(44,44,46);
-    --dsw-alias-bg-sunken: rgb(15,17,21);
-    --dsw-alias-label-primary: rgb(249,250,251);
-    --dsw-alias-label-secondary: rgb(207,211,214);
-    --dsw-alias-label-primary-foreground: rgb(15,17,21);
-    --dsw-alias-border-l1: rgba(255,255,255,.06);
-    --dsw-alias-border-l2: rgba(255,255,255,.12);
-    --dsw-alias-interactive-bg-hover: rgba(255,255,255,.08);
-    --dsw-alias-interactive-bg-active: rgba(255,255,255,.14);
-    --dsw-alias-button-primary-fill: rgb(249,250,251);
-    --dsw-alias-markdown-tag: rgb(44,44,46);
-    --dsw-alias-label-status-success: #4ade80;
-    --dsw-alias-label-status-error: #f87171;
-    --dsw-shadow-lv1: 0 1px 3px rgba(0,0,0,.28);
-    --dsw-shadow-lv2: 0 5px 18px rgba(0,0,0,.36);
+    --dsw-alias-bg-base: rgb(21, 21, 23);
+    --dsw-alias-bg-layer-1: rgb(35, 35, 36);
+    --dsw-alias-bg-layer-2: rgb(44, 44, 46);
+    --dsw-alias-bg-layer-3: rgb(53, 54, 56);
+    --dsw-alias-bg-document-preview: rgb(21, 21, 23);
+    --dsw-alias-bg-skeleton: rgba(255, 255, 255, 0.08);
+    --dsw-alias-label-primary: rgb(249, 250, 251);
+    --dsw-alias-label-secondary: rgb(207, 211, 214);
+    --dsw-alias-label-tertiary: rgb(173, 178, 184);
+    --dsw-alias-label-caption: rgb(129, 133, 140);
+    --dsw-alias-label-dimmed: rgb(67, 69, 74);
+    --dsw-alias-label-primary-foreground: rgb(15, 17, 21);
+    --dsw-alias-border-l1: rgba(255, 255, 255, 0.06);
+    --dsw-alias-border-l2: rgba(255, 255, 255, 0.12);
+    --dsw-alias-border-l3: rgba(255, 255, 255, 0.16);
+    --dsw-alias-border-l4: rgba(255, 255, 255, 0.2);
+    --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.08);
+    --dsw-alias-interactive-bg-active: rgba(255, 255, 255, 0.14);
+    --dsw-alias-interactive-bg-hover-accent: rgba(255, 255, 255, 0.24);
+    --dsw-alias-button-primary-fill: rgb(249, 250, 251);
+    --dsw-alias-button-primary-hover: rgb(235, 238, 242);
+    --dsw-alias-state-business-primary: rgb(122, 170, 255);
+    --dsw-alias-state-success-primary: rgb(34, 197, 94);
+    --dsw-alias-state-warn-primary: rgb(245, 158, 11);
+    --dsw-alias-state-error-primary: rgb(242, 90, 90);
+    --dsw-alias-markdown-tag: rgb(44, 44, 46);
+    --dsw-menu-surface-fill: rgba(48, 49, 54, 0.64);
+  }
+  body {
+    --dsw-shadow-lv1: 0 2px 4px 0 rgba(0, 0, 0, 0.05);
+    --dsw-shadow-lv2: 0 4px 12px 0 rgba(0, 0, 0, 0.02), 0 2px 8px 0 rgba(0, 0, 0, 0.04);
+    --dsw-shadow-lv3: 0 0 1px 0 rgba(0, 0, 0, 0.2), 0 0 4px 0 rgba(0, 0, 0, 0.02), 0 12px 32px 0 rgba(0, 0, 0, 0.08);
+    --dsw-menu-backdrop-filter: blur(40px) saturate(150%);
+    --dsw-elevation-stroke-color: var(--dsw-alias-border-l4);
+  }
+  body, body * {
+    --dsw-elevation-stroke: 0 0 0 0.5px var(--dsw-elevation-stroke-color);
+    --dsw-elevation-panel: var(--dsw-elevation-stroke), 0 3px 8px 0 rgba(0, 0, 0, 0.03), 0 0 16px 0 rgba(0, 0, 0, 0.02);
+    --dsw-elevation-prominent: var(--dsw-elevation-stroke), 0 3px 8px 0 rgba(0, 0, 0, 0.04), 0 0 20px 0 rgba(0, 0, 0, 0.05);
+    --dsw-elevation-soft: var(--dsw-elevation-stroke), 0 4px 16px 0 rgba(0, 0, 0, 0.03), 0 0 24px 0 rgba(0, 0, 0, 0.03);
   }
   html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
   body {
@@ -175,13 +365,22 @@ const root = createRoot(document.getElementById('root')!)
 root.render(
   <div className="dsh-preview-shell">
     <HostTabStrip />
-    <div className="dsh-preview-panel"><SkeletonPanel store={store} /></div>
+    <div className="dsh-preview-panel">
+      <SkeletonPanel
+        store={store}
+        bridge={previewBridge}
+        initialDebugOpen={previewDebugOpen}
+        initialHistoryOpen={previewParams.get('view') === 'history'}
+        initialHistoryRevision={previewParams.get('pick') ? Number(previewParams.get('pick')) : undefined}
+      />
+    </div>
   </div>,
 )
 
 async function settlePreview(): Promise<void> {
   const deadline = Date.now() + 10000
-  while (Date.now() < deadline) {
+  const previewEmpty = previewParams.get('empty') === '1'
+  while (Date.now() < deadline && !previewEmpty) {
     const state = store.getSnapshot()
     if (state.status === 'ready' && state.activeKey) {
       if (state.currentPage !== previewPage) store.actions.setPage(previewPage)
@@ -228,6 +427,12 @@ async function settlePreview(): Promise<void> {
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     }
   }
+  // 版式截图用：#view=qa|motion|conflict 触发对应的常驻反馈区 / 横幅。
+  const view = previewParams.get('view')
+  if (view === 'qa') await store.actions.runCheck()
+  else if (view === 'motion') await store.actions.runMotionAudit()
+  else if (view === 'conflict') await store.actions.undo()
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
   await Promise.all(
     Array.from(document.images).map((image) =>
       image.complete

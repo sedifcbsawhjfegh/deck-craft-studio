@@ -11,6 +11,7 @@ import * as React from 'react'
 import type { PptStore } from '../store'
 import type { HostBridge, SendOutcome } from '../host-bridge'
 import { intentLabel } from '../intent'
+import { CloseGlyph } from '../icons'
 
 const ROUTE_LABEL: Record<string, string> = {
   props: '槽位动作面',
@@ -85,6 +86,7 @@ export function IntentBar({ store, bridge }: { store: PptStore; bridge: HostBrid
           className="ppt-intentbar-input"
           type="text"
           value={note}
+          aria-label="意图句"
           placeholder="想怎么改？（可留空＝只发元素引用）"
           onChange={(e) => setNote(e.target.value)}
           onKeyDown={(e) => {
@@ -123,16 +125,17 @@ export function IntentBar({ store, bridge }: { store: PptStore; bridge: HostBrid
                 type="button"
                 className="ppt-intent-chip-x"
                 aria-label="删除这条意图"
+                title="删除这条意图"
                 onClick={() => store.actions.removeIntent(entry.id)}
               >
-                ×
+                <CloseGlyph size={11} />
               </button>
             </span>
           ))}
           <span className="ppt-spacer" />
           <button
             type="button"
-            className="ppt-btn ppt-btn-primary"
+            className="ppt-btn ppt-btn-outline"
             disabled={busy || !bridge}
             title={bridge ? '把攒下的意图合成一条消息直发' : '预览模式没有宿主直发通道'}
             onClick={() => void sendAll()}

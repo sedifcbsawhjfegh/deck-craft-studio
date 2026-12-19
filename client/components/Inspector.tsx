@@ -14,7 +14,7 @@
  */
 import * as React from 'react'
 import type { PptStore } from '../store'
-import { ImportGlyph } from '../icons'
+import { ChevronRightGlyph, ImportGlyph } from '../icons'
 import { hasRichMarkup, markupToPlain, plainToMarkup } from '../render/text-markup'
 import { colorFieldModel, deckTheme, normalizeHex } from '../render/resolve'
 import { equalRatios, normTableRows } from '../render/table-rows'
@@ -157,17 +157,19 @@ export function Inspector({ store, onCollapse }: { store: PptStore; onCollapse?:
   return (
     <div className="ppt-inspector">
       <div className="ppt-inspector-head">
-        <strong>{target.elementId}</strong>
-        <span className="ppt-inspector-tag">{target.elementType}</span>
+        <span className="ppt-inspector-id" title={target.elementId}>
+          {target.elementId}
+        </span>
+        <span className="ppt-tag">{target.elementType}</span>
         {onCollapse ? (
           <button
             type="button"
-            className="ppt-btn ppt-inspector-collapse"
+            className="ppt-iconbtn"
             onClick={onCollapse}
             title="收起属性面板"
             aria-label="收起属性面板"
           >
-            ›
+            <ChevronRightGlyph />
           </button>
         ) : null}
       </div>
@@ -265,6 +267,7 @@ export function Inspector({ store, onCollapse }: { store: PptStore; onCollapse?:
           ) : null}
           <input
             type="color"
+            className="ppt-inspector-color"
             aria-label="自定义颜色（字面量）"
             value={colorModel.picker}
             onChange={(e) => commitColor(e.target.value)}
@@ -408,10 +411,10 @@ function TableGrid({ rows, onPatch }: { rows: unknown; onPatch: (patch: Record<s
     <div className="ppt-inspector-row">
       <span className="ppt-inspector-labelrow">
         表格内容（{grid.length} 行 × {colCount} 列）
-        <span className="ppt-inspector-modes" role="group" aria-label="表格结构">
+        <span className="ppt-inspector-actions" role="group" aria-label="表格结构">
           <button
             type="button"
-            className="ppt-btn ppt-btn-mode"
+            className="ppt-btn"
             onClick={() =>
               onPatch({
                 rows: [...grid, Array.from({ length: colCount }, () => ({ text: '' }))],
@@ -423,7 +426,7 @@ function TableGrid({ rows, onPatch }: { rows: unknown; onPatch: (patch: Record<s
           </button>
           <button
             type="button"
-            className="ppt-btn ppt-btn-mode"
+            className="ppt-btn"
             disabled={grid.length <= 1}
             onClick={() => onPatch({ rows: grid.slice(0, -1), rowHeights: equalRatios(grid.length - 1) })}
           >
@@ -431,7 +434,7 @@ function TableGrid({ rows, onPatch }: { rows: unknown; onPatch: (patch: Record<s
           </button>
           <button
             type="button"
-            className="ppt-btn ppt-btn-mode"
+            className="ppt-btn"
             onClick={() =>
               onPatch({
                 rows: grid.map((row) => [...row, { text: '' }]),
@@ -443,7 +446,7 @@ function TableGrid({ rows, onPatch }: { rows: unknown; onPatch: (patch: Record<s
           </button>
           <button
             type="button"
-            className="ppt-btn ppt-btn-mode"
+            className="ppt-btn"
             disabled={colCount <= 1}
             onClick={() =>
               onPatch({

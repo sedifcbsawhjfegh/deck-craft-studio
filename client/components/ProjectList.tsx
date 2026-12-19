@@ -29,13 +29,18 @@ export function ProjectList({ store }: { store: PptStore }) {
       <div className="ppt-blank">
         <div className="ppt-blank-card">
           <div className="ppt-brand">
-            <PptMark size={20} />
+            <PptMark size={24} />
             <span>DeckCraft</span>
           </div>
-          <p>本会话还没有登记过任何演示文稿工程。</p>
-          <p>在对话里说「用 DeckCraft 做一份演示」；已有 PPTX 让模型先 <strong>ppt_import</strong>，已有工程用 <strong>ppt_open</strong>。</p>
-          <div className="ppt-empty-actions">
-            <button type="button" className="ppt-btn ppt-btn-primary" onClick={() => void copyPrompt()}>复制开始提示词</button>
+          <p className="ppt-blank-title">还没有演示文稿工程</p>
+          <p className="ppt-blank-desc">
+            在对话里说「用 DeckCraft 做一份演示」；已有 PPTX 让模型先 <strong>ppt_import</strong>，已有工程用{' '}
+            <strong>ppt_open</strong>。
+          </p>
+          <div className="ppt-actions-row">
+            <button type="button" className="ppt-btn ppt-btn-primary" onClick={() => void copyPrompt()}>
+              复制开始提示词
+            </button>
           </div>
         </div>
       </div>
@@ -46,10 +51,10 @@ export function ProjectList({ store }: { store: PptStore }) {
     <div className="ppt-blank">
       <div className="ppt-blank-card">
         <div className="ppt-brand">
-          <PptMark size={20} />
+          <PptMark size={24} />
           <span>DeckCraft</span>
         </div>
-        <p>点一份继续编辑；或者让模型 <strong>ppt_open</strong>。</p>
+        <p className="ppt-blank-desc">点一份继续编辑；或者让模型 <strong>ppt_open</strong>。</p>
         <div className="ppt-projlist" role="list">
           {state.projects.map((proj) => {
             const active = proj.key === state.activeKey
@@ -66,15 +71,13 @@ export function ProjectList({ store }: { store: PptStore }) {
                   <PptMark size={14} />
                   {proj.dir}
                 </span>
-                <span className="ppt-projrow-meta">
-                  key {proj.key}
-                </span>
+                <span className="ppt-projrow-meta">key {proj.key}</span>
               </button>
             )
           })}
         </div>
-        <p style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary)', marginTop: 10 }}>
-          <ImportGlyph size={11} style={{ verticalAlign: -1 }} /> 导入 .pptx → 走模型工具（ppt_import / ppt_open）
+        <p className="ppt-blank-desc">
+          <ImportGlyph size={13} style={{ verticalAlign: -2 }} /> 导入 .pptx → 走模型工具（ppt_import / ppt_open）
         </p>
       </div>
     </div>

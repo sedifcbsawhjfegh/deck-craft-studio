@@ -5,15 +5,17 @@
  *   1. 按 `deckPages` 排页；每页一张缩略图，用 PptdView 直接渲染该页 AST（DOM 直渲，
  *      不走光栅化 PNG——打开即出、与画布同渲染管线、无 px:pt 系数错位）。
  *   2. 点选 → store.actions.setPage（面板同步到 Stage 与 Inspector）。
- *   3. 悬停动作按钮：复制（page_duplicate）、删除（remove_page）；顶部「+ 新页」（add_page），
+ *   3. 悬停动作按钮：复制（page_duplicate）、删除（remove_page）；顶部「新页」（add_page），
  *      与收起按钮同处一行（panel.tsx 经 headerAction 注入，flex 行内天然纵坐标对齐）。
+ *      页码徽标常驻左下，复制 / 删除两个 22px 图标钮只在 hover 或键盘聚焦时浮出，
+ *      不再让两个文字按钮长期压在缩略图上。
  *
  * 拖拽排序（HTML5 drag & drop）→ move_page：拖一个缩略图到某条间隙，松开即落 op。
  * 拖拽过程 store 不动——只有松手才构造 op（不然每次 over 都发一次请求）。
  */
 import * as React from 'react'
 import type { PptStore } from '../store'
-import { NewPageGlyph } from '../icons'
+import { DuplicateGlyph, NewPageGlyph, TrashGlyph } from '../icons'
 import { PptdView, type PptdPage } from './PptdView'
 import { deckTheme } from '../render/resolve'
 
@@ -44,9 +46,7 @@ export function ThumbStrip({ store, headerAction }: { store: PptStore; headerAct
           </button>
           {headerAction}
         </div>
-        <p style={{ fontSize: 11, color: 'var(--dsw-alias-label-secondary)', padding: '4px 2px' }}>
-          还没有页面；先点上面加一张。
-        </p>
+        <p className="ppt-thumbs-empty">还没有页面；先点上面加一张。</p>
       </div>
     )
   }
@@ -128,19 +128,23 @@ export function ThumbStrip({ store, headerAction }: { store: PptStore; headerAct
                   ) : (
                     <ThumbAstLoader pageIndex={index} store={store} label={`第 ${pageNo} 页`} />
                   )}
+                  <span className="ppt-thumb-num" aria-hidden="true">
+                    {pageNo}
+                  </span>
                 </button>
                 <div className="ppt-thumb-actions">
                   <button
                     type="button"
-                    className="ppt-btn ppt-thumb-action"
+                    className="ppt-thumb-action"
                     onClick={() => void store.actions.duplicatePage(pagePath)}
                     title="复制这一页"
+                    aria-label={`复制第 ${pageNo} 页`}
                   >
-                    复制
+                    <DuplicateGlyph size={13} />
                   </button>
                   <button
                     type="button"
-                    className="ppt-btn ppt-thumb-action"
+                    className="ppt-thumb-action"
                     disabled={pages.length <= 1}
                     onClick={() => {
                       if (window.confirm(`删除第 ${pageNo} 页？可在「版本历史」里恢复。`)) {
@@ -148,8 +152,9 @@ export function ThumbStrip({ store, headerAction }: { store: PptStore; headerAct
                       }
                     }}
                     title={pages.length <= 1 ? '仅剩一页' : '删除这一页'}
+                    aria-label={`删除第 ${pageNo} 页`}
                   >
-                    删除
+                    <TrashGlyph size={13} />
                   </button>
                 </div>
               </div>
@@ -199,7 +204,7 @@ function ThumbAstLoader({
   return (
     <span ref={ref} className="ppt-thumb-preview-placeholder">
       <span className="ppt-thumb-skeleton" aria-hidden="true" />
-      <span className="ppt-thumb-num">{label}</span>
+      <span className="ppt-thumb-label">{label}</span>
     </span>
   )
 }

@@ -1,6 +1,6 @@
 # DeckCraft Studio 实测状态
 
-更新时间：2026-12-18（Asia/Shanghai）
+更新时间：2026-12-19（Asia/Shanghai）
 
 本文件只记**已执行并留有证据**的状态；未验证的项目一律写在「已知限制」里，不当成能力宣传。文中不含开发机绝对路径，工程一律以仓库内相对路径或工程名指代。
 
@@ -27,6 +27,23 @@
 | 配图 | `deck_image_generate`（auto：豆包 CLI → 硅基流动 → 商汤 → local-texture 本地纹理；Iconify 需显式选择或允许降级；doctor 只读体检 / setup 步骤 / run 白名单确认动作；原子落盘、同名保护、许可元数据；只写 media/，不改页面与 revision） |
 
 工具名集合与注册数由 `tests/tools-e2e.test.ts`、`tests/host-contract.test.ts`、`tests/host-bundle.test.ts`、`scripts/smoke-isolated.mjs` 硬断言。
+
+## 工作台面板重设计（2026-12-19）
+
+面板（DSH 右侧栏「DeckCraft 工作台」）按宿主 0.3.0 的设计语言整份重做，目标是与原生界面同调、可直接商用。本轮只动 `client/` 与预览桩，宿主半侧无改动（重建后 `lib/index.js` 与 HEAD 逐字节相同）。
+
+| 项 | 做了什么 |
+| --- | --- |
+| 样式层 | `client/styles.ts` 整份重写：面板 token 层 `--ppt-*` 全部映射宿主 `--dsw-*`（逐个带兜底）；字号只留 11/12/13/14 四档、圆角只留 4/8/12/16（画布内的 pt 坐标元素除外）；结构线统一 0.5px 发丝线 + `border-l3`；焦点环直接吃 `--dsw-focus-ring-width/color`（不在面板根上再起别名，否则会挡掉宿主 pointer 模态下的 transparent 抑制）；hover 全量 `@media (hover:hover)` 门控、`:active` 走 interactive-bg-active、禁用态 opacity .4 + not-allowed；错误 / 成功 / 警告改走 `--dsw-alias-state-*`（原先用的 `--dsw-alias-label-status-error` 宿主并不存在）；画布底用 `--dsw-alias-bg-document-preview`、页片用 `--dsw-elevation-prominent`；菜单走 MenuSurface 同款（毛玻璃 + prominent + radius lg） |
+| 顶栏 | 38px 头 + 28px 图标钮 + 单一实心主按钮「导出」；「宿主自检」收进「诊断」图标钮，默认不常驻；窄栏（480）不再溢出 |
+| 图标 | 全部改宿主同款描边体系：16 视框 / 1.35 描边 / 圆头圆角 / 只吃 currentColor |
+| 缩略图 | 页码徽标常驻左下；复制 / 删除改 22px 图标钮，hover 或键盘聚焦才浮出（触屏常驻）；插入指示条与载入条统一胶囊圆角 |
+| 右栏 | 修掉「选中元素后属性面板不渲染」：展开态改为从 selection 直接派生（`rightOpen = Boolean(selectedId) && dismissedFor !== selectedId`），手动收起只记被收起时的元素 id |
+| 反馈 | 冲突 / 外部修改横幅在窄栏下按钮整块换行右对齐；瞬时消息只走页脚状态条（去掉与之重复的错误横幅），错误提示在状态条内给关闭钮；质检 / 动效结果面板共用 `.ppt-sheet`，列表内滚 |
+| 版本历史 | 行改两行（版本号 + 标签 + 时间同行右对齐）；预览区含翻页与「恢复到此版本」 |
+| 预览桩 | `scripts/preview/main.tsx` 的 hostTheme 换成逐值对齐 0.3.0 的深浅两套真实 token；新增 `#view=qa\|motion\|conflict\|history`、`#empty=1`、`#debug=1\|open`、`pick=<rev>` |
+
+验收证据：改造后 19 张无头截图（480 / 760 / 1200 × 深浅，以及诊断、空态、质检、动效、冲突、版本历史含预览态）逐张目视；静态审计确认样式里没有死规则、组件没有未定义类名（唯一一处 `ppt-rail-handle-left` 已删）。窄栏验收一律用 480：无头 Edge 的窗口宽度有 480 下限，用 420 截图会裁出「假溢出」。
 
 ## 配图生成渠道（2026-12-16）
 
@@ -216,6 +233,23 @@
 | 独立 smoke | `node scripts/smoke-isolated.mjs` 通过（19 工具、2 页渲染、质检 pass、PPTX+PDF postflight ok、成品审计 2 页 Morph byObject），结果落 `.artifacts/isolated-smoke-*/result.json` |
 
 本轮（轮盘章节页根治）只重跑了 `typecheck`、`build` 与全量 Vitest；`build:preview`、`check:mounts`、`check:pack`、独立 smoke 四行仍是上一轮全量验收的记录，未在本轮重跑。轮盘改动的端到端验证走的是「用新配方重生成样板工程 → 真实引擎构建 → 保存 PPTX → 质检 0 条 wheel-nav 告警 → PowerPoint COM 实渲出图」，样板工程本身未被改动。
+
+## 本轮（工作台面板重设计）已执行命令
+
+上表是**最近一次全量**的记录，本轮未重跑串行全量；下面只列本轮实际跑过的。
+
+| 检查 | 结果 |
+| --- | --- |
+| `npm run typecheck` | 通过（host + client 两份 tsconfig） |
+| `npm run build` | 通过；`lib/index.js` 重建后与 HEAD 逐字节相同（宿主半侧本轮无改动）、`lib/client.js` 331.0 KB |
+| `npm run build:preview` | 通过；`docs/preview/workbench.html` 按新面板重出 |
+| `npm run check:mounts` | 全绿 |
+| `npm run check:pack` | 通过，252 个包文件 |
+| 定向 Vitest | `tests/client-bundle.guard.test.ts` + `tests/deckcraft-package-boundary.test.ts` 13 条全绿 |
+| 全量 Vitest | **本轮未跑串行全量**（改动只在 `client/`，宿主半侧产物未变）。并行全量一轮为 783 passed / 12 failed / 3 skipped，失败项逐个单独重跑：`client-bundle.guard`（重建产物后通过）、`host`、`check-pack`、`fonts-resolver`、`tools-e2e`、`chart-pattern-labels` 全部通过；`qa-ledger` 2 条在默认 20s 下超时、`--testTimeout=180000` 下通过（15.4s / 12.5s），与上一轮记录的「既有重文件在本机负载下超时」一致 |
+| `npm run check:build` | 提交后按 HEAD 校验两个产物无漂移 |
+| 独立 smoke | 本轮未重跑（宿主半侧无改动） |
+
 
 跳过的 3 条用例：`corpus-roundtrip` 的红线抽查 1 条（`tests/corpus/sensitive-words.txt` 只在本机存在，缺件时 skip）；`render-fidelity-integration` 2 条（需 `DECK_RENDER_INTEGRATION=1` 显式开启）。SVG 页用例**本机已实跑**：`node scripts/prepare-vendor-env.mjs` 准备 vendored 环境，**需 Python ≥3.11**，`PYTHON` 要给解释器绝对路径（写 `py -3.13` 会被判不可用），默认源 `https://pypi.org/simple`；wheel CDN 不可达时用 `PIP_INDEX` 显式换镜像。工程目录必须落在工作区内——vendored Python 是子进程，部分 Windows 沙箱只放行工作区写入，建在系统 TEMP 会报 `PermissionError [Errno 13]`。
 

@@ -11,6 +11,7 @@ import type { PptStore } from '../store'
 import { opsSummaryOf } from '../render/op-label'
 import { PptdView, type PptdPage } from './PptdView'
 import { deckTheme } from '../render/resolve'
+import { ChevronLeftGlyph, ChevronRightGlyph, CloseGlyph } from '../icons'
 
 interface PreviewState {
   revision: number
@@ -31,7 +32,16 @@ function opsSummary(entry: HistoryEntry): string {
   return opsSummaryOf(entry.ops, entry.mergedCount)
 }
 
-export function HistoryDrawer({ store, onClose }: { store: PptStore; onClose: () => void }) {
+export function HistoryDrawer({
+  store,
+  onClose,
+  initialRevision,
+}: {
+  store: PptStore
+  onClose: () => void
+  /** 打开即选中的版本（预览截图用；正常入口不传，由用户点列表选）。 */
+  initialRevision?: number
+}) {
   const state = React.useSyncExternalStore(store.subscribe, store.getSnapshot)
   const [entries, setEntries] = React.useState<HistoryEntry[] | null>(null)
   const [cursor, setCursor] = React.useState(0)
@@ -96,6 +106,12 @@ export function HistoryDrawer({ store, onClose }: { store: PptStore; onClose: ()
       })
   }
 
+  // 预览截图用：打开即选中指定版本（正常入口不传 initialRevision）。
+  React.useEffect(() => {
+    if (typeof initialRevision === 'number') pick(initialRevision)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialRevision])
+
   const restore = async () => {
     if (selected === null || busy || selected === cursor) return
     setBusy(true)
@@ -125,21 +141,26 @@ export function HistoryDrawer({ store, onClose }: { store: PptStore; onClose: ()
       }}
     >
       <div className="ppt-history-head">
-        <strong>版本历史</strong>
+        <span className="ppt-history-title">版本历史</span>
         <span className="ppt-history-head-meta">当前 r{cursor}</span>
         <span className="ppt-spacer" />
         <button
           type="button"
-          className="ppt-history-close"
+          className="ppt-iconbtn"
           onClick={onClose}
           aria-label="关闭版本历史"
           title="关闭"
         >
-          ×
+          <CloseGlyph />
         </button>
       </div>
 
-      {error ? <div className="ppt-history-error">{error}</div> : null}
+      {error ? (
+        <div className="ppt-history-error">
+          <span className="ppt-dot" data-kind="err" />
+          <span>{error}</span>
+        </div>
+      ) : null}
 
       {selected !== null ? (
         <div className="ppt-history-preview">
@@ -157,22 +178,26 @@ export function HistoryDrawer({ store, onClose }: { store: PptStore; onClose: ()
                 <div className="ppt-history-pager">
                   <button
                     type="button"
-                    className="ppt-btn"
+                    className="ppt-iconbtn ppt-iconbtn-sm"
                     disabled={previewPage <= 0}
                     onClick={() => setPreviewPage((p) => Math.max(0, p - 1))}
+                    aria-label="上一页"
+                    title="上一页"
                   >
-                    ‹
+                    <ChevronLeftGlyph size={13} />
                   </button>
                   <span>
                     {previewPage + 1} / {pageCount}
                   </span>
                   <button
                     type="button"
-                    className="ppt-btn"
+                    className="ppt-iconbtn ppt-iconbtn-sm"
                     disabled={previewPage >= pageCount - 1}
                     onClick={() => setPreviewPage((p) => Math.min(pageCount - 1, p + 1))}
+                    aria-label="下一页"
+                    title="下一页"
                   >
-                    ›
+                    <ChevronRightGlyph size={13} />
                   </button>
                 </div>
               ) : null}
@@ -214,11 +239,16 @@ export function HistoryDrawer({ store, onClose }: { store: PptStore; onClose: ()
             >
               <span className="ppt-history-rev">
                 r{entry.revision}
-                {entry.anchor ? <em className="ppt-history-tag">锚点</em> : null}
-                {entry.revision === cursor ? <em className="ppt-history-tag ppt-history-tag-on">当前</em> : null}
+                {entry.anchor ? <span className="ppt-tag">锚点</span> : null}
+                {entry.revision === cursor ? (
+                  <span className="ppt-tag" data-tone="accent">
+                    当前
+                  </span>
+                ) : null}
+                <span className="ppt-spacer" />
+                <span className="ppt-history-time">{formatTime(entry.createdAt)}</span>
               </span>
               <span className="ppt-history-ops">{opsSummary(entry)}</span>
-              <span className="ppt-history-time">{formatTime(entry.createdAt)}</span>
             </button>
           ))
         )}

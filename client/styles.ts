@@ -1,9 +1,17 @@
 /**
- * 面板样式：只用 DSH 主题变量 `--dsw-alias-*`（浅色/深色自动跟随），
- * 阴影例外走 `--dsw-shadow-lv1/2/3`（rc2 里没 `--dsw-alias-shadow*` 族，
- * 官方 `HoverCard.module.css` / `Toast.module.css` 用的就是它）。
+ * 面板样式：全部走 DSH 主题 token（浅色 / 深色自动跟随），不写死颜色、圆角、字号。
  *
- * 别用旧名（ `--dsw-text-secondary` 之类）——当前 DSH 里那些 token 一个都不存在，
+ * 设计语言基准 = 桌面端 0.3.0 的 `@deepseek-ai/dsh-client-ui-theme` + `ui-primitives`：
+ *   - 圆角只用 4 / 8 / 12 / 16（`--dsw-radius-xs/sm/md/lg`），控件高度 28（紧凑）/ 32；
+ *   - 字号只用 11 / 12 / 13 / 14 四档，行高 14 / 18 / 20 / 22，面板基字号跟随
+ *     `--dsh-content-font-size-secondary`（13px）；
+ *   - 分隔线一律 0.5px 发丝线（`--dsh-hairline-width`）+ `--dsw-alias-border-l3`；
+ *   - 焦点环走宿主 `--dsw-focus-ring-*`，hover 一律 `@media (hover: hover)` 门控，
+ *     禁用态 opacity .4 + not-allowed，按下态用 `--dsw-alias-interactive-bg-active`；
+ *   - 浮层用 MenuSurface 同款（毛玻璃 `--dsw-menu-surface-fill` + `--dsw-elevation-prominent`）；
+ *   - 画布底色用文档预览同款 `--dsw-alias-bg-document-preview`，页片阴影用 `--dsw-elevation-prominent`。
+ *
+ * 别用旧名 token（`--dsw-text-secondary` 之类）——当前 DSH 里一个都不存在，
  * 写 var(--x, #666) 会在深色主题下退化成硬编码浅色，出现白块。
  *
  * 注释里**别出现反引号字符**——它会把模板字符串提前闭合，`tsc` 报 TS1005。
@@ -12,537 +20,606 @@
 export const STYLE_TAG_ID = 'deck-craft-studio/panel.css'
 
 export const CSS = `
+/* ── 0. token 层：宿主的 --dsw-* 映射成面板内好用的短名（都带兜底，老宿主也不白块）── */
 .ppt-root{
+  --ppt-bg:var(--dsw-alias-bg-base);
+  --ppt-bg-raised:var(--dsw-alias-bg-layer-1);
+  --ppt-bg-float:var(--dsw-alias-bg-layer-2);
+  --ppt-bg-stage:var(--dsw-alias-bg-document-preview);
+  --ppt-bg-skeleton:var(--dsw-alias-bg-skeleton);
+  --ppt-ink:var(--dsw-alias-label-primary);
+  --ppt-ink-2:var(--dsw-alias-label-secondary);
+  --ppt-ink-3:var(--dsw-alias-label-tertiary);
+  --ppt-ink-4:var(--dsw-alias-label-caption);
+  --ppt-ink-on-solid:var(--dsw-alias-label-primary-foreground);
+  --ppt-line-1:var(--dsw-alias-border-l1);
+  --ppt-line-2:var(--dsw-alias-border-l2);
+  --ppt-line-3:var(--dsw-alias-border-l3);
+  --ppt-line-4:var(--dsw-alias-border-l4);
+  --ppt-hover:var(--dsw-alias-interactive-bg-hover);
+  --ppt-active:var(--dsw-alias-interactive-bg-active);
+  --ppt-hover-accent:var(--dsw-alias-interactive-bg-hover-accent);
+  --ppt-accent:var(--dsw-alias-state-business-primary);
+  --ppt-ok:var(--dsw-alias-state-success-primary);
+  --ppt-warn:var(--dsw-alias-state-warn-primary);
+  --ppt-err:var(--dsw-alias-state-error-primary);
+  --ppt-solid:var(--dsw-alias-button-primary-fill);
+  --ppt-solid-hover:var(--dsw-alias-button-primary-hover);
+  --ppt-menu-fill:var(--dsw-menu-surface-fill,var(--dsw-alias-bg-layer-2));
+  --ppt-menu-blur:var(--dsw-menu-backdrop-filter,none);
+  --ppt-r-xs:var(--dsw-radius-xs,4px);
+  --ppt-r-sm:var(--dsw-radius-sm,8px);
+  --ppt-r-md:var(--dsw-radius-md,12px);
+  --ppt-r-lg:var(--dsw-radius-lg,16px);
+  --ppt-shadow-1:var(--dsw-shadow-lv1);
+  --ppt-elev:var(--dsw-elevation-prominent);
+  --ppt-elev-soft:var(--dsw-elevation-soft);
+  --ppt-ease:var(--ds-ease-in-out,cubic-bezier(.4,0,.2,1));
+  --ppt-dur:var(--ds-transition-duration,.2s);
+  --ppt-dur-fast:var(--ds-transition-duration-fast,.1s);
+  --ppt-hairline:var(--dsh-hairline-width,.5px);
+  --ppt-h:28px;
+  --ppt-fs-11:11px;--ppt-lh-11:14px;
+  --ppt-fs-12:12px;--ppt-lh-12:18px;
+  --ppt-fs-13:13px;--ppt-lh-13:20px;
+  --ppt-fs-14:14px;--ppt-lh-14:22px;
+  --ppt-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+
   display:flex;flex-direction:column;height:100%;min-height:0;
-  color:var(--dsw-alias-label-primary);
-  /* 内容区底色对齐宿主面板（浏览器/日程等）的 --dsw-alias-bg-base：
-     深色 #151517 / 浅色 #fff，与别的面板内容区同底；标签栏仍由宿主负责。 */
-  background:var(--dsw-alias-bg-base);
-  font-size:12px;line-height:1.6;
+  color:var(--ppt-ink);background:var(--ppt-bg);
+  font-size:var(--dsh-content-font-size-secondary,13px);line-height:1.5;
+  -webkit-font-smoothing:antialiased;
 }
 .ppt-root *{box-sizing:border-box}
-
-/* ── 顶栏：品牌行与工具按钮 ── */
-.ppt-toolbar{
-  display:flex;align-items:center;gap:6px;
-  padding:6px 8px;flex:none;border-bottom:1px solid var(--dsw-alias-border-l2);
-  /* toolbar 透明继承 root（bg-base），与浏览器面板的地址栏区域同底 */
+.ppt-root p{margin:0}
+/* 焦点环直接吃宿主的两个变量（不在这层再起别名）：宿主在 pointer 模态下会把
+   --dsw-focus-ring-color 置成 transparent 来抑制非输入控件的环，别名会把它挡掉。 */
+.ppt-root :focus-visible{
+  outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));
+  outline-offset:2px;
 }
-.ppt-toolbar .ppt-spacer{flex:1 1 auto}
-/* 工程信息：标题主色加粗，元信息（页数/版次/草稿）弱化、大间隔分隔（对齐 DSH 状态栏风格）。
-   空间分配：标题先收缩（ellipsis），元信息保持完整；空间极端不足时 project 整体裁切，
-   绝不溢出盖住右侧按钮。 */
-.ppt-toolbar-project{display:inline-flex;align-items:baseline;gap:10px;min-width:0;flex:0 1 auto;overflow:hidden}
-.ppt-toolbar-project strong{font-weight:600;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto;min-width:0}
-.ppt-toolbar-meta{color:var(--dsw-alias-label-secondary);white-space:nowrap;flex:none}
+.ppt-spacer{flex:1 1 auto;min-width:0}
 
-/* ── 主区（ThumbStrip | Stage | Inspector，左右栏可收缩）───────── */
+/* ── 1. 按钮（对齐 DSH Button 紧凑档：28px / 圆角 8 / 12px 字 / gap 4）── */
+.ppt-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;
+  height:var(--ppt-h);padding:0 10px;
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);
+  color:var(--ppt-ink);background:transparent;border:0;border-radius:var(--ppt-r-sm);
+  cursor:pointer;white-space:nowrap;
+  transition:background-color var(--ppt-dur-fast) var(--ppt-ease),color var(--ppt-dur-fast) var(--ppt-ease);
+}
+.ppt-btn svg{flex:none;width:15px;height:15px}
+@media (hover:hover){ .ppt-btn:hover:not(:disabled){background:var(--ppt-hover)} }
+.ppt-btn:active:not(:disabled){background:var(--ppt-active)}
+.ppt-btn:disabled{opacity:.4;cursor:not-allowed}
+.ppt-btn-on,.ppt-btn-on:hover:not(:disabled){background:var(--ppt-hover);color:var(--ppt-ink)}
+.ppt-btn-primary{background:var(--ppt-solid);color:var(--ppt-ink-on-solid)}
+@media (hover:hover){ .ppt-btn-primary:hover:not(:disabled){background:var(--ppt-solid-hover)} }
+.ppt-btn-primary:active:not(:disabled){background:var(--ppt-solid-hover)}
+.ppt-btn-outline{box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-3)}
+
+/* ── 2. 图标钮（对齐右侧栏工具钮：28×28 / 15px 字形 / 圆角 8 / 次级墨色）── */
+.ppt-iconbtn{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:var(--ppt-h);height:var(--ppt-h);padding:0;
+  color:var(--ppt-ink-2);background:transparent;border:0;border-radius:var(--ppt-r-sm);
+  cursor:pointer;
+  transition:background-color var(--ppt-dur-fast) var(--ppt-ease),color var(--ppt-dur-fast) var(--ppt-ease);
+}
+.ppt-iconbtn svg{width:15px;height:15px}
+@media (hover:hover){ .ppt-iconbtn:hover:not(:disabled){color:var(--ppt-ink);background:var(--ppt-hover)} }
+.ppt-iconbtn:active:not(:disabled){background:var(--ppt-active)}
+.ppt-iconbtn:disabled{opacity:.4;cursor:not-allowed}
+.ppt-iconbtn[data-on="true"]{color:var(--ppt-ink);background:var(--ppt-hover)}
+.ppt-iconbtn-sm{width:22px;height:22px;border-radius:var(--ppt-r-xs)}
+.ppt-iconbtn-sm svg{width:13px;height:13px}
+
+/* ── 3. 徽标与状态点（对齐 DSH Tag：胶囊 / 1px 8px / 11px / 500）── */
+.ppt-tag{
+  display:inline-flex;align-items:center;gap:4px;flex:none;
+  height:18px;padding:0 8px;border-radius:999px;
+  font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);font-weight:500;white-space:nowrap;
+  color:var(--ppt-ink-2);background:var(--ppt-hover);
+}
+.ppt-tag[data-tone="solid"]{color:var(--ppt-ink-on-solid);background:var(--ppt-solid)}
+.ppt-tag[data-tone="ok"]{color:var(--ppt-ok);background:color-mix(in srgb,var(--ppt-ok) 12%,transparent)}
+.ppt-tag[data-tone="warn"]{color:var(--ppt-warn);background:color-mix(in srgb,var(--ppt-warn) 14%,transparent)}
+.ppt-tag[data-tone="err"]{color:var(--ppt-err);background:color-mix(in srgb,var(--ppt-err) 12%,transparent)}
+.ppt-tag[data-tone="accent"]{color:var(--ppt-accent);background:var(--ppt-hover-accent)}
+.ppt-dot{flex:none;width:6px;height:6px;border-radius:50%;background:var(--ppt-ink-4)}
+.ppt-dot[data-kind="ok"]{background:var(--ppt-ok)}
+.ppt-dot[data-kind="warn"]{background:var(--ppt-warn)}
+.ppt-dot[data-kind="err"]{background:var(--ppt-err)}
+.ppt-dot[data-kind="accent"]{background:var(--ppt-accent)}
+
+/* ── 4. 表单字段（对齐 DSH Input：0.5px l4 边 / 聚焦品牌蓝边 + 柔环）── */
+.ppt-field,
+.ppt-intentbar-input,
+.ppt-inspector input[type='text'],
+.ppt-inspector input[type='number'],
+.ppt-inspector select,
+.ppt-inspector textarea{
+  width:100%;min-width:0;height:var(--ppt-h);padding:0 8px;
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);
+  color:var(--ppt-ink);background:var(--ppt-bg-raised);
+  border:var(--ppt-hairline) solid var(--ppt-line-4);border-radius:var(--ppt-r-sm);
+  outline:none;
+  transition:border-color var(--ppt-dur-fast) var(--ppt-ease),box-shadow var(--ppt-dur-fast) var(--ppt-ease);
+}
+.ppt-inspector textarea{height:auto;min-height:64px;padding:6px 8px;line-height:var(--ppt-lh-13);resize:vertical}
+.ppt-field::placeholder,.ppt-intentbar-input::placeholder{color:var(--ppt-ink-4)}
+.ppt-field:focus,.ppt-intentbar-input:focus,
+.ppt-inspector input[type='text']:focus,
+.ppt-inspector input[type='number']:focus,
+.ppt-inspector select:focus,
+.ppt-inspector textarea:focus{
+  outline:none;border-color:var(--ppt-accent);box-shadow:0 0 0 3px var(--ppt-hover-accent);
+}
+
+/* ── 5. 浮层菜单（对齐 MenuSurface：毛玻璃 + 16 圆角 + prominent 阴影）── */
+.ppt-menu{
+  background:var(--ppt-menu-fill);
+  -webkit-backdrop-filter:var(--ppt-menu-blur);
+  backdrop-filter:var(--ppt-menu-blur);
+  border-radius:var(--ppt-r-lg);
+  box-shadow:var(--ppt-elev);
+  padding:4px;
+}
+.ppt-menu-item{
+  display:flex;align-items:center;gap:8px;width:100%;
+  height:var(--ppt-h);padding:0 8px;
+  font-size:var(--ppt-fs-13);line-height:var(--ppt-lh-13);color:var(--ppt-ink);
+  background:transparent;border:0;border-radius:var(--ppt-r-sm);cursor:pointer;text-align:left;
+}
+@media (hover:hover){ .ppt-menu-item:hover:not(:disabled){background:var(--ppt-hover)} }
+.ppt-menu-item:active:not(:disabled){background:var(--ppt-active)}
+.ppt-menu-item:disabled{opacity:.4;cursor:not-allowed}
+.ppt-menu-sep{height:var(--ppt-hairline);margin:4px 6px;background:var(--ppt-line-2)}
+.ppt-menu-note{padding:6px 8px;font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-2)}
+
+/* ── 6. 结果面板（质检 / 动效 / 诊断共用）── */
+.ppt-sheet{
+  flex:none;display:flex;flex-direction:column;min-height:0;max-height:220px;
+  background:var(--ppt-bg-raised);
+  border-bottom:var(--ppt-hairline) solid var(--ppt-line-3);
+}
+.ppt-sheet-head{
+  display:flex;align-items:center;gap:8px;flex:none;
+  height:36px;padding:0 6px 0 12px;
+  border-bottom:var(--ppt-hairline) solid var(--ppt-line-3);
+}
+.ppt-sheet-title{font-size:var(--ppt-fs-13);line-height:var(--ppt-lh-13);font-weight:500;color:var(--ppt-ink);white-space:nowrap}
+.ppt-sheet-meta{
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-3);
+}
+.ppt-sheet-list{margin:0;padding:4px;list-style:none;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.ppt-sheet-item{display:flex;gap:8px;padding:6px 8px;border-radius:var(--ppt-r-sm)}
+.ppt-sheet-item>.ppt-dot{margin-top:6px}
+.ppt-sheet-item-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ppt-sheet-item-title{font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);font-weight:500;color:var(--ppt-ink)}
+.ppt-sheet-item-desc{font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-2);overflow-wrap:anywhere}
+.ppt-sheet-item-sug{font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-3);overflow-wrap:anywhere}
+.ppt-sheet-note{margin:0;padding:6px 12px 8px;font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-3)}
+
+/* ── 7. 横幅（冲突 / 外部修改 / 错误）── */
+/* 窄栏下按钮整块换到第二行（右对齐），正文永远拿得到整行宽度——不靠视口媒体查询，
+   面板宽度由宿主侧栏拖拽决定，视口宽度在这里没有参考价值。 */
+.ppt-banner{
+  display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;
+  padding:8px 12px;
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink);
+  background:var(--ppt-bg-raised);
+  border-bottom:var(--ppt-hairline) solid var(--ppt-line-3);
+}
+.ppt-banner-text{flex:1 1 320px;min-width:0}
+.ppt-banner-actions{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+
+/* ── 8. 顶栏（对齐原生面板头：38px / 0.5px 分隔 / 图标钮 + 一个主按钮）── */
+.ppt-head{
+  display:flex;align-items:center;gap:4px;flex:none;
+  height:38px;padding:0 6px 0 12px;
+  border-bottom:var(--ppt-hairline) solid var(--ppt-line-3);
+}
+.ppt-head-title{display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 auto}
+.ppt-head-name{
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:var(--ppt-fs-13);line-height:var(--ppt-lh-13);font-weight:500;color:var(--ppt-ink);
+}
+.ppt-head-meta{display:flex;align-items:center;gap:6px;flex:none}
+.ppt-head-tools{display:flex;align-items:center;gap:2px;flex:none}
+
+/* ── 9. 三栏骨架 ── */
 .ppt-workbench{display:flex;flex:1 1 auto;min-height:0;position:relative}
-.ppt-thumbs{
-  width:96px;flex:none;overflow-y:auto;
-  border-right:1px solid var(--dsw-alias-border-l2);
-  /* 透明继承 .ppt-root（sidebar-fill），与标签栏同底；分层交给边框线 */
-  padding:6px;display:flex;flex-direction:column;gap:6px;
-}
-.ppt-stage{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center;padding:10px;min-height:0}
-/* 中栏容器：画布 + 意图条竖排（意图条只在选中/有意图时渲染，不占常驻高度） */
 .ppt-center{display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:0}
-/* ── 意图条（deck-intent）：画布下方，选中元素或攒了意图时出现 ── */
-.ppt-intentbar{
-  flex:none;display:flex;flex-direction:column;gap:6px;
-  padding:6px 8px;border-top:1px solid var(--dsw-alias-border-l2);
-  background:var(--dsw-alias-bg-layer-1);font-size:11.5px;
-}
-.ppt-intentbar-row{display:flex;align-items:center;gap:6px;min-width:0}
-.ppt-intentbar-target{
-  flex:none;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  color:var(--dsw-alias-label-secondary);
-}
-.ppt-intentbar-input{
-  flex:1 1 auto;min-width:0;padding:3px 8px;font-size:11.5px;
-  color:var(--dsw-alias-label-primary);
-  background:var(--dsw-alias-bg-base);
-  border:1px solid var(--dsw-alias-border-l2);border-radius:6px;outline:none;
-}
-.ppt-intentbar-input:focus{border-color:var(--dsw-alias-border-l1)}
-.ppt-intentbar-list{flex-wrap:wrap}
-.ppt-intentbar-list .ppt-spacer{flex:1 1 auto}
-.ppt-intent-chip{
-  display:inline-flex;align-items:center;gap:4px;max-width:220px;
-  padding:2px 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;
-  background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);
-}
-.ppt-intent-chip-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ppt-intent-chip-x{
-  flex:none;width:14px;height:14px;padding:0;border:none;background:none;cursor:pointer;
-  color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1;
-}
-.ppt-intent-chip-x:hover{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
-/* 选中元素角上的「记意图」小钮：随 overlay 缩放，顶在元素框右上角外侧 */
-.ppt-element-intent{
-  position:absolute;top:-22px;right:0;padding:1px 6px;
-  font-size:11px;line-height:1.5;white-space:nowrap;cursor:pointer;
-  color:var(--dsw-alias-label-primary);
-  background:var(--dsw-alias-bg-layer-2);
-  border:1px solid var(--dsw-alias-border-l1);border-radius:5px;
-}
-.ppt-element-intent:hover{
-  background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover),var(--dsw-alias-interactive-bg-hover));
-}
-.ppt-inspector{
-  width:180px;flex:none;overflow-y:auto;
-  border-left:1px solid var(--dsw-alias-border-l2);
-  padding:8px;
-}
-
-/* 左右栏容器（收起时不渲染内部组件，只留边缘把手） */
 .ppt-rail{display:flex;flex:none;min-height:0;position:relative}
-.ppt-rail-left{border-right:1px solid var(--dsw-alias-border-l2)}
-.ppt-rail-right{border-left:1px solid var(--dsw-alias-border-l2)}
-.ppt-rail .ppt-thumbs,.ppt-rail .ppt-inspector{border:none}
-/* 栏内收起小按钮（与「新页」同处 .ppt-thumbs-head 一行，flex 居中对齐） */
-.ppt-rail-collapse{
-  flex:none;width:16px;height:20px;padding:0;
-  border:1px solid var(--dsw-alias-border-l2);background-color:var(--dsw-alias-bg-layer-1);
-  color:var(--dsw-alias-label-secondary);cursor:pointer;border-radius:4px;
-  font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;
-}
-/* 同 .ppt-thumb-action：不透明底 + 叠加高亮，别把底换成带 alpha 的色 */
-.ppt-rail-collapse:hover{
-  color:var(--dsw-alias-label-primary);
-  background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover),var(--dsw-alias-interactive-bg-hover));
-  border-color:var(--dsw-alias-border-l1);
-}
-/* 缩略图条头部行：新页按钮占据弹性宽度，收起按钮固定 16px，保持几何分离 */
-.ppt-thumbs-head{display:flex;align-items:center;gap:4px}
-.ppt-thumbs-head>.ppt-btn{flex:1;min-width:0}
-.ppt-rail-right .ppt-inspector{position:relative}
-.ppt-inspector-collapse{position:absolute;top:2px;right:2px;width:18px;height:18px;padding:0;font-size:12px;line-height:1}
-/* 收起后的边缘把手（细条，点击展开）：自身一律透明，与宿主同底。
-   button 不写 background 会吃到 UA 的 ButtonFace，满高的灰条在深色下像多出一栏；
-   悬停也只给 glyph 一颗小药丸，不铺满整条。
-   仅左栏使用——右栏收起即完全消失，不留把手（展开的唯一入口是点选元素）。 */
+.ppt-rail-left{border-right:var(--ppt-hairline) solid var(--ppt-line-3)}
+.ppt-rail-right{border-left:var(--ppt-hairline) solid var(--ppt-line-3)}
 .ppt-rail-handle{
-  flex:none;width:16px;border:none;padding:0;cursor:pointer;
-  background:transparent;
-  color:var(--dsw-alias-label-secondary);
-  display:flex;align-items:center;justify-content:center;font-size:12px;
-  border-right:1px solid var(--dsw-alias-border-l2);
+  flex:none;width:16px;padding:0;border:0;cursor:pointer;
+  background:transparent;color:var(--ppt-ink-3);
+  display:flex;align-items:center;justify-content:center;
+  border-right:var(--ppt-hairline) solid var(--ppt-line-3);
 }
 .ppt-rail-handle-glyph{
   display:flex;align-items:center;justify-content:center;
-  width:14px;height:40px;border-radius:7px;
-  transition:background-color .15s ease;
+  width:14px;height:40px;border-radius:var(--ppt-r-sm);
+  transition:background-color var(--ppt-dur-fast) var(--ppt-ease),color var(--ppt-dur-fast) var(--ppt-ease);
 }
-.ppt-rail-handle:hover{color:var(--dsw-alias-label-primary)}
-.ppt-rail-handle:hover .ppt-rail-handle-glyph{background:var(--dsw-alias-interactive-bg-hover)}
-
-/* ── 空面板 / 载入中 / 错误 三态共用一张卡片 ────────────────── */
-.ppt-blank{
-  flex:1 1 auto;display:flex;align-items:center;justify-content:center;
-  min-height:0;padding:16px;
-}
-.ppt-blank-card{
-  display:flex;flex-direction:column;align-items:center;gap:8px;
-  max-width:320px;padding:20px 18px;text-align:center;
-}
-.ppt-brand{display:flex;align-items:center;gap:6px;color:var(--dsw-alias-label-secondary)}
-.ppt-blank p{margin:0;color:var(--dsw-alias-label-secondary)}
-.ppt-actions-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px}
-
-/* ── 通用按钮 ──────────────────────────────────────────────── */
-.ppt-btn{
-  font:inherit;color:var(--dsw-alias-label-secondary);background:transparent;
-  border:1px solid transparent;border-radius:6px;padding:2px 7px;cursor:pointer;
-  transition:color .15s ease,background-color .15s ease,border-color .15s ease;
-  white-space:nowrap;display:inline-flex;align-items:center;gap:4px;
-}
-.ppt-btn:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
-/* 开关型按钮的「开着」态（如历史抽屉） */
-.ppt-btn-on,.ppt-btn-on:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
-.ppt-btn:focus-visible{
-  outline:none;color:var(--dsw-alias-label-primary);
-  border-color:var(--dsw-alias-border-l1);background:var(--dsw-alias-interactive-bg-hover);
-}
-.ppt-btn[disabled]{opacity:.5;cursor:default}
-.ppt-btn[disabled]:hover{color:var(--dsw-alias-label-secondary);background:transparent}
-.ppt-btn-primary{
-  color:var(--dsw-alias-label-primary-foreground);
-  background:var(--dsw-alias-button-primary-fill);border-color:transparent;
-}
-.ppt-btn-primary:hover{color:var(--dsw-alias-label-primary-foreground);filter:brightness(1.06)}
-
-/* ── 工程卡片列表（ProjectList）── */
-.ppt-projlist{display:flex;flex-direction:column;width:100%;gap:8px;margin-top:10px}
-.ppt-projrow{
-  display:flex;flex-direction:column;gap:2px;align-items:stretch;
-  padding:6px 8px;border-radius:7px;cursor:pointer;
-  border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);
-  color:var(--dsw-alias-label-primary);text-align:left;font:inherit;
-  transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease;
-}
-.ppt-projrow:hover{
-  border-color:var(--dsw-alias-border-l1);background:var(--dsw-alias-interactive-bg-hover);
-}
-.ppt-projrow:focus-visible{
-  outline:none;border-color:var(--dsw-alias-border-l1);
-  box-shadow:0 0 0 2px var(--dsw-alias-interactive-bg-hover);
-}
-.ppt-projrow-title{
-  display:flex;align-items:center;gap:6px;min-width:0;
-  font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-}
-.ppt-projrow-meta{
-  display:flex;align-items:center;gap:6px;font-size:11px;
-  color:var(--dsw-alias-label-secondary);
+@media (hover:hover){
+  .ppt-rail-handle:hover{color:var(--ppt-ink)}
+  .ppt-rail-handle:hover .ppt-rail-handle-glyph{background:var(--ppt-hover)}
 }
 
-/* ── 提示横幅（冲突 / 外部已修改 / 错误）──────────────────── */
-.ppt-banner{
-  display:flex;align-items:center;gap:6px;flex:none;
-  padding:5px 8px;font-size:11.5px;
-  color:var(--dsw-alias-label-secondary);
-  border-bottom:1px solid var(--dsw-alias-border-l2);
-  background:var(--dsw-alias-bg-layer-2);
+/* ── 10. 缩略图栏 ── */
+.ppt-thumbs{
+  width:112px;flex:none;display:flex;flex-direction:column;gap:6px;
+  padding:8px 6px;overflow-y:auto;scrollbar-gutter:stable;
 }
-.ppt-banner[data-kind="error"]{color:var(--dsw-alias-label-status-error, var(--dsw-alias-label-primary))}
-.ppt-banner .ppt-btn{padding:1px 6px;font-size:11.5px}
-.ppt-banner-detail{align-items:flex-start;white-space:pre-wrap;max-height:160px;overflow-y:auto}
-.ppt-banner-detail span{flex:1 1 auto;min-width:0}
-
-/* 质检结果常驻在工具栏下方，直到用户关闭；长清单可滚动，不再被 5s toast 截断。 */
-.ppt-qa{flex:none;max-height:180px;overflow-y:auto;border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);font-size:11px}
-.ppt-qa-head{display:flex;align-items:center;gap:8px;padding:5px 10px;border-bottom:1px solid var(--dsw-alias-border-l2)}
-.ppt-qa[data-pass="false"] .ppt-qa-head strong{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
-.ppt-qa-list{margin:0;padding:4px 10px 8px 26px;display:flex;flex-direction:column;gap:6px}
-.ppt-qa-list li{display:flex;flex-direction:column;gap:2px;color:var(--dsw-alias-label-primary)}
-.ppt-qa-list li[data-severity="blocker"] strong{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
-.ppt-qa-list em{font-style:normal;color:var(--dsw-alias-label-secondary)}
-/* 动效审计结果面板：与质检同构，但独立常驻，两者可同时打开。 */
-.ppt-motion{flex:none;max-height:200px;overflow-y:auto;border-bottom:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);font-size:11px}
-.ppt-motion-head{display:flex;align-items:center;gap:8px;padding:5px 10px;border-bottom:1px solid var(--dsw-alias-border-l2)}
-.ppt-motion[data-pass="false"] .ppt-motion-head strong{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
-.ppt-motion-list{margin:0;padding:4px 10px 6px 26px;display:flex;flex-direction:column;gap:6px}
-.ppt-motion-list li{display:flex;flex-direction:column;gap:2px;color:var(--dsw-alias-label-primary)}
-.ppt-motion-list li[data-severity="blocker"] strong{color:var(--dsw-alias-label-status-error,var(--dsw-alias-label-primary))}
-.ppt-motion-list em{font-style:normal;color:var(--dsw-alias-label-secondary)}
-.ppt-motion-note{margin:0;padding:0 10px 6px 26px;color:var(--dsw-alias-label-secondary)}
-/* 「宿主自检」条（deck-intent 直发通道体检）：一行入口 + 可展开报告，报告体复用 .ppt-motion 结构。 */
-.ppt-selfcheck{flex:none;border-bottom:1px solid var(--dsw-alias-border-l2)}
-.ppt-selfcheck-bar{display:flex;align-items:center;gap:8px;padding:4px 8px}
-.ppt-selfcheck-hint{color:var(--dsw-alias-label-secondary);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ppt-selfcheck-bar .ppt-btn{padding:1px 6px;font-size:11.5px}
-.ppt-selfcheck .ppt-motion{border-bottom:none;max-height:220px}
-.ppt-empty-actions{display:flex;justify-content:center;margin-top:10px}
-
-/* ── 页脚状态条（保存态 / toast 文本）──────────────────────── */
-/* 常驻固定高度：只换文字，不参与「有则出现」的高度变化——
-   保存状态位于页脚，编辑时顶栏与画布保持几何稳定。 */
-.ppt-statusbar{
-  position:relative;
-  display:flex;align-items:center;gap:6px;flex:none;
-  height:22px;padding:0 10px;
-  font-size:11px;line-height:22px;
-  color:var(--dsw-alias-label-secondary);
-  border-top:1px solid var(--dsw-alias-border-l2);
-  background:var(--dsw-alias-bg-base);
-}
-.ppt-statusbar-text{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ppt-statusbar[data-kind="error"]{color:var(--dsw-alias-label-status-error, var(--dsw-alias-label-primary))}
-
-/* ── 导出 toast 的「打开方式」菜单（结构与 DSH 文件菜单同：应用列表 + 固定底部的定位项）── */
-.ppt-openwith{position:relative;flex:none;display:inline-flex}
-.ppt-openwith-btn{
-  font:inherit;font-size:11px;line-height:1;padding:1px 6px;
-  color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);
-  border:1px solid var(--dsw-alias-border-l2);border-radius:4px;cursor:pointer;
-}
-.ppt-openwith-btn:hover{background:var(--dsw-alias-interactive-bg-active, var(--dsw-alias-interactive-bg-hover))}
-.ppt-openwith-btn:disabled{opacity:.6;cursor:default}
-.ppt-openwith-menu{
-  position:absolute;right:0;bottom:calc(100% + 4px);z-index:40;
-  min-width:220px;max-height:320px;overflow-y:auto;
-  display:flex;flex-direction:column;
-  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:8px;
-  box-shadow:var(--dsw-shadow-lv2);padding:4px;
-}
-.ppt-openwith-item{
-  display:flex;align-items:center;gap:8px;padding:5px 8px;
-  font:inherit;font-size:11.5px;color:var(--dsw-alias-label-primary);
-  background:transparent;border:none;border-radius:5px;cursor:pointer;text-align:left;
-}
-.ppt-openwith-item:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.ppt-openwith-item:disabled{opacity:.6;cursor:default}
-.ppt-openwith-icon{width:16px;height:16px;flex:none;object-fit:contain}
-.ppt-openwith-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ppt-openwith-default{font-style:normal;color:var(--dsw-alias-label-secondary)}
-.ppt-openwith-sep{height:1px;margin:4px 6px;background:var(--dsw-alias-border-l2)}
-.ppt-openwith-note{padding:5px 8px;font-size:11px;color:var(--dsw-alias-label-secondary)}
-
-/* ── 载入中扫光（占位面板「正在打开…」用）──────────────────── */
-.ppt-sweep{
-  width:120px;height:2px;border-radius:1px;overflow:hidden;
-  background:var(--dsw-alias-bg-layer-2);
-}
-.ppt-sweep::before{
-  content:'';display:block;height:100%;width:40%;
-  background:var(--dsw-alias-interactive-bg-hover);
-  animation:ppt-sweep 1.2s ease-in-out infinite;
-}
-@keyframes ppt-sweep{
-  0%{transform:translateX(-100%)}
-  100%{transform:translateX(300%)}
-}
-
-/* ── 标签页 chip 的品牌标 ──────────────────────────────────── */
-.ppt-title-label{display:inline-flex;align-items:center;gap:5px}
-.ppt-title-glyph{flex:none}
-
-/* ── ThumbStrip（页缩略图竖条）────────────────────────────── */
+.ppt-thumbs-head{display:flex;align-items:center;gap:4px;flex:none}
+.ppt-thumbs-head>.ppt-btn{flex:1 1 auto;min-width:0}
+.ppt-thumbs-empty{padding:4px 2px;font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-3)}
 .ppt-thumblist{display:flex;flex-direction:column;gap:2px}
-.ppt-thumbrow{position:relative;display:flex;flex-direction:column;gap:0}
-.ppt-thumbrow-on .ppt-thumb{border-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-shadow-lv1)}
+.ppt-thumbrow{position:relative;display:flex;flex-direction:column;padding:2px;border-radius:var(--ppt-r-sm)}
 .ppt-thumbrow-dragging{opacity:.4}
+@media (hover:hover){ .ppt-thumbrow:hover{background:var(--ppt-hover)} }
+.ppt-thumbrow-on{background:var(--ppt-active)}
 .ppt-thumb{
-  display:block;width:100%;padding:0;border:1px solid var(--dsw-alias-border-l2);
-  border-radius:4px;overflow:hidden;background:var(--dsw-alias-bg-layer-1);
-  cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease;position:relative;
-  aspect-ratio:16/9;
+  display:block;position:relative;width:100%;padding:0;
+  aspect-ratio:16/9;overflow:hidden;cursor:pointer;
+  background:var(--ppt-bg-raised);
+  border:var(--ppt-hairline) solid var(--ppt-line-2);border-radius:var(--ppt-r-xs);
+  transition:border-color var(--ppt-dur-fast) var(--ppt-ease),box-shadow var(--ppt-dur-fast) var(--ppt-ease);
 }
-.ppt-thumb:focus-visible{outline:none;border-color:var(--dsw-alias-border-l1);box-shadow:0 0 0 2px var(--dsw-alias-interactive-bg-hover)}
-.ppt-thumb-preview-placeholder{
-  width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  color:var(--dsw-alias-label-secondary);font-size:10px;
+.ppt-thumbrow-on .ppt-thumb{border-color:var(--ppt-accent);box-shadow:0 0 0 1.5px var(--ppt-accent)}
+.ppt-thumb-num{
+  position:absolute;left:4px;bottom:4px;z-index:2;
+  min-width:16px;height:16px;padding:0 4px;border-radius:var(--ppt-r-xs);
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);
+  color:var(--ppt-ink-2);background:var(--ppt-bg-float);
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-2);
 }
-.ppt-thumb-skeleton{position:absolute;inset:0;animation:ppt-sweep 1.2s ease-in-out infinite;background:var(--dsw-alias-bg-layer-2)}
-.ppt-thumb-num{position:relative;z-index:1}
 .ppt-thumb-actions{
-  position:absolute;top:2px;right:2px;display:flex;gap:2px;opacity:0;
-  transition:opacity .12s ease;
+  position:absolute;top:4px;right:4px;z-index:2;display:flex;gap:2px;
+  opacity:0;transition:opacity var(--ppt-dur-fast) var(--ppt-ease);
 }
-.ppt-thumbrow:hover .ppt-thumb-actions,
+/* 复制 / 删除只在 hover 或键盘聚焦时浮出；触屏没有 hover，直接常驻（否则是不可见的可点区域） */
+@media (hover:hover){ .ppt-thumbrow:hover .ppt-thumb-actions{opacity:1} }
 .ppt-thumbrow:focus-within .ppt-thumb-actions{opacity:1}
+@media (hover:none){ .ppt-thumb-actions{opacity:1} }
 .ppt-thumb-action{
-  padding:1px 4px;font-size:10px;
-  background-color:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);
-  border-radius:3px;color:var(--dsw-alias-label-secondary);
-  box-shadow:var(--dsw-shadow-lv1);
+  width:22px;height:22px;padding:0;border:0;border-radius:var(--ppt-r-xs);
+  display:inline-flex;align-items:center;justify-content:center;
+  color:var(--ppt-ink-2);background:var(--ppt-bg-float);cursor:pointer;
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-2),var(--ppt-shadow-1);
+  transition:color var(--ppt-dur-fast) var(--ppt-ease),background-color var(--ppt-dur-fast) var(--ppt-ease);
 }
-/* hover：不透明底色叠加半透明 interactive-bg-hover，保持按钮底不透明并遮住缩略图。 */
-.ppt-thumb-action:hover{
-  color:var(--dsw-alias-label-primary);
-  background-image:linear-gradient(var(--dsw-alias-interactive-bg-hover),var(--dsw-alias-interactive-bg-hover));
-  border-color:var(--dsw-alias-border-l1);
+.ppt-thumb-action svg{width:13px;height:13px}
+@media (hover:hover){ .ppt-thumb-action:hover:not(:disabled){color:var(--ppt-ink);background:var(--ppt-bg-raised)} }
+.ppt-thumb-action:disabled{opacity:.4;cursor:not-allowed}
+.ppt-thumb-gap{height:4px;margin:0 2px;border-radius:var(--ppt-r-xs);transition:background-color var(--ppt-dur-fast) var(--ppt-ease)}
+.ppt-thumb-gap-over{background:var(--ppt-accent)}
+.ppt-thumb-preview-placeholder{
+  position:relative;width:100%;height:100%;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--ppt-ink-3);font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);
 }
-.ppt-thumb-gap{height:3px;margin:0 -2px;border-radius:1px;transition:background-color .1s ease}
-.ppt-thumb-gap-over{background:var(--dsw-alias-interactive-bg-hover)}
+.ppt-thumb-skeleton{position:absolute;inset:0;background:var(--ppt-bg-skeleton);animation:ppt-pulse 1.4s var(--ppt-ease) infinite}
+.ppt-thumb-label{position:relative;z-index:1}
 
-/* ── PptdView（DOM 直渲画布）────────────────── */
-/* 外层容器：决定可用空间；画布由 PptdView 按设备像素对齐的偏移与缩放放置 */
+/* ── 11. 画布（对齐原生文档预览：stage 底色 + prominent 阴影）── */
+.ppt-stage{
+  flex:1 1 auto;min-width:0;min-height:0;
+  display:flex;align-items:center;justify-content:center;
+  padding:16px;background:var(--ppt-bg-stage);
+}
+.ppt-stage-empty{width:100%;height:100%}
+.ppt-stage-pptd{width:100%;height:100%}
+.ppt-stage .pptd-canvas{box-shadow:var(--ppt-elev)}
+
+/* ── 12. PptdView（DOM 直渲画布）── */
 .pptd-viewport{position:relative;width:100%;height:100%;overflow:hidden}
-/* 逻辑画布：固定 pt 尺寸，以左上角为原点 translate + scale */
+/* 逻辑画布：固定 pt 尺寸，以左上角为原点 translate + scale。
+   排版基线 reset：规格默认 18pt/MiSans/单倍行距；不 reset 会继承面板 UI 的字号与字体族。 */
 .pptd-canvas{
-  position:absolute;left:0;top:0;transform-origin:0 0;
-  box-sizing:border-box;
-  /* 描边用 outline 而非 border：border 在 border-box 下会往内挤内容盒（0.67px @dpr1.5），
-     全幅贴边元素（bottom-bar）四边被缩进 0.45px，露出画布米色页底，在深色界面下形成
-     一条「白条」。outline 不占用布局，内容盒保持完整 960pt，贴边元素真正顶到画布边缘。 */
-  box-shadow:var(--dsw-shadow-lv2);outline:1px solid var(--dsw-alias-border-l2);
-  /* 排版基线 reset：规格默认 18pt/MiSans/单倍行距。不 reset 会继承工作台 UI 的
-     12px/1.6/UI 字体族，未显式设字号的元素整体渲小。 */
+  position:absolute;left:0;top:0;transform-origin:0 0;box-sizing:border-box;
   font-size:18px;line-height:1.2;font-family:MiSans,sans-serif;color:#1A1A1A;
-  /* 其余可继承的排版属性也归位到规格默认（左对齐、常规字重）：缩略图把画布放在 <button>
-     里，按钮的 UA 样式默认居中，不归位时缩略图里未显式对齐的文字会整体居中。 */
   text-align:left;font-weight:normal;font-style:normal;letter-spacing:normal;
   text-transform:none;text-indent:0;white-space:normal;word-spacing:normal;
 }
-/* Stage 里的 PptdView 占满并居中 */
-.ppt-stage-pptd{width:100%;height:100%}
-/* 缩略图里的 PptdView：小尺寸 contain，文字随 scale 自动缩小（矢量清晰） */
 .ppt-thumb-pptd{width:100%;height:100%;pointer-events:none}
-
-/* Stage 画布内元素（PptdView 渲染） */
 .pptd-text{overflow:hidden;box-sizing:border-box}
 .pptd-text p{margin:0}
-.pptd-shape{box-sizing:border-box}
-.pptd-image{box-sizing:border-box}
-.pptd-line{box-sizing:border-box}
+.pptd-text a{color:#0563C1;text-decoration:underline}
+.pptd-text-gradient *{color:transparent !important}
+.pptd-shape,.pptd-image,.pptd-line{box-sizing:border-box}
 
-/* Stage 画布 + 透明选择框 + 就地编辑器（overlay 在逻辑坐标系内，随 canvas scale） */
-.ppt-stage-empty{width:100%;height:100%}
+/* ── 13. 选择层（画布内 pt 坐标，随 canvas scale）── */
 .ppt-overlay{position:absolute;inset:0;pointer-events:none}
-/* 激活态（Stage 用）：overlay 容器接收「点空白取消选择」，元素框仍各自 pointer-events:auto */
 .ppt-overlay-active{pointer-events:auto;cursor:default}
 .ppt-element{
-  position:absolute;pointer-events:auto;cursor:pointer;
-  border:1px dashed transparent;transition:border-color .12s ease,background-color .12s ease;
-  box-sizing:border-box;
+  position:absolute;pointer-events:auto;cursor:pointer;box-sizing:border-box;
+  border:1px solid transparent;border-radius:2px;
+  transition:border-color var(--ppt-dur-fast) var(--ppt-ease),background-color var(--ppt-dur-fast) var(--ppt-ease);
 }
-.ppt-element:hover{border-color:var(--dsw-alias-border-l1);background:var(--dsw-alias-interactive-bg-hover)}
-.ppt-element-on{border-color:var(--dsw-alias-border-l1);border-style:solid;background:transparent}
-.ppt-element-on:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-alias-interactive-bg-hover)}
+@media (hover:hover){
+  .ppt-element:hover{border-color:var(--ppt-accent);background:var(--ppt-hover-accent)}
+}
+.ppt-element-on,.ppt-element-on:hover{border:1.5px solid var(--ppt-accent);background:transparent}
+.ppt-element-on:focus-visible{outline:none}
 .ppt-element-text{cursor:text}
 .ppt-element-draggable{cursor:move;touch-action:none}
-/* 画路线层（deck-intent 阶段 3）：透明 SVG 盖在画布上，仅激活时收指针事件 */
-.ppt-pathdraw{position:absolute;inset:0;pointer-events:none;overflow:visible}
-.ppt-pathdraw-active{pointer-events:auto;cursor:crosshair;touch-action:none}
-.ppt-pathdraw-live{fill:none;stroke:var(--dsw-alias-label-primary);stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
-.ppt-pathdraw-recorded{fill:none;stroke:var(--dsw-alias-label-primary);stroke-width:2;pointer-events:none;opacity:.75}
-.ppt-pathdraw-dot{fill:var(--dsw-alias-label-primary);pointer-events:none}
-.ppt-pathdraw-hint{position:absolute;left:50%;top:8px;transform:translateX(-50%);padding:4px 10px;font-size:12px;border-radius:4px;background:var(--dsw-alias-bg-layer-1,rgba(0,0,0,.6));color:var(--dsw-alias-label-primary);pointer-events:none;white-space:nowrap}
+.ppt-element-intent{
+  position:absolute;top:-24px;right:0;
+  height:20px;padding:0 8px;
+  display:inline-flex;align-items:center;
+  font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);white-space:nowrap;cursor:pointer;
+  color:var(--ppt-ink);background:var(--ppt-bg-float);
+  border:0;border-radius:999px;
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-2),var(--ppt-shadow-1);
+}
+@media (hover:hover){ .ppt-element-intent:hover{background:var(--ppt-bg-raised)} }
 .ppt-element-path{right:auto;left:0;cursor:crosshair}
 
-/* ── 就地编辑器（盖在 Stage 上，bounds 与元素对齐）────────── */
-.ppt-textedit{
-  position:absolute;z-index:10;display:flex;
-  padding:2px;margin:0;border:1px solid var(--dsw-alias-border-l1);
-  border-radius:2px;background:var(--dsw-alias-bg-layer-1);
-  color:var(--dsw-alias-label-primary);font:inherit;outline:none;
-  box-shadow:var(--dsw-shadow-lv2);white-space:pre-wrap;overflow:hidden;
+/* 画路线层：透明 SVG 盖在画布上，仅激活时收指针事件 */
+.ppt-pathdraw{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.ppt-pathdraw-active{pointer-events:auto;cursor:crosshair;touch-action:none}
+.ppt-pathdraw-live{fill:none;stroke:var(--ppt-accent);stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
+.ppt-pathdraw-recorded{fill:none;stroke:var(--ppt-accent);stroke-width:2;pointer-events:none;opacity:.75}
+.ppt-pathdraw-dot{fill:var(--ppt-accent);pointer-events:none}
+.ppt-pathdraw-hint{
+  position:absolute;left:50%;top:8px;transform:translateX(-50%);
+  padding:4px 10px;border-radius:999px;white-space:nowrap;pointer-events:none;
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);
+  color:var(--ppt-ink);background:var(--ppt-bg-float);
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-2),var(--ppt-shadow-1);
 }
 
-/* ── Inspector（属性面板）────────────────────────────────── */
-.ppt-inspector-head{
-  display:flex;align-items:center;gap:6px;
-  padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid var(--dsw-alias-border-l2);
+/* 就地编辑器（盖在 Stage 上，bounds 与元素对齐） */
+.ppt-textedit{
+  position:absolute;z-index:10;display:flex;
+  padding:2px;margin:0;
+  border:1.5px solid var(--ppt-accent);border-radius:var(--ppt-r-xs);
+  background:var(--ppt-bg-raised);color:var(--ppt-ink);font:inherit;outline:none;
+  box-shadow:var(--ppt-elev);white-space:pre-wrap;overflow:hidden;
 }
-.ppt-inspector-tag{
-  font-size:10px;padding:0 5px;border-radius:3px;
-  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);
-  color:var(--dsw-alias-label-secondary);
+
+/* ── 14. 意图条 ── */
+.ppt-intentbar{
+  flex:none;display:flex;flex-direction:column;gap:6px;
+  padding:8px 12px;background:var(--ppt-bg);
+  border-top:var(--ppt-hairline) solid var(--ppt-line-3);
 }
-.ppt-inspector-empty{font-size:11px;color:var(--dsw-alias-label-secondary);margin:0 0 8px}
-.ppt-inspector-row{display:flex;flex-direction:column;gap:3px;margin:0 0 10px;font-size:11px}
-.ppt-inspector-row > span{color:var(--dsw-alias-label-secondary)}
-.ppt-inspector-labelrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.ppt-inspector-modes{
-  display:inline-flex;gap:2px;padding:1px;border-radius:6px;
-  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);
+.ppt-intentbar-row{display:flex;align-items:center;gap:6px;min-width:0}
+.ppt-intentbar-target{
+  flex:none;max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-3);
 }
-.ppt-btn-mode{padding:0 6px;font-size:10.5px;line-height:16px;border-radius:4px}
-.ppt-btn-on{
-  color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover);
-  border-color:var(--dsw-alias-border-l1);
+.ppt-intentbar-input{flex:1 1 0;width:auto}
+.ppt-intentbar-list{flex-wrap:wrap;gap:4px}
+.ppt-intent-chip{
+  display:inline-flex;align-items:center;gap:2px;max-width:240px;
+  height:22px;padding:0 2px 0 8px;border-radius:999px;
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);
+  color:var(--ppt-ink);background:var(--ppt-bg-raised);
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-2);
 }
-.ppt-inspector-row textarea,
-.ppt-inspector-row input[type='number'],
-.ppt-inspector-row input[type='text'],
-.ppt-inspector-row select{
-  font:inherit;font-size:12px;color:var(--dsw-alias-label-primary);
-  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);
-  border-radius:4px;padding:3px 6px;resize:vertical;
+.ppt-intent-chip-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppt-intent-chip-x{
+  flex:none;width:18px;height:18px;padding:0;border:0;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;color:var(--ppt-ink-3);cursor:pointer;
+  transition:color var(--ppt-dur-fast) var(--ppt-ease),background-color var(--ppt-dur-fast) var(--ppt-ease);
 }
-.ppt-inspector-row textarea:focus-visible,
-.ppt-inspector-row input:focus-visible,
-.ppt-inspector-row select:focus-visible{
-  outline:none;border-color:var(--dsw-alias-border-l1);box-shadow:0 0 0 2px var(--dsw-alias-interactive-bg-hover);
+.ppt-intent-chip-x svg{width:11px;height:11px}
+@media (hover:hover){ .ppt-intent-chip-x:hover{color:var(--ppt-err);background:var(--ppt-hover)} }
+
+/* ── 15. 属性面板 ── */
+.ppt-inspector{
+  width:196px;flex:none;display:flex;flex-direction:column;gap:10px;
+  padding:10px;overflow-y:auto;scrollbar-gutter:stable;
 }
-.ppt-inspector-row input[type='color']{
-  width:32px;height:22px;padding:0;border:1px solid var(--dsw-alias-border-l2);
-  border-radius:3px;background:var(--dsw-alias-bg-layer-1);cursor:pointer;
+.ppt-inspector-head{display:flex;align-items:center;gap:6px;min-width:0}
+.ppt-inspector-id{
+  flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-family:var(--ppt-mono);font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink);
 }
-.ppt-inspector-ref{
-  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  font-size:10px;color:var(--dsw-alias-label-secondary);
+.ppt-inspector-empty{margin:0;font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-3)}
+.ppt-inspector-row{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ppt-inspector-label,
+.ppt-inspector-row>span:first-child{
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-2);
+}
+.ppt-inspector-labelrow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ppt-inspector-modes{display:inline-flex;gap:2px;padding:2px;border-radius:var(--ppt-r-sm);background:var(--ppt-hover)}
+.ppt-btn-mode{height:22px;padding:0 8px;border-radius:var(--ppt-r-xs);font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-2)}
+.ppt-btn-mode.ppt-btn-on{background:var(--ppt-bg);color:var(--ppt-ink);box-shadow:var(--ppt-shadow-1)}
+.ppt-inspector-actions{display:inline-flex;gap:2px}
+.ppt-inspector-actions .ppt-btn{
+  height:22px;padding:0 6px;font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-3);
 }
 .ppt-inspector-swatches{display:flex;flex-wrap:wrap;gap:4px}
 .ppt-inspector-swatch{
-  width:20px;height:20px;padding:0;border-radius:4px;
-  border:1px solid var(--dsw-alias-border-l2);cursor:pointer;
+  width:20px;height:20px;padding:0;border:0;border-radius:var(--ppt-r-xs);cursor:pointer;
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-3);
+  transition:box-shadow var(--ppt-dur-fast) var(--ppt-ease);
 }
-.ppt-inspector-swatch:hover{border-color:var(--dsw-alias-border-l1)}
-.ppt-inspector-swatch-on{border-color:var(--dsw-alias-label-primary);box-shadow:0 0 0 2px var(--dsw-alias-border-l1)}
-.ppt-inspector-row input[type='file']{font-size:11px;color:var(--dsw-alias-label-secondary)}
+@media (hover:hover){
+  .ppt-inspector-swatch:hover{box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-4),0 0 0 2px var(--ppt-hover)}
+}
+.ppt-inspector-swatch-on,.ppt-inspector-swatch-on:hover{box-shadow:0 0 0 1.5px var(--ppt-accent)}
+.ppt-inspector-color{
+  width:28px;height:28px;padding:0;border:0;border-radius:var(--ppt-r-xs);cursor:pointer;background:transparent;
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-3);
+}
+.ppt-inspector-ref{font-family:var(--ppt-mono);font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-3)}
+.ppt-inspector-hint{
+  display:flex;align-items:flex-start;gap:4px;
+  font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-3);
+}
+.ppt-inspector-hint svg{flex:none;margin-top:2px}
 .ppt-inspector-pair{display:flex;gap:4px}
-.ppt-inspector-pair select{flex:1 1 0;min-width:0}
+.ppt-inspector-pair>*{flex:1 1 0;min-width:0;width:auto}
 .ppt-inspector-bounds{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-.ppt-inspector-bounds label{display:flex;align-items:center;gap:4px;font-size:11px}
-.ppt-inspector-bounds input{flex:1 1 auto;min-width:0;width:100%}
+.ppt-inspector-bounds label{display:flex;align-items:center;gap:4px;min-width:0}
+.ppt-inspector-bounds label>span{flex:none;width:10px;font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-3)}
+.ppt-inspector-bounds input{flex:1 1 auto;min-width:0}
 .ppt-inspector-table{display:grid;gap:3px}
 .ppt-inspector-table input{
-  font:inherit;font-size:11px;color:var(--dsw-alias-label-primary);min-width:0;
-  background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);
-  border-radius:3px;padding:2px 4px;
+  width:100%;min-width:0;height:26px;padding:0 6px;
+  font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink);
+  background:var(--ppt-bg-raised);border:var(--ppt-hairline) solid var(--ppt-line-4);border-radius:var(--ppt-r-xs);
+  outline:none;
 }
-.ppt-inspector-table input:focus-visible{
-  outline:none;border-color:var(--dsw-alias-border-l1);
-  box-shadow:0 0 0 2px var(--dsw-alias-interactive-bg-hover);
+.ppt-inspector-table input:focus{border-color:var(--ppt-accent);box-shadow:0 0 0 3px var(--ppt-hover-accent)}
+.ppt-inspector input[type='file']{font-size:var(--ppt-fs-11);color:var(--ppt-ink-3)}
+.ppt-inspector input[type='file']::file-selector-button{
+  height:24px;margin-right:6px;padding:0 8px;
+  font:inherit;font-size:var(--ppt-fs-11);color:var(--ppt-ink);
+  background:transparent;border:0;border-radius:var(--ppt-r-xs);cursor:pointer;
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-3);
 }
-.ppt-inspector-hint{
-  display:flex;align-items:center;gap:4px;font-size:10px;
-  color:var(--dsw-alias-label-secondary);
+
+/* ── 16. 页脚状态条 ── */
+.ppt-statusbar{
+  display:flex;align-items:center;gap:6px;flex:none;
+  height:24px;padding:0 6px 0 12px;
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-3);
+  background:var(--ppt-bg);
+  border-top:var(--ppt-hairline) solid var(--ppt-line-3);
 }
-/* ── 版本历史抽屉（覆盖在画布上，右对齐；列表 + 直渲预览 + 恢复） ── */
+.ppt-statusbar-text{flex:1 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ppt-statusbar[data-kind="error"]{color:var(--ppt-err)}
+/* 错误提示的关闭钮：18px，比顶栏图标钮小一档，跟着状态条的 24px 行高走 */
+.ppt-statusbar-close{flex:none;width:18px;height:18px;color:var(--ppt-ink-3)}
+.ppt-openwith{position:relative;flex:none;display:inline-flex}
+.ppt-openwith-btn{height:20px;padding:0 6px;font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-2)}
+.ppt-openwith-menu{
+  position:absolute;right:0;bottom:calc(100% + 6px);z-index:40;
+  min-width:220px;max-height:320px;overflow-y:auto;display:flex;flex-direction:column;
+}
+.ppt-openwith-icon{
+  width:16px;height:16px;flex:none;object-fit:contain;
+  display:inline-flex;align-items:center;justify-content:center;color:var(--ppt-ink-2);
+}
+.ppt-openwith-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ppt-openwith-default{font-style:normal;color:var(--ppt-ink-3)}
+
+/* ── 17. 版本历史抽屉 ── */
 .ppt-history{
-  position:absolute;top:0;right:0;bottom:0;width:300px;z-index:20;
+  position:absolute;top:0;right:0;bottom:0;width:320px;z-index:20;
   display:flex;flex-direction:column;min-height:0;
-  background:var(--dsw-alias-bg-base);
-  border-left:1px solid var(--dsw-alias-border-l2);
-  box-shadow:var(--dsw-shadow-lv2);
-}
-.ppt-history-head{
-  display:flex;align-items:center;gap:8px;padding:8px 10px;flex:none;
-  border-bottom:1px solid var(--dsw-alias-border-l2);font-size:12px;
-}
-.ppt-history-head-meta{font-size:10.5px;color:var(--dsw-alias-label-secondary)}
-.ppt-history-head .ppt-spacer{flex:1 1 auto}
-.ppt-history-close{
-  flex:none;width:20px;height:20px;padding:0;
-  border:1px solid transparent;border-radius:4px;background:transparent;
-  color:var(--dsw-alias-label-secondary);cursor:pointer;
-  font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center;
-}
-.ppt-history-close:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-interactive-bg-hover)}
-.ppt-history-error{
-  flex:none;padding:6px 10px;font-size:11px;
-  color:var(--dsw-alias-label-primary);
-  background:var(--dsw-alias-interactive-bg-hover);
-}
-.ppt-history-hint{flex:none;padding:8px 10px;font-size:11px;color:var(--dsw-alias-label-secondary)}
-.ppt-history-preview{
-  flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 10px;
-  border-bottom:1px solid var(--dsw-alias-border-l2);
-}
-.ppt-history-pptd{
-  width:100%;aspect-ratio:16/9;border:1px solid var(--dsw-alias-border-l2);
-  border-radius:4px;overflow:hidden;background:#fff;
-}
-.ppt-history-pager{
-  display:flex;align-items:center;justify-content:center;gap:8px;
-  font-size:11px;color:var(--dsw-alias-label-secondary);
-}
-.pptd-text a{color:#0563C1;text-decoration:underline}
-.pptd-text-gradient *{color:transparent !important}
-.ppt-history-preview-label{
-  font-size:12px;color:var(--dsw-alias-label-secondary);margin:0 0 6px;
+  background:var(--ppt-bg);
+  border-left:var(--ppt-hairline) solid var(--ppt-line-3);
+  box-shadow:var(--ppt-elev);
 }
 .ppt-history:focus{outline:none}
-.ppt-history-warn,.ppt-history-loading{
-  font-size:10.5px;color:var(--dsw-alias-label-secondary);
+.ppt-history-head{
+  display:flex;align-items:center;gap:8px;flex:none;
+  height:38px;padding:0 6px 0 12px;
+  border-bottom:var(--ppt-hairline) solid var(--ppt-line-3);
 }
-.ppt-history-actions{display:flex;justify-content:center}
-.ppt-history-list{flex:1 1 auto;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:3px}
+.ppt-history-title{font-size:var(--ppt-fs-13);line-height:var(--ppt-lh-13);font-weight:500;color:var(--ppt-ink)}
+.ppt-history-head-meta{font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-3)}
+.ppt-history-error{
+  flex:none;display:flex;align-items:flex-start;gap:8px;
+  padding:8px 12px;font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-err);
+  border-bottom:var(--ppt-hairline) solid var(--ppt-line-3);
+}
+.ppt-history-hint{flex:none;padding:10px 12px;font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-3)}
+.ppt-history-preview{
+  flex:none;display:flex;flex-direction:column;gap:6px;padding:10px 12px;
+  border-bottom:var(--ppt-hairline) solid var(--ppt-line-3);
+}
+.ppt-history-preview-label{font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-2)}
+.ppt-history-pptd{
+  width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:var(--ppt-r-xs);
+  background:var(--ppt-bg-stage);box-shadow:var(--ppt-elev-soft);
+}
+.ppt-history-pager{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-2);
+}
+.ppt-history-warn,.ppt-history-loading{font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-3)}
+.ppt-history-actions{display:flex}
+.ppt-history-actions .ppt-btn{flex:1 1 auto}
+.ppt-history-list{flex:1 1 auto;overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:2px}
 .ppt-history-row{
   display:flex;flex-direction:column;gap:2px;text-align:left;
-  padding:6px 8px;border-radius:5px;border:1px solid transparent;cursor:pointer;
-  font-size:11px;color:var(--dsw-alias-label-primary);
-  background:transparent;
+  padding:6px 8px;border:0;border-radius:var(--ppt-r-sm);cursor:pointer;
+  background:transparent;color:var(--ppt-ink);
+  transition:background-color var(--ppt-dur-fast) var(--ppt-ease);
 }
-.ppt-history-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.ppt-history-row-on{border-color:var(--dsw-alias-border-l1);background:var(--dsw-alias-interactive-bg-hover)}
-.ppt-history-rev{display:flex;align-items:center;gap:6px;font-weight:600}
-.ppt-history-tag{
-  font-style:normal;font-size:9.5px;font-weight:400;line-height:14px;padding:0 4px;
-  border-radius:3px;border:1px solid var(--dsw-alias-border-l2);
-  color:var(--dsw-alias-label-secondary);
-}
-.ppt-history-tag-on{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l1)}
+@media (hover:hover){ .ppt-history-row:hover{background:var(--ppt-hover)} }
+.ppt-history-row-on,.ppt-history-row-on:hover{background:var(--ppt-active)}
+.ppt-history-rev{display:flex;align-items:center;gap:6px;font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);font-weight:500}
+/* 时间与版本号同一行（右对齐成列），一行只放两行信息：版本号 + 操作摘要 */
+.ppt-history-time{flex:none;font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);font-weight:400;color:var(--ppt-ink-3)}
 .ppt-history-ops{
-  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  font-size:10px;color:var(--dsw-alias-label-secondary);
+  font-family:var(--ppt-mono);font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
-.ppt-history-time{font-size:10px;color:var(--dsw-alias-label-secondary)}
+
+/* ── 18. 空态 / 载入 / 错误 ── */
+.ppt-blank{
+  flex:1 1 auto;display:flex;align-items:center;justify-content:center;
+  min-height:0;padding:24px;background:var(--ppt-bg-stage);
+}
+.ppt-blank-card{
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  width:100%;max-width:320px;padding:24px 20px;text-align:center;
+  background:var(--ppt-bg);border-radius:var(--ppt-r-lg);
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-2),var(--ppt-shadow-1);
+}
+.ppt-brand{display:flex;align-items:center;gap:8px;font-size:var(--ppt-fs-14);line-height:var(--ppt-lh-14);font-weight:600;color:var(--ppt-ink)}
+.ppt-blank-title{font-size:var(--ppt-fs-14);line-height:var(--ppt-lh-14);font-weight:500;color:var(--ppt-ink)}
+.ppt-blank-desc{font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-2)}
+.ppt-blank-desc strong{font-weight:500;color:var(--ppt-ink)}
+.ppt-actions-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.ppt-projlist{display:flex;flex-direction:column;width:100%;gap:4px;margin-top:6px}
+.ppt-projrow{
+  display:flex;flex-direction:column;gap:2px;align-items:stretch;text-align:left;
+  padding:8px 10px;border:0;border-radius:var(--ppt-r-sm);cursor:pointer;
+  background:transparent;color:var(--ppt-ink);
+  box-shadow:inset 0 0 0 var(--ppt-hairline) var(--ppt-line-2);
+  transition:background-color var(--ppt-dur-fast) var(--ppt-ease);
+}
+@media (hover:hover){ .ppt-projrow:hover{background:var(--ppt-hover)} }
+.ppt-projrow[data-active="true"]{background:var(--ppt-active)}
+.ppt-projrow-title{
+  display:flex;align-items:center;gap:6px;min-width:0;
+  font-size:var(--ppt-fs-13);line-height:var(--ppt-lh-13);font-weight:500;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.ppt-projrow-meta{display:flex;align-items:center;gap:6px;font-size:var(--ppt-fs-11);line-height:var(--ppt-lh-11);color:var(--ppt-ink-3)}
+.ppt-sweep{width:120px;height:2px;border-radius:999px;overflow:hidden;background:var(--ppt-bg-skeleton)}
+.ppt-sweep::before{content:'';display:block;height:100%;width:40%;background:var(--ppt-accent);animation:ppt-sweep 1.2s var(--ppt-ease) infinite}
+@keyframes ppt-sweep{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+@keyframes ppt-pulse{0%,100%{opacity:1}50%{opacity:.45}}
+
+/* ── 19. 诊断（宿主自检，默认收起）── */
+.ppt-selfcheck{flex:none;background:var(--ppt-bg-raised);border-bottom:var(--ppt-hairline) solid var(--ppt-line-3)}
+.ppt-selfcheck-bar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:8px 12px 4px}
+.ppt-selfcheck-hint{
+  flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:var(--ppt-fs-12);line-height:var(--ppt-lh-12);color:var(--ppt-ink-3);
+}
+.ppt-selfcheck .ppt-sheet{border-bottom:0;max-height:240px}
+
+/* ── 20. 标签页 chip 的品牌标 ── */
+.ppt-title-label{display:inline-flex;align-items:center;gap:5px}
+.ppt-title-glyph{flex:none}
+
+/* ── 21. 减弱动效（宿主全局关动画时同步）── */
+@media (prefers-reduced-motion:reduce){
+  .ppt-root *,.ppt-root *::before,.ppt-root *::after{
+    animation-duration:.01ms !important;animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+}
 `
 
 /** 幂等注入样式表（重复挂载只插一次；HMR 卸载由调用方决定是否移除）。 */
