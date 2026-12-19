@@ -10,7 +10,7 @@
 | --- | --- |
 | 包名 / 版本 | `deck-craft-studio`，`package.json` v0.4.0 |
 | Fork 基线 | dsh-ppt-maker 2.1.0，提交 `d2472187919bb3e3e51410cd9f6456be6390b5e6` |
-| 发布状态 | 本地 `main` 提交序列（见 CHANGELOG），未 push、未公开发布 |
+| 发布状态 | GitHub 公开仓库 `sedifcbsawhjfegh/deck-craft-studio`（`main`，0.4.0 提交 `4208ff9`）；npm `deck-craft-studio@0.4.0` 已于 2026-12-19 发布并成为 `latest`（发布经 npm 异步处理约 2 分钟，期间 registry 临时显示 `0.0.0-stage` 占位） |
 | 运行依赖 | 未声明/未导入 `dsh-ppt-maker`；自带 office-kit、libreoffice-kit、PPTD、工具与工作台；运行期依赖含 `temml`、`mathml2omml` |
 | 许可 | MIT；上游与 DeckCraft 原作者版权保留；Font Awesome Free 图标按 CC BY 4.0 署名（见 `THIRD_PARTY_NOTICES.md`） |
 
