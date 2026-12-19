@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
 ### 变更
 
 - **工作台面板按 DSH 原生设计语言重做**：`client/styles.ts` 整份重写，面板 token 层 `--ppt-*` 全部映射宿主 `--dsw-*`（逐个带兜底），字号收敛到 11/12/13/14 四档、圆角收敛到 4/8/12/16，结构线统一 0.5px 发丝线，焦点环直接吃宿主 `--dsw-focus-ring-*`（不在面板根上再起别名，否则会挡掉宿主 pointer 模态下的 transparent 抑制），hover 全量 `@media (hover:hover)` 门控，状态色改走 `--dsw-alias-state-*`（原先引用的 `--dsw-alias-label-status-error` 宿主并不存在），画布底与页片改用宿主的 document-preview 底色与 elevation，菜单走 MenuSurface 同款。顶栏改「标题 + 页数/修订徽标 + 图标钮 + 单一实心导出」，宿主自检收进「诊断」图标钮且默认不常驻；图标统一 16 视框 / 1.35 描边 / 圆头圆角；缩略图加页码徽标，复制 / 删除改 22px 图标钮、hover 或键盘聚焦才浮出。修掉「选中元素后右栏属性面板不渲染」（展开态改为从 selection 直接派生）；冲突 / 外部修改横幅在窄栏下按钮整块换行；瞬时消息只走页脚状态条、不再与横幅重复，错误提示在状态条内给关闭钮；版本历史行改两行。预览桩补 `#view=qa|motion|conflict|history`、`#empty=1`、`#debug=1|open`、`pick=<rev>`，hostTheme 换成逐值对齐 0.3.0 的深浅两套真实 token。

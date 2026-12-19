@@ -8,7 +8,7 @@
 
 | 项 | 证据 |
 | --- | --- |
-| 包名 / 版本 | `deck-craft-studio`，`package.json` v0.3.0 |
+| 包名 / 版本 | `deck-craft-studio`，`package.json` v0.4.0 |
 | Fork 基线 | dsh-ppt-maker 2.1.0，提交 `d2472187919bb3e3e51410cd9f6456be6390b5e6` |
 | 发布状态 | 本地 `main` 提交序列（见 CHANGELOG），未 push、未公开发布 |
 | 运行依赖 | 未声明/未导入 `dsh-ppt-maker`；自带 office-kit、libreoffice-kit、PPTD、工具与工作台；运行期依赖含 `temml`、`mathml2omml` |
